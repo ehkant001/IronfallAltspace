@@ -181,6 +181,59 @@ namespace IronfallAltspace.Editor
             Debug.LogWarning($"[IronfallAltspaceSceneBuilder] Could not find SDK component '{typeName}'.");
         }
 
+        [MenuItem("Ironfall Altspace/Run Creator SDK FixAll")]
+        public static void RunSdkFixAll()
+        {
+            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
+            {
+                var setupType = asm.GetType("BS.SDKEditor.Setup.ProjectSetup");
+                if (setupType == null) continue;
+                var fixAll = setupType.GetMethod("FixAll", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                if (fixAll != null)
+                {
+                    var res = fixAll.Invoke(null, new object[] { null });
+                    AssetDatabase.SaveAssets();
+                    AssetDatabase.Refresh();
+                    Debug.Log($"[IronfallAltspaceSceneBuilder] Creator SDK ProjectSetup.FixAll() completed: {res}");
+                    return;
+                }
+            }
+            Debug.LogWarning("[IronfallAltspaceSceneBuilder] BS.SDKEditor.Setup.ProjectSetup not found.");
+        }
+
+        [MenuItem("Ironfall Altspace/Run Builder Pre-Build Checklist")]
+        public static void RunBuilderChecklist()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
+            {
+                var clType = asm.GetType("BS.SDKEditor.BuildChecks.BuildChecklist");
+                if (clType == null) continue;
+                var runMethod = clType.GetMethod("Run", new[] { typeof(string), typeof(BuildTarget[]), typeof(bool), typeof(System.Action<string, float>) });
+                if (runMethod != null)
+                {
+                    var result = runMethod.Invoke(null, new object[] { ScenePath, null, true, null });
+                    var summary = result.GetType().GetProperty("Summary")?.GetValue(result)?.ToString();
+                    sb.AppendLine($"Summary: {summary}");
+                    var issues = result.GetType().GetProperty("Issues")?.GetValue(result) as System.Collections.IEnumerable;
+                    if (issues != null)
+                    {
+                        foreach (var issue in issues)
+                        {
+                            var sev = issue.GetType().GetProperty("Severity")?.GetValue(issue);
+                            var title = issue.GetType().GetProperty("Title")?.GetValue(issue);
+                            var detail = issue.GetType().GetProperty("Detail")?.GetValue(issue) ?? issue.GetType().GetProperty("Message")?.GetValue(issue);
+                            sb.AppendLine($"[{sev}] {title} — {detail}");
+                        }
+                    }
+                    break;
+                }
+            }
+            string report = sb.ToString();
+            System.IO.File.WriteAllText("checklist_report.txt", report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] BuildChecklist:\n" + report);
+        }
+
         private static void RunKitChecks()
         {
             foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
