@@ -1,0 +1,22 @@
+{
+  "name": "ironfall-altspace-page",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "check": "npm run typecheck && npm run test && npx --no -- altspacevr-kit-skills --check && node build.mjs --verify"
+  },
+  "dependencies": {
+    "altspacevr-kit": "git+https://github.com/Guappa/AltspaceVR-Kit.git#v0.80.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.2"
+  },
+  "altspacevr-kit": {
+    "worldName": "Ironfall Arena"
+  }
+}

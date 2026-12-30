@@ -1,0 +1,49 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/Users/ehkadmin/.gemini/antigravity/scratch/IronfallAltspace/page/node_modules/altspacevr-kit/scripts/sync-skills.mjs\" hook codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/Users/ehkadmin/.gemini/antigravity/scratch/IronfallAltspace/page/node_modules/altspacevr-kit/scripts/sync-skills.mjs\" hook codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/Users/ehkadmin/.gemini/antigravity/scratch/IronfallAltspace/page/node_modules/altspacevr-kit/scripts/sync-skills.mjs\" hook codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/Users/ehkadmin/.gemini/antigravity/scratch/IronfallAltspace/page/node_modules/altspacevr-kit/scripts/sync-skills.mjs\" hook codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
