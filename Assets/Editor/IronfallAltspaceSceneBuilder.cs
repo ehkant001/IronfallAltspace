@@ -30,6 +30,9 @@ namespace IronfallAltspace.Editor
             EnsureFolder("Assets/Settings");
             EnsureFolder("Assets/Materials");
 
+            // Apply SideQuest Creator SDK required Project Settings (.NET Standard 2.1, Linear, Single Scene)
+            ApplyCreatorSdkProjectSettings();
+
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // Palette URP Materials (saved as assets so Quest + Windows bundles serialize them cleanly)
@@ -48,6 +51,7 @@ namespace IronfallAltspace.Editor
 
             // Root Arena Geometry (NO scene Camera, NO AudioListener — Altspace client provides both!)
             var arena = new GameObject("FrontierFoundryArena");
+            AddSdkComponent(arena, "BSObjectId");
 
             // Main Standable Deck Floor (solid BoxCollider beneath origin & every spawn!)
             MakeBox(arena.transform, "MainDeckFloor", new Vector3(0f, -0.5f, 0f), new Vector3(104f, 1f, 104f), matFloor, true);
@@ -112,23 +116,25 @@ namespace IronfallAltspace.Editor
             BuildTitanDisplay(arena.transform, "Titan_Heavy_Display", new Vector3(8f, 0f, -31f), matOchre, matHull, matAmberGlow);
 
             // UI Panel Anchor Boards (for BS.UI / altspacevr-kit/ui)
-            MakeBox(arena.transform, "Board_CommandConsole", new Vector3(-5f, 2.2f, -36f), new Vector3(3.6f, 2.2f, 0.15f), matHull, true);
-            MakeBox(arena.transform, "Board_Scoreboard", new Vector3(5f, 2.4f, -36f), new Vector3(4.2f, 2.4f, 0.15f), matHull, true);
+            var cmdBoard = MakeBox(arena.transform, "Board_CommandConsole", new Vector3(-5f, 2.2f, -36f), new Vector3(3.6f, 2.2f, 0.15f), matHull, true);
+            AddSdkComponent(cmdBoard, "BSObjectId");
+            var scoreBoard = MakeBox(arena.transform, "Board_Scoreboard", new Vector3(5f, 2.4f, -36f), new Vector3(4.2f, 2.4f, 0.15f), matHull, true);
+            AddSdkComponent(scoreBoard, "BSObjectId");
 
-            // Spawn Anchors (all 0.2m above MainDeckFloor for SpawnFloorCheck compliance)
+            // Spawn Anchors (all 0.2m above MainDeckFloor for SpawnFloorCheck compliance, with native BSSpawn + BSObjectId)
             var spawns = new GameObject("SpawnPoints");
-            MakeAnchor(spawns.transform, "Spawn_Militia_1", new Vector3(-24f, 0.2f, -40f), Quaternion.identity);
-            MakeAnchor(spawns.transform, "Spawn_Militia_2", new Vector3(-8f, 0.2f, -40f), Quaternion.identity);
-            MakeAnchor(spawns.transform, "Spawn_Militia_3", new Vector3(8f, 0.2f, -40f), Quaternion.identity);
-            MakeAnchor(spawns.transform, "Spawn_Militia_4", new Vector3(24f, 0.2f, -40f), Quaternion.identity);
+            MakeAnchor(spawns.transform, "Spawn_Militia_1", new Vector3(-24f, 0.2f, -40f), Quaternion.identity, true);
+            MakeAnchor(spawns.transform, "Spawn_Militia_2", new Vector3(-8f, 0.2f, -40f), Quaternion.identity, true);
+            MakeAnchor(spawns.transform, "Spawn_Militia_3", new Vector3(8f, 0.2f, -40f), Quaternion.identity, true);
+            MakeAnchor(spawns.transform, "Spawn_Militia_4", new Vector3(24f, 0.2f, -40f), Quaternion.identity, true);
 
-            MakeAnchor(spawns.transform, "Spawn_Apex_1", new Vector3(-24f, 0.2f, 26f), Quaternion.Euler(0f, 180f, 0f));
-            MakeAnchor(spawns.transform, "Spawn_Apex_2", new Vector3(-8f, 0.2f, 26f), Quaternion.Euler(0f, 180f, 0f));
-            MakeAnchor(spawns.transform, "Spawn_Apex_3", new Vector3(8f, 0.2f, 26f), Quaternion.Euler(0f, 180f, 0f));
-            MakeAnchor(spawns.transform, "Spawn_Apex_4", new Vector3(24f, 0.2f, 26f), Quaternion.Euler(0f, 180f, 0f));
+            MakeAnchor(spawns.transform, "Spawn_Apex_1", new Vector3(-24f, 0.2f, 26f), Quaternion.Euler(0f, 180f, 0f), false);
+            MakeAnchor(spawns.transform, "Spawn_Apex_2", new Vector3(-8f, 0.2f, 26f), Quaternion.Euler(0f, 180f, 0f), false);
+            MakeAnchor(spawns.transform, "Spawn_Apex_3", new Vector3(8f, 0.2f, 26f), Quaternion.Euler(0f, 180f, 0f), false);
+            MakeAnchor(spawns.transform, "Spawn_Apex_4", new Vector3(24f, 0.2f, 26f), Quaternion.Euler(0f, 180f, 0f), false);
 
-            MakeAnchor(spawns.transform, "GauntletStart", new Vector3(-38f, 0.2f, 39f), Quaternion.Euler(0f, 90f, 0f));
-            MakeAnchor(spawns.transform, "GauntletFinish", new Vector3(38f, 0.2f, 39f), Quaternion.Euler(0f, 90f, 0f));
+            MakeAnchor(spawns.transform, "GauntletStart", new Vector3(-38f, 0.2f, 39f), Quaternion.Euler(0f, 90f, 0f), false);
+            MakeAnchor(spawns.transform, "GauntletFinish", new Vector3(38f, 0.2f, 39f), Quaternion.Euler(0f, 90f, 0f), false);
 
             // Reflection Probe (AltspaceVR-Kit lighting floor: box-projected reflection probe)
             var probeGo = new GameObject("ArenaReflectionProbe");
@@ -142,7 +148,52 @@ namespace IronfallAltspace.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            RunKitChecks();
             Debug.Log($"[IronfallAltspaceSceneBuilder] Built Altspace-compliant Frontier Foundry scene at {ScenePath}");
+        }
+
+        private static void ApplyCreatorSdkProjectSettings()
+        {
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.SetApiCompatibilityLevel(UnityEditor.Build.NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Standard);
+            PlayerSettings.SetApiCompatibilityLevel(UnityEditor.Build.NamedBuildTarget.Android, ApiCompatibilityLevel.NET_Standard);
+
+            // Enforce single-scene project rule by removing unused URP SampleScene if present
+            if (AssetDatabase.AssetPathExists("Assets/Scenes/SampleScene.unity"))
+            {
+                AssetDatabase.DeleteAsset("Assets/Scenes/SampleScene.unity");
+            }
+        }
+
+        private static void AddSdkComponent(GameObject go, string typeName)
+        {
+            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
+            {
+                foreach (var t in asm.GetTypes())
+                {
+                    if (t.Name == typeName && typeof(Component).IsAssignableFrom(t))
+                    {
+                        if (go.GetComponent(t) == null) go.AddComponent(t);
+                        return;
+                    }
+                }
+            }
+            Debug.LogWarning($"[IronfallAltspaceSceneBuilder] Could not find SDK component '{typeName}'.");
+        }
+
+        private static void RunKitChecks()
+        {
+            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
+            {
+                var spawnCheck = asm.GetType("AltspaceVRKit.SceneChecks.SpawnFloorCheck");
+                var reportMethod = spawnCheck?.GetMethod("Report", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                if (reportMethod != null)
+                {
+                    var result = reportMethod.Invoke(null, null);
+                    Debug.Log($"[IronfallAltspaceSceneBuilder] SpawnFloorCheck: {result}");
+                    break;
+                }
+            }
         }
 
         private static void SetupLightingAndAtmosphere()
@@ -201,6 +252,7 @@ namespace IronfallAltspace.Editor
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
             root.transform.localPosition = pos;
+            AddSdkComponent(root, "BSObjectId");
             MakeBox(root.transform, "LegL", new Vector3(-1.05f, 1.4f, 0f), new Vector3(0.65f, 2.8f, 0.75f), hull, true);
             MakeBox(root.transform, "LegR", new Vector3(1.05f, 1.4f, 0f), new Vector3(0.65f, 2.8f, 0.75f), hull, true);
             MakeBox(root.transform, "Chassis", new Vector3(0f, 4.0f, 0.1f), new Vector3(2.6f, 2.2f, 2.0f), hull, true);
@@ -236,11 +288,13 @@ namespace IronfallAltspace.Editor
             go.transform.localRotation = Quaternion.Euler(pitchDeg, 0f, 0f);
         }
 
-        private static void MakeAnchor(Transform parent, string name, Vector3 pos, Quaternion rot)
+        private static void MakeAnchor(Transform parent, string name, Vector3 pos, Quaternion rot, bool addSdkSpawn)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.SetPositionAndRotation(pos, rot);
+            AddSdkComponent(go, "BSObjectId");
+            if (addSdkSpawn) AddSdkComponent(go, "BSSpawn");
         }
 
         private static Material SaveLitMat(string name, Color color, float metallic, float smoothness)
