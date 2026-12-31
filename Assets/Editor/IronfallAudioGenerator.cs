@@ -29,8 +29,16 @@ namespace IronfallAltspace.Editor
             WriteWav("embark.wav", GenerateEmbark());
             WriteWav("ambient_foundry.wav", GenerateAmbientFoundry());
 
+            // v13 + v14 Jaeger Bipedal Movement, Dash & Class Weapon Arsenal Audio
+            WriteWav("jaeger_stomp.wav", GenerateJaegerStomp());
+            WriteWav("jaeger_dash.wav", GenerateJaegerDash());
+            WriteWav("weapon_pulse.wav", GenerateWeaponPulse());
+            WriteWav("weapon_plasmacaster.wav", GenerateWeaponPlasmacaster());
+            WriteWav("weapon_rotary.wav", GenerateWeaponRotary());
+            WriteWav("weapon_missile_salvo.wav", GenerateWeaponMissileSalvo());
+
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallAudioGenerator] Generated 8 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
+            Debug.Log("[IronfallAudioGenerator] Generated 14 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
         }
 
         private static void EnsureFolder(string path)
@@ -311,6 +319,178 @@ namespace IronfallAltspace.Editor
             }
 
             return FinalizeClip(buf, 0.55f);
+        }
+
+        // 9. jaeger_stomp.wav — 2.0s seamless deep bass hydraulic bipedal gait loop (2 heavy footfalls)
+        private static float[] GenerateJaegerStomp()
+        {
+            const float duration = 2.0f;
+            int count = (int)(SampleRate * duration);
+            float[] buf = new float[count];
+            var rng = new System.Random(1301);
+            float lp = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.90f + white * 0.10f;
+
+                float stepT = t % 1.0f; // 1 heavy Jaeger stride per second
+                float subFreq = 68f * Mathf.Exp(-stepT * 9f) + 26f;
+                float thud = Mathf.Sin(2f * Mathf.PI * subFreq * stepT) * Mathf.Exp(-stepT * 6.5f) * 1.1f;
+                float clank = Mathf.Sin(2f * Mathf.PI * 195f * stepT) * Mathf.Exp(-stepT * 24f) * 0.30f;
+                float hydraulic = lp * Mathf.Clamp01((stepT - 0.18f) * 8f) * Mathf.Exp(-Mathf.Max(0f, stepT - 0.25f) * 6f) * 0.35f;
+
+                buf[i] = SoftClip((thud + clank + hydraulic) * 1.3f);
+            }
+            return FinalizeClip(buf, 0.90f);
+        }
+
+        // 10. jaeger_dash.wav — Twin plasma thruster ignition roar + sub-bass surge
+        private static float[] GenerateJaegerDash()
+        {
+            int count = (int)(SampleRate * 0.65f);
+            float[] buf = new float[count];
+            var rng = new System.Random(1302);
+            float lp = 0f;
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.78f + white * 0.22f;
+
+                float freq = 120f + 280f * Mathf.Exp(-t * 5.5f);
+                phase += 2f * Mathf.PI * freq / SampleRate;
+                float env = Mathf.Clamp01(t * 28f) * Mathf.Exp(-t * 3.8f);
+                float roar = (lp * 0.85f + Mathf.Sin(phase) * 0.45f) * env;
+                float ignite = Mathf.Sin(2f * Mathf.PI * 52f * t) * Mathf.Exp(-t * 10f) * 0.85f;
+
+                buf[i] = SoftClip((roar + ignite) * 1.4f);
+            }
+            return FinalizeClip(buf, 0.94f);
+        }
+
+        // 11. weapon_pulse.wav — Strider Twin Plasma Pulse Repeaters (3-shot cyan burst)
+        private static float[] GenerateWeaponPulse()
+        {
+            int count = (int)(SampleRate * 0.30f);
+            float[] buf = new float[count];
+            var rng = new System.Random(1401);
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float sample = 0f;
+                for (int p = 0; p < 3; p++)
+                {
+                    float dt = t - p * 0.085f;
+                    if (dt < 0f || dt > 0.09f) continue;
+                    float f = 1480f * Mathf.Exp(-dt * 26f) + 320f;
+                    float zap = (Mathf.Sin(2f * Mathf.PI * f * dt) + 0.4f * Mathf.Sin(2f * Mathf.PI * f * 1.5f * dt)) * Mathf.Exp(-dt * 32f);
+                    float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-dt * 95f) * 0.35f;
+                    sample += zap + snap;
+                }
+                buf[i] = SoftClip(sample * 1.35f);
+            }
+            return FinalizeClip(buf, 0.92f);
+        }
+
+        // 12. weapon_plasmacaster.wav — Vanguard I-19 Plasmacaster (heavy charged teal plasma bolt)
+        private static float[] GenerateWeaponPlasmacaster()
+        {
+            int count = (int)(SampleRate * 0.55f);
+            float[] buf = new float[count];
+            var rng = new System.Random(1402);
+            float lp = 0f;
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.80f + white * 0.20f;
+
+                float sample = 0f;
+                if (t < 0.09f)
+                {
+                    float u = t / 0.09f;
+                    float f = Mathf.Lerp(320f, 1650f, u * u);
+                    phase += 2f * Mathf.PI * f / SampleRate;
+                    sample = Mathf.Sin(phase) * u * 0.65f;
+                }
+                else
+                {
+                    float dt = t - 0.09f;
+                    float f = 420f * Mathf.Exp(-dt * 9f) + 46f;
+                    phase += 2f * Mathf.PI * f / SampleRate;
+                    float blast = Mathf.Sin(phase) * Mathf.Exp(-dt * 6.5f) * 1.05f;
+                    float plasma = (Mathf.Sin(phase * 2.5f) * 0.38f + lp * 0.72f) * Mathf.Exp(-dt * 8.5f);
+                    sample = blast + plasma;
+                }
+                buf[i] = SoftClip(sample * 1.4f);
+            }
+            return FinalizeClip(buf, 0.94f);
+        }
+
+        // 13. weapon_rotary.wav — Colossus 6-Barrel Rotary Autocannon (5-round rapid burst)
+        private static float[] GenerateWeaponRotary()
+        {
+            int count = (int)(SampleRate * 0.48f);
+            float[] buf = new float[count];
+            var rng = new System.Random(1403);
+            float lp = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.75f + white * 0.25f;
+
+                float sample = 0f;
+                for (int r = 0; r < 5; r++)
+                {
+                    float dt = t - r * 0.078f;
+                    if (dt < 0f || dt > 0.11f) continue;
+                    float f = 140f * Mathf.Exp(-dt * 22f) + 38f;
+                    float punch = Mathf.Sin(2f * Mathf.PI * f * dt) * Mathf.Exp(-dt * 20f) * 0.95f;
+                    float bark = lp * Mathf.Exp(-dt * 28f) * 0.78f;
+                    sample += punch + bark;
+                }
+                buf[i] = SoftClip(sample * 1.45f);
+            }
+            return FinalizeClip(buf, 0.94f);
+        }
+
+        // 14. weapon_missile_salvo.wav — 6-Tube Micro-Missile Salvo / Ordnance Launch
+        private static float[] GenerateWeaponMissileSalvo()
+        {
+            int count = (int)(SampleRate * 0.95f);
+            float[] buf = new float[count];
+            var rng = new System.Random(1404);
+            float lp = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.84f + white * 0.16f;
+
+                float sample = 0f;
+                for (int m = 0; m < 6; m++)
+                {
+                    float dt = t - m * 0.095f;
+                    if (dt < 0f || dt > 0.35f) continue;
+                    float pop = Mathf.Sin(2f * Mathf.PI * (180f - dt * 220f) * dt) * Mathf.Exp(-dt * 24f) * 0.55f;
+                    float whoosh = lp * Mathf.Clamp01(dt * 30f) * Mathf.Exp(-dt * 7.5f) * 0.65f;
+                    float whistle = Mathf.Sin(2f * Mathf.PI * (920f + m * 65f) * dt) * Mathf.Exp(-dt * 14f) * 0.18f;
+                    sample += pop + whoosh + whistle;
+                }
+                buf[i] = SoftClip(sample * 1.3f);
+            }
+            return FinalizeClip(buf, 0.93f);
         }
 
         private static float SoftClip(float x) => (float)Math.Tanh(x);

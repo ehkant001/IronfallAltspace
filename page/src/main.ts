@@ -10,13 +10,16 @@ import {
 import {
   applyCombatHit,
   applyDroneHit,
+  applyOrdnanceStrike,
   BRAND_SPECS,
   type BrandId,
   callTitanfall,
   completeGauntlet,
   type ConsoleAction,
+  consumeDashCharge,
   createInitialDrones,
   createInitialMatch,
+  createInitialMechDash,
   createInitialRangeTelemetry,
   cycleBrand,
   ejectFromTitan,
@@ -26,6 +29,7 @@ import {
   handleGauntletGate,
   isValidBrandId,
   MECH_CONSOLE_SPECS,
+  MECH_SPECS,
   type MechWeightKey,
   MODE_CONFIG,
   type MatchState,
@@ -38,6 +42,7 @@ import {
   TITAN_SPECS,
   type Team,
   type TitanClass,
+  tickDashRecharge,
   tickDroneRespawns,
 } from "./rules.ts";
 import { SCENE_IDS } from "./sceneIds.ts";
@@ -97,6 +102,9 @@ function hydrateMatch(raw: unknown): MatchState | null {
   }
   if (!parsed.rangeTelemetry) {
     parsed.rangeTelemetry = createInitialRangeTelemetry();
+  }
+  if (!parsed.mechDash) {
+    parsed.mechDash = createInitialMechDash();
   }
   if (!isValidBrandId(parsed.activeBrand)) {
     parsed.activeBrand = "valkyrie";
@@ -239,9 +247,10 @@ async function bootWorld(): Promise<void> {
     }
   });
 
-  // Periodic tick for target respawns and live scoreboard timer
+  // Periodic tick for target respawns, dash recharge, and live scoreboard timer
   setInterval(() => {
     const now = Date.now();
+    tickDashRecharge(match, now);
     const respawned = tickDroneRespawns(match, now);
     if (respawned.length > 0) {
       void persistMatch();
@@ -376,35 +385,96 @@ async function bootWorld(): Promise<void> {
     },
     onConsoleAction: async (weight: MechWeightKey, action: ConsoleAction) => {
       const spec = MECH_CONSOLE_SPECS[weight];
+      const mechSpec = MECH_SPECS[spec.mechClass];
       const capWeight = weight.charAt(0).toUpperCase() + weight.slice(1);
+      const now = Date.now();
 
       if (action === "fire") {
         const targetId = selectNextLiveRangeTarget(match) ?? "";
-        const res = await api.onShot(spec.weaponKind, targetId, 2000, 450, 0, true);
+        const burstCount = mechSpec.primaryBurstCount;
+        let lastRes = null;
+        for (let i = 0; i < burstCount; i++) {
+          const offsetZCm = (i - Math.floor(burstCount / 2)) * 45;
+          lastRes = await api.onShot(spec.weaponKind, targetId, 2000, 450, offsetZCm, true);
+        }
         await scene
           .SendToVisualScripting?.(`MechConsole_${capWeight}_Fire`, {
             weight,
             weapon: spec.weaponKind,
+            burstCount,
             targetId,
           })
           .catch(() => undefined);
-        return { action, weight, targetId, result: res };
+        return { action, weight, targetId, burstCount, result: lastRes };
+      }
+
+      if (action === "ordnance") {
+        const strike = applyOrdnanceStrike(match, meUid, weight, now);
+        if (!strike.fired) {
+          const waitSec = (strike.cooldownRemainingMs / 1000).toFixed(1);
+          await scene
+            .ShowToast?.(`${mechSpec.ordnanceSpec.label.toUpperCase()} RECHARGING (${waitSec}s)`)
+            .catch(() => undefined);
+          return { action, weight, strike };
+        }
+
+        // Spawn pooled multi-tracer / radial shockwave bursts
+        const burstCount = mechSpec.ordnanceSpec.projectiles;
+        for (let i = 0; i < burstCount; i++) {
+          const angle = (i / Math.max(1, burstCount)) * Math.PI * 2;
+          const pt =
+            strike.ordnanceId === "seismic_slam"
+              ? { x: Math.cos(angle) * 14, y: 1.2, z: Math.sin(angle) * 14 }
+              : { x: 18 + i * 2.2, y: 4.5 + (i % 3) * 1.4, z: (i - burstCount / 2) * 2.0 };
+          tracers.burstAt(pt);
+          blasts.burstAt(pt);
+        }
+
+        await persistMatch();
+        await scene
+          .SendToVisualScripting?.(`MechConsole_${capWeight}_Ordnance`, {
+            weight,
+            ordnance: strike.ordnanceId,
+            totalDamage: strike.totalDamage,
+            coreMeter: strike.coreMeter,
+          })
+          .catch(() => undefined);
+        await scene
+          .ShowToast?.(
+            `${mechSpec.ordnanceSpec.label.toUpperCase()} — ${strike.totalDamage} DMG | CORE ${Math.round(strike.coreMeter)}%`,
+          )
+          .catch(() => undefined);
+        return { action, weight, strike };
       }
 
       if (action === "boost") {
+        const dashRes = consumeDashCharge(match, weight, now);
+        if (!dashRes.ok) {
+          await scene
+            .ShowToast?.(`THRUST DASH RECHARGING (0/${dashRes.maxCharges})`)
+            .catch(() => undefined);
+          return { action, weight, boosted: false, dash: dashRes };
+        }
+
         const mechObj = await scene.Find(spec.sceneId);
         const rb = mechObj?.GetComponent(BS.CT.Rigidbody);
         if (rb) {
           rb.velocity = new BS.Vector3(spec.dashImpulse, 0, 0);
         }
+        await persistMatch();
         await scene
           .SendToVisualScripting?.(`MechConsole_${capWeight}_Boost`, {
             weight,
             impulse: spec.dashImpulse,
+            chargesLeft: dashRes.chargesLeft,
           })
           .catch(() => undefined);
-        await scene.ShowToast?.(`THRUST BOOST ENGAGED (${spec.mechClass.toUpperCase()})`).catch(() => undefined);
-        return { action, weight, impulse: spec.dashImpulse };
+        await scene
+          .ShowToast?.(
+            `THRUST DASH ENGAGED (${spec.mechClass.toUpperCase()} ${dashRes.chargesLeft}/${dashRes.maxCharges})`,
+          )
+          .catch(() => undefined);
+        return { action, weight, boosted: true, impulse: spec.dashImpulse, dash: dashRes };
       }
 
       const p = ensurePlayer(match, meUid, meName);
@@ -464,9 +534,9 @@ async function bootWorld(): Promise<void> {
     },
   };
 
-  // Bind optional clickable in-cockpit console buttons (MechConsole_<Light|Medium|Heavy>_<Fire|Boost|Eject>)
+  // Bind optional clickable in-cockpit console buttons (MechConsole_<Light|Medium|Heavy>_<Fire|Ordnance|Boost|Eject>)
   const consoleWeights: readonly MechWeightKey[] = ["light", "medium", "heavy"];
-  const consoleActions: readonly ConsoleAction[] = ["fire", "boost", "eject"];
+  const consoleActions: readonly ConsoleAction[] = ["fire", "ordnance", "boost", "eject"];
   await Promise.all(
     consoleWeights.flatMap((weight) =>
       consoleActions.map(async (action) => {

@@ -3,10 +3,12 @@ import { describe, it } from "node:test";
 import {
   applyCombatHit,
   applyDroneHit,
+  applyOrdnanceStrike,
   BRAND_ORDER,
   BRAND_SPECS,
   callTitanfall,
   completeGauntlet,
+  consumeDashCharge,
   createInitialMatch,
   cycleBrand,
   DRONE_MAX_HP,
@@ -22,6 +24,7 @@ import {
   selectNextLiveRangeTarget,
   setBrand,
   startRound,
+  tickDashRecharge,
   tickDroneRespawns,
 } from "../src/rules.ts";
 import { listRegisteredSceneIds, SCENE_IDS } from "../src/sceneIds.ts";
@@ -62,12 +65,15 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "MechPad_Medium",
       "MechPad_Heavy",
       "MechConsole_Light_Fire",
+      "MechConsole_Light_Ordnance",
       "MechConsole_Light_Boost",
       "MechConsole_Light_Eject",
       "MechConsole_Medium_Fire",
+      "MechConsole_Medium_Ordnance",
       "MechConsole_Medium_Boost",
       "MechConsole_Medium_Eject",
       "MechConsole_Heavy_Fire",
+      "MechConsole_Heavy_Ordnance",
       "MechConsole_Heavy_Boost",
       "MechConsole_Heavy_Eject",
       "Rack_Militia",
@@ -322,6 +328,25 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(MECH_CONSOLE_SPECS.heavy.weaponKind, "mech_heavy");
     assert.ok(MECH_CONSOLE_SPECS.light.dashImpulse > MECH_CONSOLE_SPECS.heavy.dashImpulse);
 
+    assert.equal(MECH_SPECS.strider.primaryWeapon, "Twin Plasma Pulse Repeaters");
+    assert.equal(MECH_SPECS.strider.primaryBurstCount, 3);
+    assert.equal(MECH_SPECS.strider.ordnanceSpec.id, "chain_blade");
+    assert.equal(MECH_SPECS.strider.dashes, 3);
+    assert.equal(MECH_SPECS.strider.dashRechargeMs, 3500);
+
+    assert.equal(MECH_SPECS.vanguard.primaryWeapon, "I-19 Plasmacaster");
+    assert.equal(MECH_SPECS.vanguard.ordnanceSpec.id, "missile_salvo");
+    assert.equal(MECH_SPECS.vanguard.ordnanceSpec.projectiles, 6);
+    assert.equal(MECH_SPECS.vanguard.dashes, 2);
+    assert.equal(MECH_SPECS.vanguard.dashRechargeMs, 4500);
+
+    assert.equal(MECH_SPECS.colossus.primaryWeapon, "6-Barrel Rotary Autocannon");
+    assert.equal(MECH_SPECS.colossus.primaryBurstCount, 5);
+    assert.equal(MECH_SPECS.colossus.ordnanceSpec.id, "seismic_slam");
+    assert.equal(MECH_SPECS.colossus.ordnanceSpec.splashRadiusM, 35);
+    assert.equal(MECH_SPECS.colossus.dashes, 1);
+    assert.equal(MECH_SPECS.colossus.dashRechargeMs, 6000);
+
     const match = createInitialMatch("attrition", 0);
     assert.equal(selectNextLiveRangeTarget(match), "ArmoredMechDummy_1");
 
@@ -330,6 +355,59 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       target.alive = false;
     }
     assert.equal(selectNextLiveRangeTarget(match), null);
+  });
+
+  it("consumes and recharges Jaeger Dash Charges accurately per class", () => {
+    const match = createInitialMatch("attrition", 0);
+
+    // Colossus has 1 heavy surge charge (6000ms recharge)
+    const d1 = consumeDashCharge(match, "heavy", 1000);
+    assert.equal(d1.ok, true);
+    assert.equal(d1.chargesLeft, 0);
+
+    const depleted = consumeDashCharge(match, "heavy", 2000);
+    assert.equal(depleted.ok, false);
+
+    tickDashRecharge(match, 6999);
+    assert.equal(match.mechDash.heavy.charges, 0);
+    tickDashRecharge(match, 7000);
+    assert.equal(match.mechDash.heavy.charges, 1);
+
+    // Strider has 3 charges (3500ms recharge each)
+    assert.equal(consumeDashCharge(match, "light", 1000).chargesLeft, 2);
+    assert.equal(consumeDashCharge(match, "light", 1200).chargesLeft, 1);
+    assert.equal(consumeDashCharge(match, "light", 1400).chargesLeft, 0);
+    assert.equal(consumeDashCharge(match, "light", 1600).ok, false);
+
+    // After 7000ms (2 * 3500ms), 2 charges have recharged
+    tickDashRecharge(match, 8000);
+    assert.equal(match.mechDash.light.charges, 2);
+  });
+
+  it("fires class Ordnance strikes, enforces cooldowns, and builds Reactor Core %", () => {
+    const match = createInitialMatch("attrition", 0);
+    const p1 = ensurePlayer(match, "u1", "Raleigh", "militia");
+    startRound(match, "attrition", 1000);
+
+    // Vanguard 6-Tube Micro-Missile Salvo
+    const salvo = applyOrdnanceStrike(match, "u1", "medium", 2000);
+    assert.equal(salvo.fired, true);
+    assert.equal(salvo.ordnanceId, "missile_salvo");
+    assert.equal(salvo.hits, 6);
+    assert.equal(salvo.totalDamage, 6 * MECH_SPECS.vanguard.ordnanceSpec.damagePerHit);
+    assert.ok(p1.coreMeter >= MECH_SPECS.vanguard.ordnanceSpec.coreGain);
+
+    // Immediate re-fire blocked by cooldown
+    const blocked = applyOrdnanceStrike(match, "u1", "medium", 3000);
+    assert.equal(blocked.fired, false);
+    assert.ok(blocked.cooldownRemainingMs > 0);
+
+    // Colossus Seismic Ground Slam hits up to 6 live targets within 35m and builds Core %
+    const slam = applyOrdnanceStrike(match, "u1", "heavy", 2500);
+    assert.equal(slam.fired, true);
+    assert.equal(slam.ordnanceId, "seismic_slam");
+    assert.ok(slam.hits >= 4);
+    assert.ok(p1.coreMeter <= 100);
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

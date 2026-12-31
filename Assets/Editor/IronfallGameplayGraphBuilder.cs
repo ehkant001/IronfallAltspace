@@ -22,6 +22,7 @@ namespace IronfallAltspace.Editor
         public const string MechDriveMediumPath = "Assets/Graphs/MechDrive_Medium.asset";
         public const string MechDriveHeavyPath = "Assets/Graphs/MechDrive_Heavy.asset";
         public const string MechConsoleFirePath = "Assets/Graphs/MechConsoleFire.asset";
+        public const string MechConsoleOrdnancePath = "Assets/Graphs/MechConsoleOrdnance.asset";
         public const string MechConsoleBoostPath = "Assets/Graphs/MechConsoleBoost.asset";
         public const string MechConsoleEjectPath = "Assets/Graphs/MechConsoleEject.asset";
         public const string GauntletGateTriggerPath = "Assets/Graphs/GauntletGateTrigger.asset";
@@ -37,13 +38,14 @@ namespace IronfallAltspace.Editor
             BuildTitanDriveAndFireGraph(MechDriveMediumPath, "MechDrive_Medium", 17.0f, 75f, "mech_medium");
             BuildTitanDriveAndFireGraph(MechDriveHeavyPath, "MechDrive_Heavy", 13.0f, 55f, "mech_heavy");
             BuildMechConsoleFireGraph();
+            BuildMechConsoleOrdnanceGraph();
             BuildMechConsoleBoostGraph();
             BuildMechConsoleEjectGraph();
             BuildGauntletGateTriggerGraph();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallGameplayGraphBuilder] Built PilotWeaponFire, MechDrive_Light/Medium/Heavy, MechConsoleFire/Boost/Eject, TitanDriveAndFire, and GauntletGateTrigger graphs in Assets/Graphs/.");
+            Debug.Log("[IronfallGameplayGraphBuilder] Built PilotWeaponFire, MechDrive_Light/Medium/Heavy, MechConsoleFire/Ordnance/Boost/Eject, TitanDriveAndFire, and GauntletGateTrigger graphs in Assets/Graphs/.");
         }
 
         public static ScriptGraphAsset LoadGraph(string assetPath)
@@ -256,11 +258,29 @@ namespace IronfallAltspace.Editor
             var zeroLit = Add(g, new Literal(typeof(float), 0f), new Vector2(1720, 520));
             var rotateYaw = Add(g, new InvokeMember(new Member(typeof(Transform), "Rotate", new[] { typeof(float), typeof(float), typeof(float) })), new Vector2(1940, 60));
 
+            // v13 Bipedal Stomp Audio Modulation: read object variable 'stompSource' (100% allow-listed!) and scale volume from |moveY| * 0.85f
+            var litStompVar = Add(g, new Literal(typeof(string), "stompSource"), new Vector2(1940, 260));
+            var getStompSrc = Add(g, new GetVariable { kind = VariableKind.Object }, new Vector2(2160, 240));
+            var absMoveY = Add(g, new InvokeMember(new Member(typeof(Mathf), "Abs", new[] { typeof(float) })), new Vector2(2160, 60));
+            var stompGainLit = Add(g, new Literal(typeof(float), 0.85f), new Vector2(2360, 380));
+            var mulStompVol = Add(g, new GenericMultiply(), new Vector2(2560, 320));
+            var setStompVol = Add(g, new SetMember(new Member(typeof(AudioSource), "volume")), new Vector2(2800, 60));
+
             ConnectControl(g, onFixed.trigger, getSeatB.enter);
             ConnectControl(g, getSeatB.exit, ifSeatedB.enter);
             ConnectControl(g, ifSeatedB.ifTrue, getRb.enter);
             ConnectControl(g, getRb.exit, addForce.enter);
             ConnectControl(g, addForce.exit, rotateYaw.enter);
+            ConnectControl(g, rotateYaw.exit, absMoveY.enter);
+            ConnectControl(g, absMoveY.exit, setStompVol.assign);
+
+            ConnectValue(g, litStompVar.output, getStompSrc.name);
+            ConnectValue(g, selfUnit.self, getStompSrc.@object);
+            ConnectValue(g, getMoveY.value, absMoveY.inputParameters[0]);
+            ConnectValue(g, absMoveY.result, mulStompVol.a);
+            ConnectValue(g, stompGainLit.output, mulStompVol.b);
+            ConnectValue(g, getStompSrc.value, setStompVol.target);
+            ConnectValue(g, mulStompVol.product, setStompVol.input);
 
             ConnectValue(g, selfUnit.self, getSeatB.target);
             ConnectValue(g, seatTypeLit.output, getSeatB.inputParameters[0]);
@@ -497,8 +517,50 @@ namespace IronfallAltspace.Editor
         }
 
         // ---------------------------------------------------------------------
-        // 4. MechConsoleBoost.asset (OnClick on in-cockpit [ THRUST BOOST ] button)
-        //    Takes BSSyncedObject ownership and applies forward Jaeger thruster surge!
+        // 3b. MechConsoleOrdnance.asset (OnClick on in-cockpit [ ORDNANCE ] button)
+        //     Plays ordnance audio clip on button + InjectJS(window.__IRONFALL__.onConsoleAction(weight,'ordnance'))
+        // ---------------------------------------------------------------------
+        private static void BuildMechConsoleOrdnanceGraph()
+        {
+            var asset = CreateOrResetGraph(MechConsoleOrdnancePath, "MechConsoleOrdnance");
+            var g = asset.graph;
+
+            var onClick = Add(g, new OnClick(), new Vector2(0, 0));
+            var selfUnit = Add(g, new This(), new Vector2(-240, 140));
+
+            var audioTypeLit = Add(g, new Literal(typeof(Type), typeof(AudioSource)), new Vector2(-240, 260));
+            var getAudio = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponent", new[] { typeof(Type) })), new Vector2(220, 0));
+            var playAudio = Add(g, new InvokeMember(new Member(typeof(AudioSource), "Play", Type.EmptyTypes)), new Vector2(460, 0));
+
+            var litVarName = Add(g, new Literal(typeof(string), "weightClass"), new Vector2(220, 240));
+            var getWeight = Add(g, new GetVariable { kind = VariableKind.Object }, new Vector2(460, 240));
+            var litFmt = Add(g, new Literal(typeof(string), "window.__IRONFALL__&&window.__IRONFALL__.onConsoleAction('{0}','ordnance')"), new Vector2(460, 140));
+            var fmtJs = Add(g, new InvokeMember(new Member(typeof(string), "Format", new[] { typeof(string), typeof(object) })), new Vector2(720, 0));
+            var inject = Add(g, new InjectJS(), new Vector2(980, 0));
+            var emptyRet = Add(g, new Literal(typeof(string), ""), new Vector2(760, 140));
+
+            ConnectControl(g, onClick.trigger, getAudio.enter);
+            ConnectControl(g, getAudio.exit, playAudio.enter);
+            ConnectControl(g, playAudio.exit, fmtJs.enter);
+            ConnectControl(g, fmtJs.exit, inject.inputTrigger);
+
+            ConnectValue(g, selfUnit.self, getAudio.target);
+            ConnectValue(g, audioTypeLit.output, getAudio.inputParameters[0]);
+            ConnectValue(g, getAudio.result, playAudio.target);
+
+            ConnectValue(g, litVarName.output, getWeight.name);
+            ConnectValue(g, selfUnit.self, getWeight.@object);
+            ConnectValue(g, litFmt.output, fmtJs.inputParameters[0]);
+            ConnectValue(g, getWeight.value, fmtJs.inputParameters[1]);
+            ConnectValue(g, fmtJs.result, inject.jsCode);
+            ConnectValue(g, emptyRet.output, inject.returnId);
+
+            SaveGraphAsset(asset);
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. MechConsoleBoost.asset (OnClick on in-cockpit [ THRUST DASH ] button)
+        //    Plays dash thruster roar + takes BSSyncedObject ownership + applies forward surge!
         // ---------------------------------------------------------------------
         private static void BuildMechConsoleBoostGraph()
         {
@@ -507,6 +569,10 @@ namespace IronfallAltspace.Editor
 
             var onClick = Add(g, new OnClick(), new Vector2(0, 0));
             var selfUnit = Add(g, new This(), new Vector2(-240, 140));
+
+            var audioTypeLit = Add(g, new Literal(typeof(Type), typeof(AudioSource)), new Vector2(-240, 360));
+            var getDashAudio = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponent", new[] { typeof(Type) })), new Vector2(180, -140));
+            var playDashAudio = Add(g, new InvokeMember(new Member(typeof(AudioSource), "Play", Type.EmptyTypes)), new Vector2(400, -140));
 
             var rbTypeLit = Add(g, new Literal(typeof(Type), typeof(Rigidbody)), new Vector2(-240, 260));
             var getParentRb = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponentInParent", new[] { typeof(Type) })), new Vector2(220, 0));
@@ -522,10 +588,16 @@ namespace IronfallAltspace.Editor
             var forceVec = Add(g, new GenericMultiply(), new Vector2(1140, 340));
             var addForce = Add(g, new InvokeMember(new Member(typeof(Rigidbody), "AddForce", new[] { typeof(Vector3) })), new Vector2(1240, 0));
 
-            ConnectControl(g, onClick.trigger, getParentRb.enter);
+            ConnectControl(g, onClick.trigger, getDashAudio.enter);
+            ConnectControl(g, getDashAudio.exit, playDashAudio.enter);
+            ConnectControl(g, playDashAudio.exit, getParentRb.enter);
             ConnectControl(g, getParentRb.exit, getSynced.enter);
             ConnectControl(g, getSynced.exit, takeOwn.enter);
             ConnectControl(g, takeOwn.exit, addForce.enter);
+
+            ConnectValue(g, selfUnit.self, getDashAudio.target);
+            ConnectValue(g, audioTypeLit.output, getDashAudio.inputParameters[0]);
+            ConnectValue(g, getDashAudio.result, playDashAudio.target);
 
             ConnectValue(g, selfUnit.self, getParentRb.target);
             ConnectValue(g, rbTypeLit.output, getParentRb.inputParameters[0]);

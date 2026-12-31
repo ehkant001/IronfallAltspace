@@ -4,7 +4,8 @@ export type GameMode = "tdm" | "attrition" | "titanBrawl" | "gauntlet";
 export type TitanClass = "vanguard" | "striker" | "heavy";
 export type MechClass = "strider" | "vanguard" | "colossus";
 export type MechWeightKey = "light" | "medium" | "heavy";
-export type ConsoleAction = "fire" | "boost" | "eject";
+export type ConsoleAction = "fire" | "ordnance" | "boost" | "eject";
+export type OrdnanceId = "chain_blade" | "missile_salvo" | "seismic_slam";
 export type BrandId = "valkyrie" | "aegis" | "ironforge" | "apex" | "hyperion";
 export type Team = "militia" | "apex";
 export type CombatantKind = "pilot" | "titan" | "grunt";
@@ -28,6 +29,24 @@ export interface BrandSpec {
   materialPrefix: string;
 }
 
+export interface OrdnanceSpec {
+  id: OrdnanceId;
+  label: string;
+  projectiles: number;
+  damagePerHit: number;
+  splashRadiusM: number;
+  cooldownMs: number;
+  coreGain: number;
+}
+
+export interface DashChargeState {
+  charges: number;
+  maxCharges: number;
+  rechargeMs: number;
+  nextRechargeAtMs: number;
+  ordnanceReadyAtMs: number;
+}
+
 export interface MechSpec {
   id: MechClass;
   titanClass: TitanClass;
@@ -39,8 +58,10 @@ export interface MechSpec {
   topSpeedMps: number;
   turnRateDegPerSec: number;
   dashImpulse: number;
+  dashRechargeMs: number;
   fireRateRps: number;
   damagePerShot: number;
+  primaryBurstCount: number;
   theoreticalDps: number;
   maxHp: number;
   maxShield: number;
@@ -48,6 +69,7 @@ export interface MechSpec {
   dashes: number;
   primaryWeapon: string;
   ordnance: string;
+  ordnanceSpec: OrdnanceSpec;
   coreName: string;
 }
 
@@ -122,6 +144,7 @@ export interface MatchState {
   winner: Team | "draw" | null;
   players: Record<string, PlayerState>;
   drones: Record<string, DroneState>;
+  mechDash: Record<MechWeightKey, DashChargeState>;
   rangeTelemetry: RangeTelemetry;
   killFeed: string[];
 }
@@ -231,15 +254,26 @@ export const MECH_SPECS: Record<MechClass, MechSpec> = {
     topSpeedMps: 11.0,
     turnRateDegPerSec: 110,
     dashImpulse: 16,
+    dashRechargeMs: 3500,
     fireRateRps: 4.5,
     damagePerShot: 55,
+    primaryBurstCount: 3,
     theoreticalDps: Math.round(4.5 * 55),
     maxHp: 820,
     maxShield: 200,
     doomedHp: 180,
     dashes: 3,
-    primaryWeapon: "Leadwall Scatter-Railguns",
-    ordnance: "Arc Wave",
+    primaryWeapon: "Twin Plasma Pulse Repeaters",
+    ordnance: "Arc Chain-Blade Shockwave",
+    ordnanceSpec: {
+      id: "chain_blade",
+      label: "Arc Chain-Blade Shockwave",
+      projectiles: 3,
+      damagePerHit: 85,
+      splashRadiusM: 18,
+      cooldownMs: 5000,
+      coreGain: 18,
+    },
     coreName: "Sword Core",
   },
   vanguard: {
@@ -253,15 +287,26 @@ export const MECH_SPECS: Record<MechClass, MechSpec> = {
     topSpeedMps: 8.5,
     turnRateDegPerSec: 80,
     dashImpulse: 12,
+    dashRechargeMs: 4500,
     fireRateRps: 6.0,
     damagePerShot: 45,
+    primaryBurstCount: 1,
     theoreticalDps: Math.round(6.0 * 45),
     maxHp: 1000,
     maxShield: 300,
     doomedHp: 220,
     dashes: 2,
-    primaryWeapon: "XO-16 Autocannon",
-    ordnance: "6-Tube Tracking Missiles",
+    primaryWeapon: "I-19 Plasmacaster",
+    ordnance: "6-Tube Micro-Missile Salvo",
+    ordnanceSpec: {
+      id: "missile_salvo",
+      label: "6-Tube Micro-Missile Salvo",
+      projectiles: 6,
+      damagePerHit: 48,
+      splashRadiusM: 12,
+      cooldownMs: 6500,
+      coreGain: 22,
+    },
     coreName: "Upgrade Core",
   },
   colossus: {
@@ -275,15 +320,26 @@ export const MECH_SPECS: Record<MechClass, MechSpec> = {
     topSpeedMps: 6.0,
     turnRateDegPerSec: 55,
     dashImpulse: 8,
+    dashRechargeMs: 6000,
     fireRateRps: 10.0,
     damagePerShot: 32,
+    primaryBurstCount: 5,
     theoreticalDps: Math.round(10.0 * 32),
     maxHp: 1350,
     maxShield: 400,
     doomedHp: 280,
     dashes: 1,
-    primaryWeapon: "TriSpin Rotary Minigun",
-    ordnance: "Bulwark Energy Shield",
+    primaryWeapon: "6-Barrel Rotary Autocannon",
+    ordnance: "Seismic Ground Slam",
+    ordnanceSpec: {
+      id: "seismic_slam",
+      label: "Seismic Ground Slam",
+      projectiles: 4,
+      damagePerHit: 110,
+      splashRadiusM: 35,
+      cooldownMs: 7500,
+      coreGain: 25,
+    },
     coreName: "Smart Core",
   },
 };
@@ -333,6 +389,194 @@ export function selectNextLiveRangeTarget(state: MatchState): string | null {
     if (state.drones?.[id]?.alive) return id;
   }
   return null;
+}
+
+export function listLiveRangeTargets(state: MatchState): string[] {
+  const priorityOrder = [
+    "ArmoredMechDummy_1",
+    "ArmoredMechDummy_2",
+    "RangeTarget_25m",
+    "RangeTarget_50m",
+    "RangeTarget_75m",
+    ...SCENE_IDS.targetDrones,
+  ];
+  return priorityOrder.filter((id) => Boolean(state.drones?.[id]?.alive));
+}
+
+export function createInitialMechDash(): Record<MechWeightKey, DashChargeState> {
+  return {
+    light: {
+      charges: MECH_SPECS.strider.dashes,
+      maxCharges: MECH_SPECS.strider.dashes,
+      rechargeMs: MECH_SPECS.strider.dashRechargeMs,
+      nextRechargeAtMs: 0,
+      ordnanceReadyAtMs: 0,
+    },
+    medium: {
+      charges: MECH_SPECS.vanguard.dashes,
+      maxCharges: MECH_SPECS.vanguard.dashes,
+      rechargeMs: MECH_SPECS.vanguard.dashRechargeMs,
+      nextRechargeAtMs: 0,
+      ordnanceReadyAtMs: 0,
+    },
+    heavy: {
+      charges: MECH_SPECS.colossus.dashes,
+      maxCharges: MECH_SPECS.colossus.dashes,
+      rechargeMs: MECH_SPECS.colossus.dashRechargeMs,
+      nextRechargeAtMs: 0,
+      ordnanceReadyAtMs: 0,
+    },
+  };
+}
+
+export function tickDashRecharge(state: MatchState, nowMs: number): void {
+  if (!state.mechDash) {
+    state.mechDash = createInitialMechDash();
+  }
+  for (const key of ["light", "medium", "heavy"] as const) {
+    const dash = state.mechDash[key];
+    while (dash.charges < dash.maxCharges && dash.nextRechargeAtMs > 0 && nowMs >= dash.nextRechargeAtMs) {
+      dash.charges += 1;
+      dash.nextRechargeAtMs =
+        dash.charges < dash.maxCharges ? dash.nextRechargeAtMs + dash.rechargeMs : 0;
+    }
+  }
+}
+
+export function consumeDashCharge(
+  state: MatchState,
+  weight: MechWeightKey,
+  nowMs: number,
+): { ok: boolean; chargesLeft: number; maxCharges: number; nextRechargeAtMs: number } {
+  tickDashRecharge(state, nowMs);
+  const dash = state.mechDash[weight];
+  if (dash.charges <= 0) {
+    return {
+      ok: false,
+      chargesLeft: 0,
+      maxCharges: dash.maxCharges,
+      nextRechargeAtMs: dash.nextRechargeAtMs,
+    };
+  }
+  const wasFull = dash.charges === dash.maxCharges;
+  dash.charges -= 1;
+  if (wasFull || dash.nextRechargeAtMs === 0) {
+    dash.nextRechargeAtMs = nowMs + dash.rechargeMs;
+  }
+  return {
+    ok: true,
+    chargesLeft: dash.charges,
+    maxCharges: dash.maxCharges,
+    nextRechargeAtMs: dash.nextRechargeAtMs,
+  };
+}
+
+export interface OrdnanceStrikeResult {
+  fired: boolean;
+  ordnanceId: OrdnanceId;
+  cooldownRemainingMs: number;
+  hits: number;
+  totalDamage: number;
+  targetsDestroyed: number;
+  coreMeter: number;
+  hitTargetIds: string[];
+}
+
+export function applyOrdnanceStrike(
+  state: MatchState,
+  attackerUid: string,
+  weight: MechWeightKey,
+  nowMs: number,
+): OrdnanceStrikeResult {
+  tickDashRecharge(state, nowMs);
+  const consoleSpec = MECH_CONSOLE_SPECS[weight];
+  const mechSpec = MECH_SPECS[consoleSpec.mechClass];
+  const ord = mechSpec.ordnanceSpec;
+  const dash = state.mechDash[weight];
+  const attacker = state.players[attackerUid];
+
+  if (nowMs < dash.ordnanceReadyAtMs) {
+    return {
+      fired: false,
+      ordnanceId: ord.id,
+      cooldownRemainingMs: dash.ordnanceReadyAtMs - nowMs,
+      hits: 0,
+      totalDamage: 0,
+      targetsDestroyed: 0,
+      coreMeter: attacker?.coreMeter ?? 0,
+      hitTargetIds: [],
+    };
+  }
+
+  dash.ordnanceReadyAtMs = nowMs + ord.cooldownMs;
+
+  const liveTargets = listLiveRangeTargets(state);
+  let hits = 0;
+  let totalDamage = 0;
+  let targetsDestroyed = 0;
+  const hitTargetIds: string[] = [];
+
+  if (ord.id === "seismic_slam") {
+    // 35m radial shockwave hits up to 6 live targets simultaneously
+    const targetsToHit = liveTargets.slice(0, 6);
+    for (const targetId of targetsToHit) {
+      const res = applyDroneHit(state, attackerUid, targetId, ord.damagePerHit, nowMs);
+      recordRangeShot(state, res.hit, res.hit ? ord.damagePerHit : 0, res.destroyed, nowMs);
+      if (res.hit) {
+        hits += 1;
+        totalDamage += ord.damagePerHit;
+        hitTargetIds.push(targetId);
+      }
+      if (res.destroyed) targetsDestroyed += 1;
+    }
+  } else if (ord.id === "missile_salvo") {
+    // 6-Tube Micro-Missile Salvo: distributes 6 rockets across live targets
+    for (let i = 0; i < ord.projectiles; i++) {
+      const currentLive = listLiveRangeTargets(state);
+      if (currentLive.length === 0) {
+        recordRangeShot(state, false, 0, false, nowMs);
+        continue;
+      }
+      const targetId = currentLive[i % currentLive.length];
+      const res = applyDroneHit(state, attackerUid, targetId, ord.damagePerHit, nowMs);
+      recordRangeShot(state, res.hit, res.hit ? ord.damagePerHit : 0, res.destroyed, nowMs);
+      if (res.hit) {
+        hits += 1;
+        totalDamage += ord.damagePerHit;
+        hitTargetIds.push(targetId);
+      }
+      if (res.destroyed) targetsDestroyed += 1;
+    }
+  } else {
+    // Arc Chain-Blade Shockwave: wide close-range cleave across up to 3 targets
+    const targetsToHit = liveTargets.slice(0, ord.projectiles);
+    for (const targetId of targetsToHit) {
+      const res = applyDroneHit(state, attackerUid, targetId, ord.damagePerHit, nowMs);
+      recordRangeShot(state, res.hit, res.hit ? ord.damagePerHit : 0, res.destroyed, nowMs);
+      if (res.hit) {
+        hits += 1;
+        totalDamage += ord.damagePerHit;
+        hitTargetIds.push(targetId);
+      }
+      if (res.destroyed) targetsDestroyed += 1;
+    }
+  }
+
+  if (attacker) {
+    attacker.coreMeter = Math.min(100, attacker.coreMeter + ord.coreGain);
+    pushKillFeed(state, `${attacker.name} -> ${ord.label} (${totalDamage} DMG)`);
+  }
+
+  return {
+    fired: true,
+    ordnanceId: ord.id,
+    cooldownRemainingMs: 0,
+    hits,
+    totalDamage,
+    targetsDestroyed,
+    coreMeter: attacker?.coreMeter ?? 0,
+    hitTargetIds,
+  };
 }
 
 export const WEAPON_DAMAGE: Record<WeaponId, number> = {
@@ -463,6 +707,7 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     winner: null,
     players: {},
     drones: createInitialDrones(),
+    mechDash: createInitialMechDash(),
     rangeTelemetry: createInitialRangeTelemetry(),
     killFeed: [],
   };
@@ -491,6 +736,7 @@ export function cycleBrand(state: MatchState): BrandSpec {
 
 export function resetRangeTargets(state: MatchState): void {
   state.drones = createInitialDrones();
+  state.mechDash = createInitialMechDash();
   state.rangeTelemetry = createInitialRangeTelemetry();
   pushKillFeed(state, "PROVING GROUNDS TARGETS RESET");
 }
@@ -577,6 +823,7 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   state.gauntletTargetsLeft = mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0;
   state.winner = null;
   state.drones = createInitialDrones();
+  state.mechDash = createInitialMechDash();
   state.rangeTelemetry = createInitialRangeTelemetry();
   state.killFeed = [];
 

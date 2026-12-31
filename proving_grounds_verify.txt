@@ -1,0 +1,10 @@
+VS_DISALLOWED_COUNT=0
+SPAWN_FLOOR_CHECK=Spawn floors in IronfallAltspace (maximum drop 0.50 m):
+ok: spawn SpawnPoints/Spawn_Militia_1 at (-6.00, 0.20, -84.00)
+ok: spawn SpawnPoints/Spawn_Militia_2 at (-2.00, 0.20, -84.00)
+ok: spawn SpawnPoints/Spawn_Militia_3 at (2.00, 0.20, -84.00)
+ok: spawn SpawnPoints/Spawn_Militia_4 at (6.00, 0.20, -84.00)
+Checks authored spawn positions only; a Spawn radius and SpawnPoint set by page script cannot be verified here. Test those arrivals in the app.
+CHECKLIST_SUMMARY=1 warning
+  [Warning] 1 large texture(s) are uncompressed on Android: about 1.0 MB
+CHECKLIST_ERRORS=0

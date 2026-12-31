@@ -207,6 +207,9 @@ export function buildScoreboardValues(
 
   const titan: TitanClass = player?.titanClass ?? "vanguard";
   const mech = getMechSpecForTitan(titan);
+  const weightKey =
+    mech.weightClass === "LIGHT" ? "light" : mech.weightClass === "HEAVY" ? "heavy" : "medium";
+  const dashState = match.mechDash?.[weightKey];
   const brand = BRAND_SPECS[match.activeBrand ?? "valkyrie"];
   const tel = match.rangeTelemetry;
 
@@ -218,7 +221,9 @@ export function buildScoreboardValues(
         : 0;
     timerText = `GAUNTLET: ${runSec.toFixed(1)}s  |  TARGETS LEFT: ${match.gauntletTargetsLeft}`;
   } else {
-    timerText = `TIME: ${formatTimer(remainingSec)}  |  LIMIT: ${match.scoreLimit}  |  TARGETS: ${aliveTargets}/${totalTargets}`;
+    const dashStr = dashState ? `DASH: ${dashState.charges}/${dashState.maxCharges}` : `DASH: ${mech.dashes}/${mech.dashes}`;
+    const corePct = Math.round(player?.coreMeter ?? 0);
+    timerText = `TIME: ${formatTimer(remainingSec)}  |  ${dashStr}  |  CORE: ${corePct}%  |  TARGETS: ${aliveTargets}/${totalTargets}`;
   }
 
   const mechSpecLine =
