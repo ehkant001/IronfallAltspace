@@ -18,6 +18,9 @@ namespace IronfallAltspace.Editor
         public const string GraphsFolder = "Assets/Graphs";
         public const string PilotWeaponFirePath = "Assets/Graphs/PilotWeaponFire.asset";
         public const string TitanDriveAndFirePath = "Assets/Graphs/TitanDriveAndFire.asset";
+        public const string MechDriveLightPath = "Assets/Graphs/MechDrive_Light.asset";
+        public const string MechDriveMediumPath = "Assets/Graphs/MechDrive_Medium.asset";
+        public const string MechDriveHeavyPath = "Assets/Graphs/MechDrive_Heavy.asset";
         public const string GauntletGateTriggerPath = "Assets/Graphs/GauntletGateTrigger.asset";
 
         [MenuItem("Ironfall Altspace/Build Gameplay Visual Scripting Graphs")]
@@ -26,12 +29,15 @@ namespace IronfallAltspace.Editor
             EnsureFolder(GraphsFolder);
 
             BuildPilotWeaponFireGraph();
-            BuildTitanDriveAndFireGraph();
+            BuildTitanDriveAndFireGraph(TitanDriveAndFirePath, "TitanDriveAndFire", 8.5f, 80f, "titan_cannon");
+            BuildTitanDriveAndFireGraph(MechDriveLightPath, "MechDrive_Light", 11.0f, 110f, "mech_light");
+            BuildTitanDriveAndFireGraph(MechDriveMediumPath, "MechDrive_Medium", 8.5f, 80f, "mech_medium");
+            BuildTitanDriveAndFireGraph(MechDriveHeavyPath, "MechDrive_Heavy", 6.0f, 55f, "mech_heavy");
             BuildGauntletGateTriggerGraph();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallGameplayGraphBuilder] Built PilotWeaponFire, TitanDriveAndFire, and GauntletGateTrigger graphs in Assets/Graphs/.");
+            Debug.Log("[IronfallGameplayGraphBuilder] Built PilotWeaponFire, MechDrive_Light/Medium/Heavy, TitanDriveAndFire, and GauntletGateTrigger graphs in Assets/Graphs/.");
         }
 
         public static ScriptGraphAsset LoadGraph(string assetPath)
@@ -151,9 +157,9 @@ namespace IronfallAltspace.Editor
         //    - FixedUpdate: drives Titan Rigidbody forward & rotates yaw while seated
         //    - OnControllerButtonPressed: fires Titan mounted autocannon (raycast + audio + InjectJS)
         // ---------------------------------------------------------------------
-        private static void BuildTitanDriveAndFireGraph()
+        private static void BuildTitanDriveAndFireGraph(string assetPath, string title, float defaultMoveSpeed, float defaultTurnSpeed, string weaponKindStr)
         {
-            var asset = CreateOrResetGraph(TitanDriveAndFirePath, "TitanDriveAndFire");
+            var asset = CreateOrResetGraph(assetPath, title);
             var g = asset.graph;
 
             var selfUnit = Add(g, new This(), new Vector2(-320, 0));
@@ -304,7 +310,7 @@ namespace IronfallAltspace.Editor
             var raycastC = Add(g, new InvokeMember(raycastMemberC), new Vector2(1540, 920));
             var branchHitC = Add(g, new If(), new Vector2(1780, 920));
 
-            var litTitanCannon = Add(g, new Literal(typeof(string), "titan_cannon"), new Vector2(1560, 1380));
+            var litTitanCannon = Add(g, new Literal(typeof(string), weaponKindStr), new Vector2(1560, 1380));
             var litTrueStr = Add(g, new Literal(typeof(string), "true"), new Vector2(1560, 1460));
 
             var getHitPtC = Add(g, new GetMember(new Member(typeof(RaycastHit), "point")), new Vector2(1820, 1100));

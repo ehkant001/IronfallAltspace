@@ -1,6 +1,6 @@
 /**
  * Single registry of Unity scene object names bound by BS Object Id.
- * Keep in sync with IronfallAltspaceSceneBuilder.cs in Assets/Editor/.
+ * Keep in sync with IronfallAltspaceSceneBuilder.cs and MechKitbashBuilder.cs in Assets/Editor/.
  */
 export const SCENE_IDS = {
   arenaRoot: "FrontierFoundryArena",
@@ -10,6 +10,16 @@ export const SCENE_IDS = {
     vanguard: "Titan_Vanguard",
     striker: "Titan_Striker",
     heavy: "Titan_Heavy",
+  },
+  mechs: {
+    strider: "Mech_Light_Strider",
+    vanguard: "Mech_Medium_Vanguard",
+    colossus: "Mech_Heavy_Colossus",
+  },
+  mechPads: {
+    light: "MechPad_Light",
+    medium: "MechPad_Medium",
+    heavy: "MechPad_Heavy",
   },
   racks: {
     militia: "Rack_Militia",
@@ -22,6 +32,13 @@ export const SCENE_IDS = {
     "TargetDrone_4",
     "TargetDrone_5",
     "TargetDrone_6",
+  ],
+  rangeTargets: [
+    "RangeTarget_25m",
+    "RangeTarget_50m",
+    "RangeTarget_75m",
+    "ArmoredMechDummy_1",
+    "ArmoredMechDummy_2",
   ],
   tracerPool: [
     "TracerPool_0",
@@ -58,6 +75,7 @@ export const SCENE_IDS = {
 } as const;
 
 export type TargetDroneId = (typeof SCENE_IDS.targetDrones)[number];
+export type RangeTargetId = (typeof SCENE_IDS.rangeTargets)[number];
 
 export function listRegisteredSceneIds(): string[] {
   return [
@@ -67,9 +85,16 @@ export function listRegisteredSceneIds(): string[] {
     SCENE_IDS.titanModels.vanguard,
     SCENE_IDS.titanModels.striker,
     SCENE_IDS.titanModels.heavy,
+    SCENE_IDS.mechs.strider,
+    SCENE_IDS.mechs.vanguard,
+    SCENE_IDS.mechs.colossus,
+    SCENE_IDS.mechPads.light,
+    SCENE_IDS.mechPads.medium,
+    SCENE_IDS.mechPads.heavy,
     SCENE_IDS.racks.militia,
     SCENE_IDS.racks.apex,
     ...SCENE_IDS.targetDrones,
+    ...SCENE_IDS.rangeTargets,
     ...SCENE_IDS.tracerPool,
     ...SCENE_IDS.blastPool,
     ...SCENE_IDS.militiaSpawns,

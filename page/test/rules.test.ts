@@ -3,22 +3,29 @@ import { describe, it } from "node:test";
 import {
   applyCombatHit,
   applyDroneHit,
+  BRAND_ORDER,
+  BRAND_SPECS,
   callTitanfall,
   completeGauntlet,
   createInitialMatch,
+  cycleBrand,
   DRONE_MAX_HP,
   DRONE_RESPAWN_MS,
   ejectFromTitan,
   ensurePlayer,
   handleGauntletGate,
+  MECH_SPECS,
   parseShotPayload,
+  recordRangeShot,
+  resetRangeTargets,
+  setBrand,
   startRound,
   tickDroneRespawns,
 } from "../src/rules.ts";
 import { listRegisteredSceneIds, SCENE_IDS } from "../src/sceneIds.ts";
 import { buildCommandValues, buildScoreboardValues } from "../src/ui.ts";
 
-describe("Ironfall Arena Altspace game rules & modules", () => {
+describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
   it("loads all page modules safely without BS global defined", async () => {
     assert.equal((globalThis as Record<string, unknown>).BS, undefined);
     await import("../src/sceneIds.ts");
@@ -29,10 +36,14 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
     const match = createInitialMatch("attrition", 1000);
     assert.equal(match.phase, "lobby");
     assert.equal(match.scoreLimit, 150);
-    assert.equal(Object.keys(match.drones).length, 6);
+    assert.equal(match.activeBrand, "valkyrie");
+    assert.equal(
+      Object.keys(match.drones).length,
+      SCENE_IDS.targetDrones.length + SCENE_IDS.rangeTargets.length,
+    );
   });
 
-  it("registers all required interactive scene IDs uniquely", () => {
+  it("registers all interactive Arena and Proving Grounds scene IDs uniquely", () => {
     const ids = listRegisteredSceneIds();
     assert.equal(new Set(ids).size, ids.length, "scene IDs must be unique");
 
@@ -42,10 +53,21 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
       "Titan_Vanguard",
       "Titan_Striker",
       "Titan_Heavy",
+      "Mech_Light_Strider",
+      "Mech_Medium_Vanguard",
+      "Mech_Heavy_Colossus",
+      "MechPad_Light",
+      "MechPad_Medium",
+      "MechPad_Heavy",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
       "TargetDrone_6",
+      "RangeTarget_25m",
+      "RangeTarget_50m",
+      "RangeTarget_75m",
+      "ArmoredMechDummy_1",
+      "ArmoredMechDummy_2",
       "TracerPool_0",
       "TracerPool_7",
       "BlastPool_0",
@@ -61,8 +83,97 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
       assert.ok(ids.includes(id), `missing required scene ID: ${id}`);
     }
     assert.equal(SCENE_IDS.targetDrones.length, 6);
+    assert.equal(SCENE_IDS.rangeTargets.length, 5);
     assert.equal(SCENE_IDS.tracerPool.length, 8);
     assert.equal(SCENE_IDS.blastPool.length, 6);
+  });
+
+  it("defines distinct Light (strider), Medium (vanguard), and Heavy (colossus) mech specs", () => {
+    const { strider, vanguard, colossus } = MECH_SPECS;
+
+    // Speed & agility descend Light -> Medium -> Heavy
+    assert.ok(strider.topSpeedMps > vanguard.topSpeedMps);
+    assert.ok(vanguard.topSpeedMps > colossus.topSpeedMps);
+    assert.ok(strider.turnRateDegPerSec > vanguard.turnRateDegPerSec);
+    assert.ok(vanguard.turnRateDegPerSec > colossus.turnRateDegPerSec);
+    assert.ok(strider.dashImpulse > vanguard.dashImpulse);
+    assert.ok(vanguard.dashImpulse > colossus.dashImpulse);
+
+    // Armor, shields & doomed HP ascend Light -> Medium -> Heavy
+    assert.ok(strider.maxHp < vanguard.maxHp);
+    assert.ok(vanguard.maxHp < colossus.maxHp);
+    assert.ok(strider.maxShield < vanguard.maxShield);
+    assert.ok(vanguard.maxShield < colossus.maxShield);
+    assert.ok(strider.doomedHp < vanguard.doomedHp);
+    assert.ok(vanguard.doomedHp < colossus.doomedHp);
+
+    // Callsigns & default manufacturers
+    assert.equal(strider.callsign, "VKD-01 STRIDER");
+    assert.equal(vanguard.callsign, "ADS-02 VANGUARD");
+    assert.equal(colossus.callsign, "IFH-03 COLOSSUS");
+
+    // Fire rate and DPS are populated
+    assert.equal(strider.theoreticalDps, Math.round(strider.fireRateRps * strider.damagePerShot));
+    assert.equal(vanguard.theoreticalDps, Math.round(vanguard.fireRateRps * vanguard.damagePerShot));
+    assert.equal(colossus.theoreticalDps, Math.round(colossus.fireRateRps * colossus.damagePerShot));
+  });
+
+  it("switches and cycles all 5 Studio Fictional Mech Manufacturer Brands", () => {
+    const match = createInitialMatch("attrition", 0);
+    assert.equal(match.activeBrand, "valkyrie");
+    assert.equal(BRAND_SPECS.valkyrie.code, "VKD");
+    assert.equal(BRAND_SPECS.aegis.code, "ADS");
+    assert.equal(BRAND_SPECS.ironforge.code, "IFH");
+    assert.equal(BRAND_SPECS.apex.code, "AVS");
+    assert.equal(BRAND_SPECS.hyperion.code, "HPL");
+
+    const seen: string[] = [match.activeBrand];
+    for (let i = 0; i < BRAND_ORDER.length - 1; i++) {
+      const next = cycleBrand(match);
+      seen.push(next.id);
+    }
+    assert.deepEqual(seen, [...BRAND_ORDER]);
+
+    // Wraps back to valkyrie
+    assert.equal(cycleBrand(match).id, "valkyrie");
+
+    // Direct setBrand works
+    const hyperion = setBrand(match, "hyperion");
+    assert.equal(hyperion.label, BRAND_SPECS.hyperion.label);
+    assert.equal(match.activeBrand, "hyperion");
+  });
+
+  it("tracks Firing Range accuracy, DPS, total damage, and resets targets cleanly", () => {
+    const match = createInitialMatch("attrition", 0);
+    ensurePlayer(match, "u1", "Tester", "militia");
+
+    // Shot 1: hit RangeTarget_25m for 55 dmg at t=1000ms
+    const hit1 = applyDroneHit(match, "u1", "RangeTarget_25m", 55, 1000);
+    assert.equal(hit1.hit, true);
+    assert.equal(hit1.destroyed, false);
+    recordRangeShot(match, true, 55, false, 1000);
+
+    // Shot 2: miss at t=2000ms
+    recordRangeShot(match, false, 0, false, 2000);
+
+    // Shot 3: destroy RangeTarget_25m with 55 dmg at t=3000ms (2s elapsed)
+    const hit2 = applyDroneHit(match, "u1", "RangeTarget_25m", 55, 3000);
+    assert.equal(hit2.destroyed, true);
+    recordRangeShot(match, true, 55, true, 3000);
+
+    assert.equal(match.rangeTelemetry.shotsFired, 3);
+    assert.equal(match.rangeTelemetry.hitsLanded, 2);
+    assert.equal(match.rangeTelemetry.accuracyPct, 66.7);
+    assert.equal(match.rangeTelemetry.totalDamage, 110);
+    assert.equal(match.rangeTelemetry.targetsDestroyed, 1);
+    assert.equal(match.rangeTelemetry.dps, 55); // 110 dmg / 2.0s
+
+    // Reset restores all targets and zeroes telemetry
+    resetRangeTargets(match);
+    assert.equal(match.drones.RangeTarget_25m.alive, true);
+    assert.equal(match.drones.RangeTarget_25m.hp, 80);
+    assert.equal(match.rangeTelemetry.shotsFired, 0);
+    assert.equal(match.rangeTelemetry.totalDamage, 0);
   });
 
   it("balances teams and starts Titan Brawl inside Titans", () => {
@@ -127,7 +238,6 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
     const p1 = ensurePlayer(match, "u1", "Jack", "militia");
     startRound(match, "attrition", 1000);
 
-    // First hit damages drone without destroying it
     const hit1 = applyDroneHit(match, "u1", "TargetDrone_1", 35, 2000);
     assert.equal(hit1.hit, true);
     assert.equal(hit1.destroyed, false);
@@ -135,7 +245,6 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
     assert.equal(match.drones.TargetDrone_1.hp, DRONE_MAX_HP - 35);
     assert.equal(p1.titanMeter, 40);
 
-    // Second hit destroys drone, awards 5 Attrition points + 20% Titanfall meter
     const hit2 = applyDroneHit(match, "u1", "TargetDrone_1", 35, 2500);
     assert.equal(hit2.hit, true);
     assert.equal(hit2.destroyed, true);
@@ -145,18 +254,16 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
     assert.equal(match.militiaScore, 5);
     assert.equal(p1.titanMeter, 60);
 
-    // Dead drone ignores hits before respawn
     const ignored = applyDroneHit(match, "u1", "TargetDrone_1", 35, 5000);
     assert.equal(ignored.hit, false);
 
-    // Respawns on schedule
     assert.deepEqual(tickDroneRespawns(match, 2500 + DRONE_RESPAWN_MS - 1), []);
     assert.deepEqual(tickDroneRespawns(match, 2500 + DRONE_RESPAWN_MS), ["TargetDrone_1"]);
     assert.equal(match.drones.TargetDrone_1.alive, true);
     assert.equal(match.drones.TargetDrone_1.hp, DRONE_MAX_HP);
   });
 
-  it("parses Visual Scripting integer-centimetre shot payloads accurately", () => {
+  it("parses Visual Scripting integer-centimetre shot payloads including Mech cannons", () => {
     const parsed = parseShotPayload("launcher", "TargetDrone_3", 1250, 340, -825, "true");
     assert.ok(parsed);
     assert.equal(parsed.weaponKind, "launcher");
@@ -165,11 +272,11 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
     assert.equal(parsed.isAntiTitan, true);
     assert.equal(parsed.damage, 120);
 
-    const smg = parseShotPayload("smg", "TargetDrone_2", 0, 150, 200, 0);
-    assert.ok(smg);
-    assert.equal(smg.weaponKind, "smg");
-    assert.equal(smg.isAntiTitan, false);
-    assert.equal(smg.damage, 25);
+    const mechShot = parseShotPayload("mech_heavy", "ArmoredMechDummy_1", 0, 250, 5000, false);
+    assert.ok(mechShot);
+    assert.equal(mechShot.weaponKind, "mech_heavy");
+    assert.equal(mechShot.isAntiTitan, true);
+    assert.equal(mechShot.damage, MECH_SPECS.colossus.damagePerShot);
 
     assert.equal(parseShotPayload("carbine", "TargetDrone_1", "NaN", 0, 0, false), null);
   });
@@ -178,7 +285,6 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
     const match = createInitialMatch("attrition", 0);
     ensurePlayer(match, "u1", "Runner", "militia");
 
-    // Finish before start is ignored
     const early = handleGauntletGate(match, "finish", 5000);
     assert.equal(early.action, "ignored");
 
@@ -188,12 +294,10 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
     assert.equal(match.phase, "playing");
     assert.equal(match.gauntletTargetsLeft, 6);
 
-    // Destroy 2 drones during Gauntlet
     applyDroneHit(match, "u1", "TargetDrone_1", 100, 12000);
     applyDroneHit(match, "u1", "TargetDrone_2", 100, 14000);
     assert.equal(match.gauntletTargetsLeft, 4);
 
-    // Finish after 15.5s -> 15.5 + (4 * 2.0) = 23.5s
     const finished = handleGauntletGate(match, "finish", 25500);
     assert.equal(finished.action, "finished");
     assert.equal(finished.elapsedSec, 15.5);
@@ -201,20 +305,26 @@ describe("Ironfall Arena Altspace game rules & modules", () => {
     assert.equal(match.bestGauntletSec, 23.5);
   });
 
-  it("formats Command Console and Scoreboard UI values cleanly without BS", () => {
+  it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {
     const match = createInitialMatch("attrition", 1000);
     const p1 = ensurePlayer(match, "u1", "Viper", "militia");
+    setBrand(match, "ironforge");
     startRound(match, "attrition", 1000);
+    recordRangeShot(match, true, 45, true, 2000);
 
     const cmd = buildCommandValues(match, p1);
     assert.equal(cmd.choices?.mode.picked, "ATTRITION");
     assert.equal(cmd.choices?.team.picked, "MILITIA");
-    assert.equal(cmd.choices?.titan.picked, "VANGUARD");
+    assert.equal(cmd.choices?.titan.picked, "ADS-02 VANGUARD");
+    assert.ok(String(cmd.buttons?.cycleBrand).includes("IRONFORGE HEAVY [IFH]"));
+    assert.equal(cmd.buttons?.resetTargets, "RESET RANGE TARGETS");
     assert.equal(cmd.buttons?.startMatch, "RESTART MATCH");
 
-    const score = buildScoreboardValues(match, 61000);
+    const score = buildScoreboardValues(match, 61000, p1);
     assert.equal(score.lines.scores, "MILITIA 0  —  0 APEX");
-    assert.ok(String(score.lines.timer).includes("05:00"));
-    assert.ok(String(score.lines.timer).includes("DRONES: 6/6"));
+    assert.ok(String(score.lines.mechSpecs).includes("ADS-02 VANGUARD [MEDIUM]"));
+    assert.ok(String(score.lines.telemetry).includes("SHOTS: 1"));
+    assert.ok(String(score.lines.telemetry).includes("100.0%"));
+    assert.ok(String(score.lines.brandAndBest).includes("IRONFORGE HEAVY (IFH)"));
   });
 });

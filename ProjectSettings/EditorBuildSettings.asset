@@ -6,7 +6,7 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/5876241b88bb43c9b3fe3533cee5ca5220261230.unity
+    path: Assets/Scenes/IronfallAltspace.unity
     guid: fbca68647aa613a40958c45d24486dd7
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

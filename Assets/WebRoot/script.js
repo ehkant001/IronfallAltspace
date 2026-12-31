@@ -1033,6 +1033,16 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       striker: "Titan_Striker",
       heavy: "Titan_Heavy"
     },
+    mechs: {
+      strider: "Mech_Light_Strider",
+      vanguard: "Mech_Medium_Vanguard",
+      colossus: "Mech_Heavy_Colossus"
+    },
+    mechPads: {
+      light: "MechPad_Light",
+      medium: "MechPad_Medium",
+      heavy: "MechPad_Heavy"
+    },
     racks: {
       militia: "Rack_Militia",
       apex: "Rack_Apex"
@@ -1044,6 +1054,13 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       "TargetDrone_4",
       "TargetDrone_5",
       "TargetDrone_6"
+    ],
+    rangeTargets: [
+      "RangeTarget_25m",
+      "RangeTarget_50m",
+      "RangeTarget_75m",
+      "ArmoredMechDummy_1",
+      "ArmoredMechDummy_2"
     ],
     tracerPool: [
       "TracerPool_0",
@@ -1082,41 +1099,202 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   // src/rules.ts
   var DRONE_MAX_HP = 60;
   var DRONE_RESPAWN_MS = 8e3;
+  var RANGE_TARGET_HP = {
+    RangeTarget_25m: 80,
+    RangeTarget_50m: 100,
+    RangeTarget_75m: 120,
+    ArmoredMechDummy_1: 450,
+    ArmoredMechDummy_2: 450
+  };
+  var BRAND_ORDER = [
+    "valkyrie",
+    "aegis",
+    "ironforge",
+    "apex",
+    "hyperion"
+  ];
+  var BRAND_SPECS = {
+    valkyrie: {
+      id: "valkyrie",
+      code: "VKD",
+      label: "VALKYRIE DYNAMICS",
+      shortLabel: "VKD",
+      primaryHex: "#DCE4EE",
+      secondaryHex: "#2563EB",
+      accentHex: "#1CD6FF",
+      materialPrefix: "ValkyrieDynamics"
+    },
+    aegis: {
+      id: "aegis",
+      code: "ADS",
+      label: "AEGIS DEFENSE",
+      shortLabel: "ADS",
+      primaryHex: "#5E7C64",
+      secondaryHex: "#C7B28E",
+      accentHex: "#28E5C0",
+      materialPrefix: "AegisDefense"
+    },
+    ironforge: {
+      id: "ironforge",
+      code: "IFH",
+      label: "IRONFORGE HEAVY",
+      shortLabel: "IFH",
+      primaryHex: "#5A6573",
+      secondaryHex: "#F59E0B",
+      accentHex: "#FF6A2B",
+      materialPrefix: "IronforgeHeavy"
+    },
+    apex: {
+      id: "apex",
+      code: "AVS",
+      label: "APEX SYNDICATE",
+      shortLabel: "AVS",
+      primaryHex: "#3E444E",
+      secondaryHex: "#E11D48",
+      accentHex: "#FF5A26",
+      materialPrefix: "ApexSyndicate"
+    },
+    hyperion: {
+      id: "hyperion",
+      code: "HPL",
+      label: "HYPERION LABS",
+      shortLabel: "HPL",
+      primaryHex: "#333A45",
+      secondaryHex: "#F5C542",
+      accentHex: "#FFB82E",
+      materialPrefix: "HyperionLabs"
+    }
+  };
+  var MECH_SPECS = {
+    strider: {
+      id: "strider",
+      titanClass: "striker",
+      weightClass: "LIGHT",
+      callsign: "VKD-01 STRIDER",
+      defaultBrand: "valkyrie",
+      label: "STRIDER",
+      sceneId: SCENE_IDS.mechs.strider,
+      topSpeedMps: 11,
+      turnRateDegPerSec: 110,
+      dashImpulse: 16,
+      fireRateRps: 4.5,
+      damagePerShot: 55,
+      theoreticalDps: Math.round(4.5 * 55),
+      maxHp: 820,
+      maxShield: 200,
+      doomedHp: 180,
+      dashes: 3,
+      primaryWeapon: "Leadwall Scatter-Railguns",
+      ordnance: "Arc Wave",
+      coreName: "Sword Core"
+    },
+    vanguard: {
+      id: "vanguard",
+      titanClass: "vanguard",
+      weightClass: "MEDIUM",
+      callsign: "ADS-02 VANGUARD",
+      defaultBrand: "aegis",
+      label: "VANGUARD",
+      sceneId: SCENE_IDS.mechs.vanguard,
+      topSpeedMps: 8.5,
+      turnRateDegPerSec: 80,
+      dashImpulse: 12,
+      fireRateRps: 6,
+      damagePerShot: 45,
+      theoreticalDps: Math.round(6 * 45),
+      maxHp: 1e3,
+      maxShield: 300,
+      doomedHp: 220,
+      dashes: 2,
+      primaryWeapon: "XO-16 Autocannon",
+      ordnance: "6-Tube Tracking Missiles",
+      coreName: "Upgrade Core"
+    },
+    colossus: {
+      id: "colossus",
+      titanClass: "heavy",
+      weightClass: "HEAVY",
+      callsign: "IFH-03 COLOSSUS",
+      defaultBrand: "ironforge",
+      label: "COLOSSUS",
+      sceneId: SCENE_IDS.mechs.colossus,
+      topSpeedMps: 6,
+      turnRateDegPerSec: 55,
+      dashImpulse: 8,
+      fireRateRps: 10,
+      damagePerShot: 32,
+      theoreticalDps: Math.round(10 * 32),
+      maxHp: 1350,
+      maxShield: 400,
+      doomedHp: 280,
+      dashes: 1,
+      primaryWeapon: "TriSpin Rotary Minigun",
+      ordnance: "Bulwark Energy Shield",
+      coreName: "Smart Core"
+    }
+  };
   var WEAPON_DAMAGE = {
     carbine: 35,
     smg: 25,
-    launcher: 120
+    launcher: 120,
+    mech_light: MECH_SPECS.strider.damagePerShot,
+    mech_medium: MECH_SPECS.vanguard.damagePerShot,
+    mech_heavy: MECH_SPECS.colossus.damagePerShot
   };
   var TITAN_SPECS = {
     vanguard: {
       id: "vanguard",
+      mechClass: "vanguard",
+      callsign: MECH_SPECS.vanguard.callsign,
       label: "VANGUARD",
-      maxHp: 1e3,
-      maxShield: 300,
-      dashes: 2,
-      primaryWeapon: "XO-16 Chaingun",
-      ordnance: "Salvo Rockets",
-      coreName: "Upgrade Core"
+      maxHp: MECH_SPECS.vanguard.maxHp,
+      maxShield: MECH_SPECS.vanguard.maxShield,
+      doomedHp: MECH_SPECS.vanguard.doomedHp,
+      dashes: MECH_SPECS.vanguard.dashes,
+      topSpeedMps: MECH_SPECS.vanguard.topSpeedMps,
+      turnRateDegPerSec: MECH_SPECS.vanguard.turnRateDegPerSec,
+      dashImpulse: MECH_SPECS.vanguard.dashImpulse,
+      fireRateRps: MECH_SPECS.vanguard.fireRateRps,
+      damagePerShot: MECH_SPECS.vanguard.damagePerShot,
+      primaryWeapon: MECH_SPECS.vanguard.primaryWeapon,
+      ordnance: MECH_SPECS.vanguard.ordnance,
+      coreName: MECH_SPECS.vanguard.coreName
     },
     striker: {
       id: "striker",
-      label: "STRIKER",
-      maxHp: 820,
-      maxShield: 200,
-      dashes: 3,
-      primaryWeapon: "Leadwall Scattergun",
-      ordnance: "Arc Wave",
-      coreName: "Sword Core"
+      mechClass: "strider",
+      callsign: MECH_SPECS.strider.callsign,
+      label: "STRIDER",
+      maxHp: MECH_SPECS.strider.maxHp,
+      maxShield: MECH_SPECS.strider.maxShield,
+      doomedHp: MECH_SPECS.strider.doomedHp,
+      dashes: MECH_SPECS.strider.dashes,
+      topSpeedMps: MECH_SPECS.strider.topSpeedMps,
+      turnRateDegPerSec: MECH_SPECS.strider.turnRateDegPerSec,
+      dashImpulse: MECH_SPECS.strider.dashImpulse,
+      fireRateRps: MECH_SPECS.strider.fireRateRps,
+      damagePerShot: MECH_SPECS.strider.damagePerShot,
+      primaryWeapon: MECH_SPECS.strider.primaryWeapon,
+      ordnance: MECH_SPECS.strider.ordnance,
+      coreName: MECH_SPECS.strider.coreName
     },
     heavy: {
       id: "heavy",
-      label: "HEAVY",
-      maxHp: 1350,
-      maxShield: 400,
-      dashes: 1,
-      primaryWeapon: "Predator Minigun",
-      ordnance: "Power Shot",
-      coreName: "Smart Core"
+      mechClass: "colossus",
+      callsign: MECH_SPECS.colossus.callsign,
+      label: "COLOSSUS",
+      maxHp: MECH_SPECS.colossus.maxHp,
+      maxShield: MECH_SPECS.colossus.maxShield,
+      doomedHp: MECH_SPECS.colossus.doomedHp,
+      dashes: MECH_SPECS.colossus.dashes,
+      topSpeedMps: MECH_SPECS.colossus.topSpeedMps,
+      turnRateDegPerSec: MECH_SPECS.colossus.turnRateDegPerSec,
+      dashImpulse: MECH_SPECS.colossus.dashImpulse,
+      fireRateRps: MECH_SPECS.colossus.fireRateRps,
+      damagePerShot: MECH_SPECS.colossus.damagePerShot,
+      primaryWeapon: MECH_SPECS.colossus.primaryWeapon,
+      ordnance: MECH_SPECS.colossus.ordnance,
+      coreName: MECH_SPECS.colossus.coreName
     }
   };
   var MODE_CONFIG = {
@@ -1125,6 +1303,19 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     titanBrawl: { label: "TITAN BRAWL", scoreLimit: 12, durationSec: 300 },
     gauntlet: { label: "GAUNTLET TIME-TRIAL", scoreLimit: 1, durationSec: 120 }
   };
+  function createInitialRangeTelemetry() {
+    return {
+      shotsFired: 0,
+      hitsLanded: 0,
+      accuracyPct: 0,
+      totalDamage: 0,
+      targetsDestroyed: 0,
+      firstShotAtMs: null,
+      lastShotAtMs: null,
+      dps: 0
+    };
+  }
+  __name(createInitialRangeTelemetry, "createInitialRangeTelemetry");
   function createInitialDrones() {
     const drones = {};
     for (const id of SCENE_IDS.targetDrones) {
@@ -1132,6 +1323,16 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         id,
         hp: DRONE_MAX_HP,
         maxHp: DRONE_MAX_HP,
+        alive: true,
+        respawnAtMs: 0
+      };
+    }
+    for (const id of SCENE_IDS.rangeTargets) {
+      const maxHp = RANGE_TARGET_HP[id] ?? 100;
+      drones[id] = {
+        id,
+        hp: maxHp,
+        maxHp,
         alive: true,
         respawnAtMs: 0
       };
@@ -1145,6 +1346,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       roundId: 1,
       mode,
       phase: "lobby",
+      activeBrand: "valkyrie",
       startedAtMs: nowMs,
       durationSec: cfg.durationSec,
       scoreLimit: cfg.scoreLimit,
@@ -1156,10 +1358,61 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       winner: null,
       players: {},
       drones: createInitialDrones(),
+      rangeTelemetry: createInitialRangeTelemetry(),
       killFeed: []
     };
   }
   __name(createInitialMatch, "createInitialMatch");
+  function getMechSpecForTitan(titanClass) {
+    return MECH_SPECS[TITAN_SPECS[titanClass].mechClass];
+  }
+  __name(getMechSpecForTitan, "getMechSpecForTitan");
+  function isValidBrandId(value) {
+    return typeof value === "string" && value in BRAND_SPECS;
+  }
+  __name(isValidBrandId, "isValidBrandId");
+  function setBrand(state, brandId) {
+    state.activeBrand = brandId;
+    const spec = BRAND_SPECS[brandId];
+    pushKillFeed(state, `BRAND LIVERY -> ${spec.label} (${spec.code})`);
+    return spec;
+  }
+  __name(setBrand, "setBrand");
+  function cycleBrand(state) {
+    const idx = BRAND_ORDER.indexOf(state.activeBrand);
+    const next = BRAND_ORDER[(idx + 1) % BRAND_ORDER.length];
+    return setBrand(state, next);
+  }
+  __name(cycleBrand, "cycleBrand");
+  function resetRangeTargets(state) {
+    state.drones = createInitialDrones();
+    state.rangeTelemetry = createInitialRangeTelemetry();
+    pushKillFeed(state, "PROVING GROUNDS TARGETS RESET");
+  }
+  __name(resetRangeTargets, "resetRangeTargets");
+  function recordRangeShot(state, hit, damage, destroyed, nowMs) {
+    if (!state.rangeTelemetry) {
+      state.rangeTelemetry = createInitialRangeTelemetry();
+    }
+    const t = state.rangeTelemetry;
+    t.shotsFired += 1;
+    if (hit) {
+      t.hitsLanded += 1;
+      t.totalDamage += Math.max(0, Math.round(damage));
+    }
+    if (destroyed) {
+      t.targetsDestroyed += 1;
+    }
+    if (t.firstShotAtMs === null) {
+      t.firstShotAtMs = nowMs;
+    }
+    t.lastShotAtMs = nowMs;
+    t.accuracyPct = t.shotsFired > 0 ? Math.round(t.hitsLanded / t.shotsFired * 1e3) / 10 : 0;
+    const windowSec = Math.max(1, (t.lastShotAtMs - t.firstShotAtMs) / 1e3);
+    t.dps = Math.round(t.totalDamage / windowSec * 10) / 10;
+    return t;
+  }
+  __name(recordRangeShot, "recordRangeShot");
   function ensurePlayer(state, uid, name, preferredTeam) {
     const existing = state.players[uid];
     if (existing) {
@@ -1207,6 +1460,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     state.gauntletTargetsLeft = mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0;
     state.winner = null;
     state.drones = createInitialDrones();
+    state.rangeTelemetry = createInitialRangeTelemetry();
     state.killFeed = [];
     for (const p of Object.values(state.players)) {
       p.kills = 0;
@@ -1275,9 +1529,17 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     let weapon = "carbine";
     if (rawWeapon === "smg") weapon = "smg";
     else if (rawWeapon === "launcher" || rawWeapon === "antititan") weapon = "launcher";
+    else if (rawWeapon === "mech_light" || rawWeapon === "strider" || rawWeapon === "scattergun") {
+      weapon = "mech_light";
+    } else if (rawWeapon === "mech_medium" || rawWeapon === "vanguard" || rawWeapon === "autocannon") {
+      weapon = "mech_medium";
+    } else if (rawWeapon === "mech_heavy" || rawWeapon === "colossus" || rawWeapon === "minigun") {
+      weapon = "mech_heavy";
+    }
     const cleanHit = typeof hitName === "string" ? hitName.trim() : "";
     const antiTitanFlag = typeof isAntiTitan === "boolean" ? isAntiTitan : typeof isAntiTitan === "number" ? isAntiTitan !== 0 : typeof isAntiTitan === "string" ? isAntiTitan.trim().toLowerCase() === "true" || isAntiTitan.trim() === "1" : false;
-    const antiTitan = antiTitanFlag || weapon === "launcher";
+    const isMechWeapon = weapon === "mech_light" || weapon === "mech_medium" || weapon === "mech_heavy";
+    const antiTitan = antiTitanFlag || weapon === "launcher" || isMechWeapon;
     return {
       weaponKind: weapon,
       hitName: cleanHit,
@@ -1333,6 +1595,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     } else {
       attacker.titanMeter = Math.min(100, attacker.titanMeter + 20);
     }
+    const isArmoredDummy = droneId.startsWith("ArmoredMechDummy_");
     let pointsAwarded = 0;
     if (state.phase === "playing") {
       attacker.kills += 1;
@@ -1341,14 +1604,14 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         pointsAwarded = 1;
         pushKillFeed(state, `${attacker.name} -> ${droneId} (${state.gauntletTargetsLeft} left)`);
       } else {
-        pointsAwarded = state.mode === "attrition" ? 5 : 1;
+        pointsAwarded = state.mode === "attrition" ? isArmoredDummy ? 10 : 5 : 1;
         if (attacker.team === "militia") state.militiaScore += pointsAwarded;
         else state.apexScore += pointsAwarded;
         pushKillFeed(state, `${attacker.name} -> ${droneId} (+${pointsAwarded})`);
         evaluateWin(state);
       }
     } else {
-      pushKillFeed(state, `${attacker.name} -> ${droneId} [PRACTICE]`);
+      pushKillFeed(state, `${attacker.name} -> ${droneId} [RANGE]`);
     }
     return {
       hit: true,
@@ -1385,7 +1648,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     if (victim.hp <= 0) {
       if (victim.inTitan && !victim.doomed) {
         victim.doomed = true;
-        victim.hp = 220;
+        victim.hp = TITAN_SPECS[victim.titanClass].doomedHp;
         doomedTriggered = true;
       } else {
         killed = true;
@@ -2281,14 +2544,14 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     APEX: "apex"
   };
   var TITAN_LABELS = {
-    vanguard: "VANGUARD",
-    striker: "STRIKER",
-    heavy: "HEAVY"
+    striker: "VKD-01 STRIDER",
+    vanguard: "ADS-02 VANGUARD",
+    heavy: "IFH-03 COLOSSUS"
   };
   var LABEL_TO_TITAN = {
-    VANGUARD: "vanguard",
-    STRIKER: "striker",
-    HEAVY: "heavy"
+    "VKD-01 STRIDER": "striker",
+    "ADS-02 VANGUARD": "vanguard",
+    "IFH-03 COLOSSUS": "heavy"
   };
   var MODE_CHOICES = [
     { name: "ATTRITION", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
@@ -2301,9 +2564,9 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     { name: "APEX", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked }
   ];
   var TITAN_CHOICES = [
-    { name: "VANGUARD", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
-    { name: "STRIKER", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
-    { name: "HEAVY", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked }
+    { name: "VKD-01 STRIDER", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "ADS-02 VANGUARD", colour: "#28E5C0", pale: FOUNDRY_PALETTE.unpicked },
+    { name: "IFH-03 COLOSSUS", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked }
   ];
   function formatTimer(totalSec) {
     const clamped = Math.max(0, Math.floor(totalSec));
@@ -2315,22 +2578,24 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   function buildCommandValues(match2, player) {
     const team = player?.team ?? "militia";
     const titan = player?.titanClass ?? "vanguard";
-    const spec = TITAN_SPECS[titan];
+    const mech = getMechSpecForTitan(titan);
+    const brandId = match2.activeBrand ?? "valkyrie";
+    const brand = BRAND_SPECS[brandId];
     const meter = player ? player.inTitan ? player.coreMeter : player.titanMeter : 0;
-    const phaseLabel = match2.phase === "playing" ? "LIVE" : match2.phase === "ended" ? "COMPLETE" : "STANDBY";
-    const titanButtonLabel = player?.inTitan ? `EJECT ${spec.label}` : meter >= 100 ? `CALL TITANFALL (${spec.label})` : `TITANFALL ${Math.round(meter)}%`;
+    const phaseLabel = match2.phase === "playing" ? "LIVE" : match2.phase === "ended" ? "COMPLETE" : "PROVING GROUNDS";
+    const titanButtonLabel = player?.inTitan ? `EJECT ${mech.label}` : meter >= 100 ? `CALL TITANFALL (${mech.label})` : `CALL TITANFALL (${Math.round(meter)}%)`;
     return {
       lines: {
-        title: "IRONFALL // COMMAND CONSOLE",
-        modeHeader: `MODE: ${MODE_CONFIG[match2.mode].label}`,
+        title: "IRONFALL // MECH PROVING GROUNDS",
+        modeHeader: `GAME MODE: ${MODE_CONFIG[match2.mode].label}`,
         teamHeader: `FACTION: ${TEAM_LABELS[team]}`,
-        titanHeader: `CHASSIS: ${spec.label} (${spec.primaryWeapon})`,
-        meterLabel: player?.inTitan ? `${spec.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%` : `TITANFALL METER: ${Math.round(meter)}%`
+        titanHeader: `CHASSIS: ${mech.callsign} [${mech.weightClass}] — ${mech.primaryWeapon}`,
+        meterLabel: player?.inTitan ? `${mech.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%` : `TITANFALL METER: ${Math.round(meter)}%`
       },
       badges: {
         modeHeader: {
           words: phaseLabel,
-          colour: match2.phase === "playing" ? FOUNDRY_PALETTE.cyan : match2.phase === "ended" ? FOUNDRY_PALETTE.gold : FOUNDRY_PALETTE.orange
+          colour: match2.phase === "playing" ? FOUNDRY_PALETTE.cyan : match2.phase === "ended" ? FOUNDRY_PALETTE.gold : brand.accentHex
         }
       },
       choices: {
@@ -2345,36 +2610,46 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         }
       },
       buttons: {
+        cycleBrand: `CYCLE BRAND LIVERY (${brand.label} [${brand.code}])`,
+        resetTargets: "RESET RANGE TARGETS",
         startMatch: match2.phase === "playing" ? "RESTART MATCH" : "START MATCH",
         titanAction: titanButtonLabel
       }
     };
   }
   __name(buildCommandValues, "buildCommandValues");
-  function buildScoreboardValues(match2, nowMs) {
+  function buildScoreboardValues(match2, nowMs, player) {
     const elapsedSec = match2.phase === "playing" ? Math.max(0, (nowMs - match2.startedAtMs) / 1e3) : 0;
     const remainingSec = Math.max(0, match2.durationSec - elapsedSec);
-    const drones = Object.values(match2.drones ?? {});
-    const aliveDrones = drones.filter((d) => d.alive).length;
-    const totalDrones = drones.length || SCENE_IDS.targetDrones.length;
+    const targets = Object.values(match2.drones ?? {});
+    const aliveTargets = targets.filter((d) => d.alive).length;
+    const totalTargets = targets.length || SCENE_IDS.targetDrones.length + SCENE_IDS.rangeTargets.length;
+    const titan = player?.titanClass ?? "vanguard";
+    const mech = getMechSpecForTitan(titan);
+    const brand = BRAND_SPECS[match2.activeBrand ?? "valkyrie"];
+    const tel = match2.rangeTelemetry;
     let timerText;
     if (match2.mode === "gauntlet") {
       const runSec = match2.phase === "playing" && match2.gauntletStartedAtMs !== null ? Math.max(0, (nowMs - match2.gauntletStartedAtMs) / 1e3) : 0;
       timerText = `GAUNTLET: ${runSec.toFixed(1)}s  |  TARGETS LEFT: ${match2.gauntletTargetsLeft}`;
     } else {
-      timerText = `TIME: ${formatTimer(remainingSec)}  |  LIMIT: ${match2.scoreLimit}  |  DRONES: ${aliveDrones}/${totalDrones}`;
+      timerText = `TIME: ${formatTimer(remainingSec)}  |  LIMIT: ${match2.scoreLimit}  |  TARGETS: ${aliveTargets}/${totalTargets}`;
     }
-    const bestText = match2.bestGauntletSec !== null ? `GAUNTLET RECORD: ${match2.bestGauntletSec.toFixed(2)}s` : "GAUNTLET RECORD: --";
-    const statusBadge = match2.winner === "militia" ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan } : match2.winner === "apex" ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange } : match2.phase === "playing" ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold } : { words: "LOBBY", colour: FOUNDRY_PALETTE.unpicked };
+    const mechSpecLine = `${mech.callsign} [${mech.weightClass}]  |  ${mech.topSpeedMps.toFixed(1)} m/s  |  ${mech.turnRateDegPerSec} deg/s  |  ${mech.maxHp} HP / ${mech.maxShield} SHD  |  ${mech.theoreticalDps} DPS`;
+    const telemetryLine = `SHOTS: ${tel?.shotsFired ?? 0}  |  HITS: ${tel?.hitsLanded ?? 0} (${(tel?.accuracyPct ?? 0).toFixed(1)}%)  |  DMG: ${tel?.totalDamage ?? 0} (${(tel?.dps ?? 0).toFixed(1)} DPS)  |  DESTROYED: ${tel?.targetsDestroyed ?? 0}`;
+    const bestText = match2.bestGauntletSec !== null ? `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: ${match2.bestGauntletSec.toFixed(2)}s` : `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: --`;
+    const statusBadge = match2.winner === "militia" ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan } : match2.winner === "apex" ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange } : match2.phase === "playing" ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold } : { words: brand.shortLabel, colour: brand.accentHex };
     const feed = match2.killFeed.slice(0, 4);
     return {
       lines: {
         title: `IRONFALL // ${MODE_CONFIG[match2.mode].label}`,
         scores: `MILITIA ${match2.militiaScore}  —  ${match2.apexScore} APEX`,
+        mechSpecs: mechSpecLine,
+        telemetry: telemetryLine,
         timer: timerText,
-        gauntlet: bestText,
-        feedHeader: "COMBAT FEED",
-        feed0: feed[0] ?? "Shoot Target Drones or press START MATCH",
+        brandAndBest: bestText,
+        feedHeader: "COMBAT & RANGE FEED",
+        feed0: feed[0] ?? "Board a Mech or fire at Range Targets",
         feed1: feed[1] ?? null,
         feed2: feed[2] ?? null,
         feed3: feed[3] ?? null
@@ -2397,14 +2672,14 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   __name(buildScoreboardValues, "buildScoreboardValues");
   async function createArenaBoards(scene, handlers) {
     const [commandOpened, scoreOpened] = await Promise.all([
-      openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 960]),
-      openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Live Scoreboard", [1200, 900])
+      openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1080]),
+      openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Proving Grounds Telemetry", [1200, 1020])
     ]);
     let commandBoard = null;
     if (commandOpened) {
       const commandLayout = [
         { kind: "line", key: "title", variant: "title" },
-        { kind: "line", key: "modeHeader", variant: "heading", gapAbove: 14, badge: true },
+        { kind: "line", key: "modeHeader", variant: "heading", gapAbove: 12, badge: true },
         {
           kind: "choices",
           key: "mode",
@@ -2414,7 +2689,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
             if (picked) handlers.onSelectMode(picked);
           }, "choose")
         },
-        { kind: "line", key: "teamHeader", variant: "heading", gapAbove: 16 },
+        { kind: "line", key: "teamHeader", variant: "heading", gapAbove: 12 },
         {
           kind: "choices",
           key: "team",
@@ -2424,7 +2699,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
             if (picked) handlers.onSelectTeam(picked);
           }, "choose")
         },
-        { kind: "line", key: "titanHeader", variant: "heading", gapAbove: 16 },
+        { kind: "line", key: "titanHeader", variant: "heading", gapAbove: 12 },
         {
           kind: "choices",
           key: "titan",
@@ -2434,9 +2709,11 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
             if (picked) handlers.onSelectTitan(picked);
           }, "choose")
         },
-        { kind: "line", key: "meterLabel", variant: "label", gapAbove: 16 },
+        { kind: "line", key: "meterLabel", variant: "label", gapAbove: 12 },
         { kind: "meter", key: "titanMeter", gapAbove: 6 },
         { kind: "spacer" },
+        { kind: "button", key: "cycleBrand", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCycleBrand(), "press") },
+        { kind: "button", key: "resetTargets", size: "md", press: /* @__PURE__ */ __name(() => handlers.onResetTargets(), "press") },
         { kind: "button", key: "startMatch", size: "lg", press: /* @__PURE__ */ __name(() => handlers.onStartMatch(), "press") },
         { kind: "button", key: "titanAction", size: "lg", press: /* @__PURE__ */ __name(() => handlers.onTitanAction(), "press") }
       ];
@@ -2450,13 +2727,15 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     if (scoreOpened) {
       const scoreLayout = [
         { kind: "line", key: "title", variant: "title", badge: true },
-        { kind: "line", key: "scores", variant: "display", gapAbove: 12 },
-        { kind: "meter", key: "militiaProgress", gapAbove: 8 },
-        { kind: "meter", key: "apexProgress", gapAbove: 8 },
-        { kind: "line", key: "timer", variant: "heading", gapAbove: 16 },
-        { kind: "line", key: "gauntlet", variant: "body-large", gapAbove: 8 },
-        { kind: "line", key: "feedHeader", variant: "eyebrow", gapAbove: 20 },
-        { kind: "line", key: "feed0", variant: "body", gapAbove: 6 },
+        { kind: "line", key: "scores", variant: "display", gapAbove: 10 },
+        { kind: "meter", key: "militiaProgress", gapAbove: 6 },
+        { kind: "meter", key: "apexProgress", gapAbove: 6 },
+        { kind: "line", key: "mechSpecs", variant: "body-large", gapAbove: 12 },
+        { kind: "line", key: "telemetry", variant: "body-large", gapAbove: 6 },
+        { kind: "line", key: "timer", variant: "heading", gapAbove: 10 },
+        { kind: "line", key: "brandAndBest", variant: "body", gapAbove: 6 },
+        { kind: "line", key: "feedHeader", variant: "eyebrow", gapAbove: 14 },
+        { kind: "line", key: "feed0", variant: "body", gapAbove: 4 },
         { kind: "line", key: "feed1", variant: "body", gapAbove: 4 },
         { kind: "line", key: "feed2", variant: "body", gapAbove: 4 },
         { kind: "line", key: "feed3", variant: "body", gapAbove: 4 }
@@ -2472,7 +2751,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       scoreboardReady: scoreBoard !== null,
       update(match2, localPlayer2, nowMs) {
         commandBoard?.set(buildCommandValues(match2, localPlayer2));
-        scoreBoard?.set(buildScoreboardValues(match2, nowMs));
+        scoreBoard?.set(buildScoreboardValues(match2, nowMs, localPlayer2));
       }
     };
   }
@@ -2481,7 +2760,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   // src/main.ts
   var STATE_PATH = "ironfall.match";
   var MODES = ["attrition", "tdm", "titanBrawl", "gauntlet"];
-  var TITANS = ["vanguard", "striker", "heavy"];
+  var TITANS = ["striker", "vanguard", "heavy"];
   var TRACER_DURATION_MS = 250;
   var BLAST_DURATION_MS = 600;
   var DRONE_TICK_MS = 500;
@@ -2516,8 +2795,19 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   function hydrateMatch(raw) {
     if (!raw || typeof raw !== "object" || !("mode" in raw)) return null;
     const parsed = raw;
+    const defaults = createInitialDrones();
     if (!parsed.drones || Object.keys(parsed.drones).length === 0) {
-      parsed.drones = createInitialDrones();
+      parsed.drones = defaults;
+    } else {
+      for (const [id, drone] of Object.entries(defaults)) {
+        if (!parsed.drones[id]) parsed.drones[id] = drone;
+      }
+    }
+    if (!parsed.rangeTelemetry) {
+      parsed.rangeTelemetry = createInitialRangeTelemetry();
+    }
+    if (!isValidBrandId(parsed.activeBrand)) {
+      parsed.activeBrand = "valkyrie";
     }
     if (!Array.isArray(parsed.killFeed)) {
       parsed.killFeed = [];
@@ -2545,47 +2835,48 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     const meUid = getLocalUid(scene);
     const meName = getLocalName(scene);
     ensurePlayer(match, meUid, meName);
-    const [tracerObjects, blastObjects, droneEntries] = await Promise.all([
+    const allTargetIds = [...SCENE_IDS.targetDrones, ...SCENE_IDS.rangeTargets];
+    const [tracerObjects, blastObjects, targetEntries] = await Promise.all([
       findPoolObjects(scene, SCENE_IDS.tracerPool),
       findPoolObjects(scene, SCENE_IDS.blastPool),
-      Promise.all(
-        SCENE_IDS.targetDrones.map(async (id) => [id, await scene.Find(id)])
-      )
+      Promise.all(allTargetIds.map(async (id) => [id, await scene.Find(id)]))
     ]);
     const tracers = effectPool(tracerObjects, TRACER_DURATION_MS);
     const blasts = effectPool(blastObjects, BLAST_DURATION_MS);
-    const droneObjects = /* @__PURE__ */ new Map();
-    for (const [id, obj] of droneEntries) {
-      if (obj) droneObjects.set(id, obj);
+    const targetObjects = /* @__PURE__ */ new Map();
+    for (const [id, obj] of targetEntries) {
+      if (obj) targetObjects.set(id, obj);
     }
-    const droneActiveMemo = /* @__PURE__ */ new Map();
+    const targetActiveMemo = /* @__PURE__ */ new Map();
     let boards = null;
     async function syncSceneVisuals() {
       const p = match.players[meUid];
       boards?.update(match, p, Date.now());
-      const droneUpdates = [];
-      for (const [id, obj] of droneObjects.entries()) {
+      const targetUpdates = [];
+      for (const [id, obj] of targetObjects.entries()) {
         const alive = match.drones[id]?.alive ?? true;
-        if (droneActiveMemo.get(id) !== alive) {
-          droneActiveMemo.set(id, alive);
-          droneUpdates.push(
+        if (targetActiveMemo.get(id) !== alive) {
+          targetActiveMemo.set(id, alive);
+          targetUpdates.push(
             obj.SetActive(alive).catch(() => {
-              droneActiveMemo.delete(id);
+              targetActiveMemo.delete(id);
             })
           );
         }
       }
-      if (droneUpdates.length > 0) {
-        await Promise.all(droneUpdates);
+      if (targetUpdates.length > 0) {
+        await Promise.all(targetUpdates);
       }
       const chosen = p?.titanClass ?? "vanguard";
-      const [vanguard, striker, heavy] = await Promise.all([
-        scene.Find(SCENE_IDS.titanModels.vanguard),
-        scene.Find(SCENE_IDS.titanModels.striker),
-        scene.Find(SCENE_IDS.titanModels.heavy)
+      const [strider, vanguard, colossus] = await Promise.all([
+        scene.Find(SCENE_IDS.mechs.strider),
+        scene.Find(SCENE_IDS.mechs.vanguard),
+        scene.Find(SCENE_IDS.mechs.colossus)
       ]);
-      if (vanguard && striker && heavy) {
-        console.debug(`[Ironfall] Synced hangar Titan selection: ${chosen}`);
+      if (strider && vanguard && colossus) {
+        console.debug(
+          `[Ironfall] Proving Grounds synced | Chassis: ${chosen} | Brand: ${BRAND_SPECS[match.activeBrand].label}`
+        );
       }
     }
     __name(syncSceneVisuals, "syncSceneVisuals");
@@ -2611,6 +2902,14 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         p.titanClass = titan;
         void persistMatch();
       }, "onSelectTitan"),
+      onCycleBrand: /* @__PURE__ */ __name(() => {
+        cycleBrand(match);
+        void persistMatch();
+      }, "onCycleBrand"),
+      onResetTargets: /* @__PURE__ */ __name(() => {
+        resetRangeTargets(match);
+        void persistMatch();
+      }, "onResetTargets"),
       onStartMatch: /* @__PURE__ */ __name(() => {
         startRound(match, match.mode, Date.now());
         void persistMatch();
@@ -2641,6 +2940,22 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     }, DRONE_TICK_MS);
     const api = {
       getState: /* @__PURE__ */ __name(() => match, "getState"),
+      setBrand: /* @__PURE__ */ __name(async (brandId) => {
+        if (!isValidBrandId(brandId)) return null;
+        const spec = setBrand(match, brandId);
+        await persistMatch();
+        return spec;
+      }, "setBrand"),
+      cycleBrand: /* @__PURE__ */ __name(async () => {
+        const spec = cycleBrand(match);
+        await persistMatch();
+        return spec;
+      }, "cycleBrand"),
+      resetRangeTargets: /* @__PURE__ */ __name(async () => {
+        resetRangeTargets(match);
+        await persistMatch();
+        return match.rangeTelemetry;
+      }, "resetRangeTargets"),
       cycleMode: /* @__PURE__ */ __name(async () => {
         const idx = (MODES.indexOf(match.mode) + 1) % MODES.length;
         match.mode = MODES[idx];
@@ -2694,12 +3009,11 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         const now = Date.now();
         if (payload.hitName && match.drones[payload.hitName]) {
           const res = applyDroneHit(match, meUid, payload.hitName, payload.damage, now);
+          recordRangeShot(match, res.hit, res.hit ? payload.damage : 0, res.destroyed, now);
           if (res.destroyed) {
             blasts.burstAt(payload.point);
           }
-          if (res.hit) {
-            await persistMatch();
-          }
+          await persistMatch();
           return { kind: "drone", payload, result: res };
         }
         if (payload.hitName && match.players[payload.hitName]) {
@@ -2710,12 +3024,15 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
             payload.damage,
             payload.isAntiTitan
           );
+          recordRangeShot(match, true, payload.damage, res.killed, now);
           if (res.killed || res.doomedTriggered) {
             blasts.burstAt(payload.point);
           }
           await persistMatch();
           return { kind: "player", payload, result: res };
         }
+        recordRangeShot(match, false, 0, false, now);
+        await persistMatch();
         return { kind: "world", payload, result: null };
       }, "onShot"),
       onGauntletGate: /* @__PURE__ */ __name(async (gate) => {
@@ -2754,11 +3071,16 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
           }
         }, "check");
         check("boards-mounted", Boolean(boards?.commandReady && boards?.scoreboardReady));
-        check("drones-registered", Object.keys(match.drones).length === SCENE_IDS.targetDrones.length);
+        check(
+          "targets-registered",
+          Object.keys(match.drones).length === SCENE_IDS.targetDrones.length + SCENE_IDS.rangeTargets.length
+        );
+        const brand = await api.setBrand("apex");
+        check("brand-switch", brand?.id === "apex" && match.activeBrand === "apex");
         await api.startMatch("attrition");
         const shot1 = await api.onShot("launcher", "TargetDrone_1", 100, 200, 300, true);
         check("drone-shot-destroys", Boolean(shot1 && shot1.kind === "drone" && shot1.result?.destroyed));
-        check("attrition-score-awarded", match.militiaScore >= 5 || match.apexScore >= 5);
+        check("range-telemetry-updated", match.rangeTelemetry.shotsFired >= 1 && match.rangeTelemetry.hitsLanded >= 1);
         const gateStart = await api.onGauntletGate("start");
         check("gauntlet-start", gateStart.action === "started");
         const gateFinish = await api.onGauntletGate("finish");
@@ -2770,7 +3092,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     globalThis.__IRONFALL__ = api;
     queueSceneWork(syncSceneVisuals);
     console.info(
-      `[Ironfall] Ready | Mode: ${MODE_CONFIG[match.mode].label} | Titan: ${TITAN_SPECS[ensurePlayer(match, meUid, meName).titanClass].label}`
+      `[Ironfall] Ready | Mode: ${MODE_CONFIG[match.mode].label} | Brand: ${BRAND_SPECS[match.activeBrand].label} | Chassis: ${TITAN_SPECS[ensurePlayer(match, meUid, meName).titanClass].label}`
     );
     if (isQaMode()) {
       void api.runQa();

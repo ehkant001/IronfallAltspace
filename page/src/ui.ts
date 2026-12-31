@@ -8,11 +8,13 @@ import {
   themeWith,
 } from "altspacevr-kit/ui";
 import {
+  BRAND_SPECS,
+  type BrandId,
   type GameMode,
+  getMechSpecForTitan,
   MODE_CONFIG,
   type MatchState,
   type PlayerState,
-  TITAN_SPECS,
   type Team,
   type TitanClass,
 } from "./rules.ts";
@@ -73,15 +75,15 @@ const LABEL_TO_TEAM: Record<string, Team> = {
 };
 
 const TITAN_LABELS: Record<TitanClass, string> = {
-  vanguard: "VANGUARD",
-  striker: "STRIKER",
-  heavy: "HEAVY",
+  striker: "VKD-01 STRIDER",
+  vanguard: "ADS-02 VANGUARD",
+  heavy: "IFH-03 COLOSSUS",
 };
 
 const LABEL_TO_TITAN: Record<string, TitanClass> = {
-  VANGUARD: "vanguard",
-  STRIKER: "striker",
-  HEAVY: "heavy",
+  "VKD-01 STRIDER": "striker",
+  "ADS-02 VANGUARD": "vanguard",
+  "IFH-03 COLOSSUS": "heavy",
 };
 
 const MODE_CHOICES: readonly BoardChoice[] = [
@@ -97,15 +99,17 @@ const TEAM_CHOICES: readonly BoardChoice[] = [
 ];
 
 const TITAN_CHOICES: readonly BoardChoice[] = [
-  { name: "VANGUARD", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
-  { name: "STRIKER", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
-  { name: "HEAVY", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked },
+  { name: "VKD-01 STRIDER", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
+  { name: "ADS-02 VANGUARD", colour: "#28E5C0", pale: FOUNDRY_PALETTE.unpicked },
+  { name: "IFH-03 COLOSSUS", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
 ];
 
 export interface CommandHandlers {
   onSelectMode(mode: GameMode): void;
   onSelectTeam(team: Team): void;
   onSelectTitan(titan: TitanClass): void;
+  onCycleBrand(): void;
+  onResetTargets(): void;
   onStartMatch(): void;
   onTitanAction(): void;
 }
@@ -129,29 +133,31 @@ export function buildCommandValues(
 ): BoardValues {
   const team: Team = player?.team ?? "militia";
   const titan: TitanClass = player?.titanClass ?? "vanguard";
-  const spec = TITAN_SPECS[titan];
+  const mech = getMechSpecForTitan(titan);
+  const brandId: BrandId = match.activeBrand ?? "valkyrie";
+  const brand = BRAND_SPECS[brandId];
   const meter = player ? (player.inTitan ? player.coreMeter : player.titanMeter) : 0;
   const phaseLabel =
     match.phase === "playing"
       ? "LIVE"
       : match.phase === "ended"
         ? "COMPLETE"
-        : "STANDBY";
+        : "PROVING GROUNDS";
 
   const titanButtonLabel = player?.inTitan
-    ? `EJECT ${spec.label}`
+    ? `EJECT ${mech.label}`
     : meter >= 100
-      ? `CALL TITANFALL (${spec.label})`
-      : `TITANFALL ${Math.round(meter)}%`;
+      ? `CALL TITANFALL (${mech.label})`
+      : `CALL TITANFALL (${Math.round(meter)}%)`;
 
   return {
     lines: {
-      title: "IRONFALL // COMMAND CONSOLE",
-      modeHeader: `MODE: ${MODE_CONFIG[match.mode].label}`,
+      title: "IRONFALL // MECH PROVING GROUNDS",
+      modeHeader: `GAME MODE: ${MODE_CONFIG[match.mode].label}`,
       teamHeader: `FACTION: ${TEAM_LABELS[team]}`,
-      titanHeader: `CHASSIS: ${spec.label} (${spec.primaryWeapon})`,
+      titanHeader: `CHASSIS: ${mech.callsign} [${mech.weightClass}] — ${mech.primaryWeapon}`,
       meterLabel: player?.inTitan
-        ? `${spec.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%`
+        ? `${mech.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%`
         : `TITANFALL METER: ${Math.round(meter)}%`,
     },
     badges: {
@@ -162,7 +168,7 @@ export function buildCommandValues(
             ? FOUNDRY_PALETTE.cyan
             : match.phase === "ended"
               ? FOUNDRY_PALETTE.gold
-              : FOUNDRY_PALETTE.orange,
+              : brand.accentHex,
       },
     },
     choices: {
@@ -177,20 +183,32 @@ export function buildCommandValues(
       },
     },
     buttons: {
+      cycleBrand: `CYCLE BRAND LIVERY (${brand.label} [${brand.code}])`,
+      resetTargets: "RESET RANGE TARGETS",
       startMatch: match.phase === "playing" ? "RESTART MATCH" : "START MATCH",
       titanAction: titanButtonLabel,
     },
   };
 }
 
-export function buildScoreboardValues(match: MatchState, nowMs: number): BoardValues {
+export function buildScoreboardValues(
+  match: MatchState,
+  nowMs: number,
+  player?: PlayerState,
+): BoardValues {
   const elapsedSec =
     match.phase === "playing" ? Math.max(0, (nowMs - match.startedAtMs) / 1000) : 0;
   const remainingSec = Math.max(0, match.durationSec - elapsedSec);
 
-  const drones = Object.values(match.drones ?? {});
-  const aliveDrones = drones.filter((d) => d.alive).length;
-  const totalDrones = drones.length || SCENE_IDS.targetDrones.length;
+  const targets = Object.values(match.drones ?? {});
+  const aliveTargets = targets.filter((d) => d.alive).length;
+  const totalTargets =
+    targets.length || SCENE_IDS.targetDrones.length + SCENE_IDS.rangeTargets.length;
+
+  const titan: TitanClass = player?.titanClass ?? "vanguard";
+  const mech = getMechSpecForTitan(titan);
+  const brand = BRAND_SPECS[match.activeBrand ?? "valkyrie"];
+  const tel = match.rangeTelemetry;
 
   let timerText: string;
   if (match.mode === "gauntlet") {
@@ -200,13 +218,21 @@ export function buildScoreboardValues(match: MatchState, nowMs: number): BoardVa
         : 0;
     timerText = `GAUNTLET: ${runSec.toFixed(1)}s  |  TARGETS LEFT: ${match.gauntletTargetsLeft}`;
   } else {
-    timerText = `TIME: ${formatTimer(remainingSec)}  |  LIMIT: ${match.scoreLimit}  |  DRONES: ${aliveDrones}/${totalDrones}`;
+    timerText = `TIME: ${formatTimer(remainingSec)}  |  LIMIT: ${match.scoreLimit}  |  TARGETS: ${aliveTargets}/${totalTargets}`;
   }
+
+  const mechSpecLine =
+    `${mech.callsign} [${mech.weightClass}]  |  ${mech.topSpeedMps.toFixed(1)} m/s  |  ${mech.turnRateDegPerSec} deg/s  |  ` +
+    `${mech.maxHp} HP / ${mech.maxShield} SHD  |  ${mech.theoreticalDps} DPS`;
+
+  const telemetryLine =
+    `SHOTS: ${tel?.shotsFired ?? 0}  |  HITS: ${tel?.hitsLanded ?? 0} (${(tel?.accuracyPct ?? 0).toFixed(1)}%)  |  ` +
+    `DMG: ${tel?.totalDamage ?? 0} (${(tel?.dps ?? 0).toFixed(1)} DPS)  |  DESTROYED: ${tel?.targetsDestroyed ?? 0}`;
 
   const bestText =
     match.bestGauntletSec !== null
-      ? `GAUNTLET RECORD: ${match.bestGauntletSec.toFixed(2)}s`
-      : "GAUNTLET RECORD: --";
+      ? `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: ${match.bestGauntletSec.toFixed(2)}s`
+      : `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: --`;
 
   const statusBadge =
     match.winner === "militia"
@@ -215,7 +241,7 @@ export function buildScoreboardValues(match: MatchState, nowMs: number): BoardVa
         ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange }
         : match.phase === "playing"
           ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold }
-          : { words: "LOBBY", colour: FOUNDRY_PALETTE.unpicked };
+          : { words: brand.shortLabel, colour: brand.accentHex };
 
   const feed = match.killFeed.slice(0, 4);
 
@@ -223,10 +249,12 @@ export function buildScoreboardValues(match: MatchState, nowMs: number): BoardVa
     lines: {
       title: `IRONFALL // ${MODE_CONFIG[match.mode].label}`,
       scores: `MILITIA ${match.militiaScore}  —  ${match.apexScore} APEX`,
+      mechSpecs: mechSpecLine,
+      telemetry: telemetryLine,
       timer: timerText,
-      gauntlet: bestText,
-      feedHeader: "COMBAT FEED",
-      feed0: feed[0] ?? "Shoot Target Drones or press START MATCH",
+      brandAndBest: bestText,
+      feedHeader: "COMBAT & RANGE FEED",
+      feed0: feed[0] ?? "Board a Mech or fire at Range Targets",
       feed1: feed[1] ?? null,
       feed2: feed[2] ?? null,
       feed3: feed[3] ?? null,
@@ -258,15 +286,15 @@ export async function createArenaBoards(
   handlers: CommandHandlers,
 ): Promise<ArenaBoards> {
   const [commandOpened, scoreOpened] = await Promise.all([
-    openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 960]),
-    openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Live Scoreboard", [1200, 900]),
+    openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1080]),
+    openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Proving Grounds Telemetry", [1200, 1020]),
   ]);
 
   let commandBoard: Board | null = null;
   if (commandOpened) {
     const commandLayout: readonly BoardPart[] = [
       { kind: "line", key: "title", variant: "title" },
-      { kind: "line", key: "modeHeader", variant: "heading", gapAbove: 14, badge: true },
+      { kind: "line", key: "modeHeader", variant: "heading", gapAbove: 12, badge: true },
       {
         kind: "choices",
         key: "mode",
@@ -276,7 +304,7 @@ export async function createArenaBoards(
           if (picked) handlers.onSelectMode(picked);
         },
       },
-      { kind: "line", key: "teamHeader", variant: "heading", gapAbove: 16 },
+      { kind: "line", key: "teamHeader", variant: "heading", gapAbove: 12 },
       {
         kind: "choices",
         key: "team",
@@ -286,7 +314,7 @@ export async function createArenaBoards(
           if (picked) handlers.onSelectTeam(picked);
         },
       },
-      { kind: "line", key: "titanHeader", variant: "heading", gapAbove: 16 },
+      { kind: "line", key: "titanHeader", variant: "heading", gapAbove: 12 },
       {
         kind: "choices",
         key: "titan",
@@ -296,9 +324,11 @@ export async function createArenaBoards(
           if (picked) handlers.onSelectTitan(picked);
         },
       },
-      { kind: "line", key: "meterLabel", variant: "label", gapAbove: 16 },
+      { kind: "line", key: "meterLabel", variant: "label", gapAbove: 12 },
       { kind: "meter", key: "titanMeter", gapAbove: 6 },
       { kind: "spacer" },
+      { kind: "button", key: "cycleBrand", size: "md", press: () => handlers.onCycleBrand() },
+      { kind: "button", key: "resetTargets", size: "md", press: () => handlers.onResetTargets() },
       { kind: "button", key: "startMatch", size: "lg", press: () => handlers.onStartMatch() },
       { kind: "button", key: "titanAction", size: "lg", press: () => handlers.onTitanAction() },
     ];
@@ -314,13 +344,15 @@ export async function createArenaBoards(
   if (scoreOpened) {
     const scoreLayout: readonly BoardPart[] = [
       { kind: "line", key: "title", variant: "title", badge: true },
-      { kind: "line", key: "scores", variant: "display", gapAbove: 12 },
-      { kind: "meter", key: "militiaProgress", gapAbove: 8 },
-      { kind: "meter", key: "apexProgress", gapAbove: 8 },
-      { kind: "line", key: "timer", variant: "heading", gapAbove: 16 },
-      { kind: "line", key: "gauntlet", variant: "body-large", gapAbove: 8 },
-      { kind: "line", key: "feedHeader", variant: "eyebrow", gapAbove: 20 },
-      { kind: "line", key: "feed0", variant: "body", gapAbove: 6 },
+      { kind: "line", key: "scores", variant: "display", gapAbove: 10 },
+      { kind: "meter", key: "militiaProgress", gapAbove: 6 },
+      { kind: "meter", key: "apexProgress", gapAbove: 6 },
+      { kind: "line", key: "mechSpecs", variant: "body-large", gapAbove: 12 },
+      { kind: "line", key: "telemetry", variant: "body-large", gapAbove: 6 },
+      { kind: "line", key: "timer", variant: "heading", gapAbove: 10 },
+      { kind: "line", key: "brandAndBest", variant: "body", gapAbove: 6 },
+      { kind: "line", key: "feedHeader", variant: "eyebrow", gapAbove: 14 },
+      { kind: "line", key: "feed0", variant: "body", gapAbove: 4 },
       { kind: "line", key: "feed1", variant: "body", gapAbove: 4 },
       { kind: "line", key: "feed2", variant: "body", gapAbove: 4 },
       { kind: "line", key: "feed3", variant: "body", gapAbove: 4 },
@@ -338,7 +370,7 @@ export async function createArenaBoards(
     scoreboardReady: scoreBoard !== null,
     update(match, localPlayer, nowMs) {
       commandBoard?.set(buildCommandValues(match, localPlayer));
-      scoreBoard?.set(buildScoreboardValues(match, nowMs));
+      scoreBoard?.set(buildScoreboardValues(match, nowMs, localPlayer));
     },
   };
 }

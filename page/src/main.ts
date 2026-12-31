@@ -10,18 +10,26 @@ import {
 import {
   applyCombatHit,
   applyDroneHit,
+  BRAND_SPECS,
+  type BrandId,
   callTitanfall,
   completeGauntlet,
   createInitialDrones,
   createInitialMatch,
+  createInitialRangeTelemetry,
+  cycleBrand,
   ejectFromTitan,
   ensurePlayer,
   type GameMode,
   type GauntletGate,
   handleGauntletGate,
+  isValidBrandId,
   MODE_CONFIG,
   type MatchState,
   parseShotPayload,
+  recordRangeShot,
+  resetRangeTargets,
+  setBrand,
   startRound,
   TITAN_SPECS,
   type Team,
@@ -33,7 +41,7 @@ import { type ArenaBoards, createArenaBoards } from "./ui.ts";
 
 const STATE_PATH = "ironfall.match";
 const MODES: GameMode[] = ["attrition", "tdm", "titanBrawl", "gauntlet"];
-const TITANS: TitanClass[] = ["vanguard", "striker", "heavy"];
+const TITANS: TitanClass[] = ["striker", "vanguard", "heavy"];
 const TRACER_DURATION_MS = 250;
 const BLAST_DURATION_MS = 600;
 const DRONE_TICK_MS = 500;
@@ -75,8 +83,19 @@ async function findPoolObjects(
 function hydrateMatch(raw: unknown): MatchState | null {
   if (!raw || typeof raw !== "object" || !("mode" in raw)) return null;
   const parsed = raw as MatchState;
+  const defaults = createInitialDrones();
   if (!parsed.drones || Object.keys(parsed.drones).length === 0) {
-    parsed.drones = createInitialDrones();
+    parsed.drones = defaults;
+  } else {
+    for (const [id, drone] of Object.entries(defaults)) {
+      if (!parsed.drones[id]) parsed.drones[id] = drone;
+    }
+  }
+  if (!parsed.rangeTelemetry) {
+    parsed.rangeTelemetry = createInitialRangeTelemetry();
+  }
+  if (!isValidBrandId(parsed.activeBrand)) {
+    parsed.activeBrand = "valkyrie";
   }
   if (!Array.isArray(parsed.killFeed)) {
     parsed.killFeed = [];
@@ -112,22 +131,22 @@ async function bootWorld(): Promise<void> {
   const meName = getLocalName(scene);
   ensurePlayer(match, meUid, meName);
 
+  const allTargetIds = [...SCENE_IDS.targetDrones, ...SCENE_IDS.rangeTargets];
+
   // Initialize pooled VFX objects (scene keeps them active at load to register BS Object Id)
-  const [tracerObjects, blastObjects, droneEntries] = await Promise.all([
+  const [tracerObjects, blastObjects, targetEntries] = await Promise.all([
     findPoolObjects(scene, SCENE_IDS.tracerPool),
     findPoolObjects(scene, SCENE_IDS.blastPool),
-    Promise.all(
-      SCENE_IDS.targetDrones.map(async (id) => [id, await scene.Find(id)] as const),
-    ),
+    Promise.all(allTargetIds.map(async (id) => [id, await scene.Find(id)] as const)),
   ]);
 
   const tracers: EffectPool = effectPool(tracerObjects, TRACER_DURATION_MS);
   const blasts: EffectPool = effectPool(blastObjects, BLAST_DURATION_MS);
-  const droneObjects = new Map<string, BS.GameObject>();
-  for (const [id, obj] of droneEntries) {
-    if (obj) droneObjects.set(id, obj);
+  const targetObjects = new Map<string, BS.GameObject>();
+  for (const [id, obj] of targetEntries) {
+    if (obj) targetObjects.set(id, obj);
   }
-  const droneActiveMemo = new Map<string, boolean>();
+  const targetActiveMemo = new Map<string, boolean>();
 
   let boards: ArenaBoards | null = null;
 
@@ -135,31 +154,33 @@ async function bootWorld(): Promise<void> {
     const p = match.players[meUid];
     boards?.update(match, p, Date.now());
 
-    // Sync target drone active state only when changed
-    const droneUpdates: Promise<void>[] = [];
-    for (const [id, obj] of droneObjects.entries()) {
+    // Sync target drones & proving-ground range targets active state only when changed
+    const targetUpdates: Promise<void>[] = [];
+    for (const [id, obj] of targetObjects.entries()) {
       const alive = match.drones[id]?.alive ?? true;
-      if (droneActiveMemo.get(id) !== alive) {
-        droneActiveMemo.set(id, alive);
-        droneUpdates.push(
+      if (targetActiveMemo.get(id) !== alive) {
+        targetActiveMemo.set(id, alive);
+        targetUpdates.push(
           obj.SetActive(alive).catch(() => {
-            droneActiveMemo.delete(id);
+            targetActiveMemo.delete(id);
           }),
         );
       }
     }
-    if (droneUpdates.length > 0) {
-      await Promise.all(droneUpdates);
+    if (targetUpdates.length > 0) {
+      await Promise.all(targetUpdates);
     }
 
     const chosen = p?.titanClass ?? "vanguard";
-    const [vanguard, striker, heavy] = await Promise.all([
-      scene.Find(SCENE_IDS.titanModels.vanguard),
-      scene.Find(SCENE_IDS.titanModels.striker),
-      scene.Find(SCENE_IDS.titanModels.heavy),
+    const [strider, vanguard, colossus] = await Promise.all([
+      scene.Find(SCENE_IDS.mechs.strider),
+      scene.Find(SCENE_IDS.mechs.vanguard),
+      scene.Find(SCENE_IDS.mechs.colossus),
     ]);
-    if (vanguard && striker && heavy) {
-      console.debug(`[Ironfall] Synced hangar Titan selection: ${chosen}`);
+    if (strider && vanguard && colossus) {
+      console.debug(
+        `[Ironfall] Proving Grounds synced | Chassis: ${chosen} | Brand: ${BRAND_SPECS[match.activeBrand].label}`,
+      );
     }
   }
 
@@ -186,6 +207,14 @@ async function bootWorld(): Promise<void> {
       p.titanClass = titan;
       void persistMatch();
     },
+    onCycleBrand: () => {
+      cycleBrand(match);
+      void persistMatch();
+    },
+    onResetTargets: () => {
+      resetRangeTargets(match);
+      void persistMatch();
+    },
     onStartMatch: () => {
       startRound(match, match.mode, Date.now());
       void persistMatch();
@@ -206,7 +235,7 @@ async function bootWorld(): Promise<void> {
     }
   });
 
-  // Periodic tick for drone respawns and live scoreboard timer
+  // Periodic tick for target respawns and live scoreboard timer
   setInterval(() => {
     const now = Date.now();
     const respawned = tickDroneRespawns(match, now);
@@ -221,6 +250,22 @@ async function bootWorld(): Promise<void> {
 
   const api = {
     getState: () => match,
+    setBrand: async (brandId: BrandId) => {
+      if (!isValidBrandId(brandId)) return null;
+      const spec = setBrand(match, brandId);
+      await persistMatch();
+      return spec;
+    },
+    cycleBrand: async () => {
+      const spec = cycleBrand(match);
+      await persistMatch();
+      return spec;
+    },
+    resetRangeTargets: async () => {
+      resetRangeTargets(match);
+      await persistMatch();
+      return match.rangeTelemetry;
+    },
     cycleMode: async () => {
       const idx = (MODES.indexOf(match.mode) + 1) % MODES.length;
       match.mode = MODES[idx];
@@ -283,12 +328,11 @@ async function bootWorld(): Promise<void> {
       const now = Date.now();
       if (payload.hitName && match.drones[payload.hitName]) {
         const res = applyDroneHit(match, meUid, payload.hitName, payload.damage, now);
+        recordRangeShot(match, res.hit, res.hit ? payload.damage : 0, res.destroyed, now);
         if (res.destroyed) {
           blasts.burstAt(payload.point);
         }
-        if (res.hit) {
-          await persistMatch();
-        }
+        await persistMatch();
         return { kind: "drone" as const, payload, result: res };
       }
 
@@ -300,6 +344,7 @@ async function bootWorld(): Promise<void> {
           payload.damage,
           payload.isAntiTitan,
         );
+        recordRangeShot(match, true, payload.damage, res.killed, now);
         if (res.killed || res.doomedTriggered) {
           blasts.burstAt(payload.point);
         }
@@ -307,6 +352,8 @@ async function bootWorld(): Promise<void> {
         return { kind: "player" as const, payload, result: res };
       }
 
+      recordRangeShot(match, false, 0, false, now);
+      await persistMatch();
       return { kind: "world" as const, payload, result: null };
     },
     onGauntletGate: async (gate: GauntletGate) => {
@@ -346,12 +393,19 @@ async function bootWorld(): Promise<void> {
       };
 
       check("boards-mounted", Boolean(boards?.commandReady && boards?.scoreboardReady));
-      check("drones-registered", Object.keys(match.drones).length === SCENE_IDS.targetDrones.length);
+      check(
+        "targets-registered",
+        Object.keys(match.drones).length ===
+          SCENE_IDS.targetDrones.length + SCENE_IDS.rangeTargets.length,
+      );
+
+      const brand = await api.setBrand("apex");
+      check("brand-switch", brand?.id === "apex" && match.activeBrand === "apex");
 
       await api.startMatch("attrition");
       const shot1 = await api.onShot("launcher", "TargetDrone_1", 100, 200, 300, true);
       check("drone-shot-destroys", Boolean(shot1 && shot1.kind === "drone" && shot1.result?.destroyed));
-      check("attrition-score-awarded", match.militiaScore >= 5 || match.apexScore >= 5);
+      check("range-telemetry-updated", match.rangeTelemetry.shotsFired >= 1 && match.rangeTelemetry.hitsLanded >= 1);
 
       const gateStart = await api.onGauntletGate("start");
       check("gauntlet-start", gateStart.action === "started");
@@ -366,7 +420,7 @@ async function bootWorld(): Promise<void> {
   (globalThis as unknown as { __IRONFALL__?: typeof api }).__IRONFALL__ = api;
   queueSceneWork(syncSceneVisuals);
   console.info(
-    `[Ironfall] Ready | Mode: ${MODE_CONFIG[match.mode].label} | Titan: ${TITAN_SPECS[ensurePlayer(match, meUid, meName).titanClass].label}`,
+    `[Ironfall] Ready | Mode: ${MODE_CONFIG[match.mode].label} | Brand: ${BRAND_SPECS[match.activeBrand].label} | Chassis: ${TITAN_SPECS[ensurePlayer(match, meUid, meName).titanClass].label}`,
   );
 
   if (isQaMode()) {

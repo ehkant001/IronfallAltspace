@@ -2,17 +2,67 @@ import { SCENE_IDS } from "./sceneIds.ts";
 
 export type GameMode = "tdm" | "attrition" | "titanBrawl" | "gauntlet";
 export type TitanClass = "vanguard" | "striker" | "heavy";
+export type MechClass = "strider" | "vanguard" | "colossus";
+export type BrandId = "valkyrie" | "aegis" | "ironforge" | "apex" | "hyperion";
 export type Team = "militia" | "apex";
 export type CombatantKind = "pilot" | "titan" | "grunt";
-export type WeaponId = "carbine" | "smg" | "launcher";
+export type WeaponId =
+  | "carbine"
+  | "smg"
+  | "launcher"
+  | "mech_light"
+  | "mech_medium"
+  | "mech_heavy";
 export type GauntletGate = "start" | "finish";
+
+export interface BrandSpec {
+  id: BrandId;
+  code: string;
+  label: string;
+  shortLabel: string;
+  primaryHex: string;
+  secondaryHex: string;
+  accentHex: string;
+  materialPrefix: string;
+}
+
+export interface MechSpec {
+  id: MechClass;
+  titanClass: TitanClass;
+  weightClass: "LIGHT" | "MEDIUM" | "HEAVY";
+  callsign: string;
+  defaultBrand: BrandId;
+  label: string;
+  sceneId: string;
+  topSpeedMps: number;
+  turnRateDegPerSec: number;
+  dashImpulse: number;
+  fireRateRps: number;
+  damagePerShot: number;
+  theoreticalDps: number;
+  maxHp: number;
+  maxShield: number;
+  doomedHp: number;
+  dashes: number;
+  primaryWeapon: string;
+  ordnance: string;
+  coreName: string;
+}
 
 export interface TitanSpec {
   id: TitanClass;
+  mechClass: MechClass;
+  callsign: string;
   label: string;
   maxHp: number;
   maxShield: number;
+  doomedHp: number;
   dashes: number;
+  topSpeedMps: number;
+  turnRateDegPerSec: number;
+  dashImpulse: number;
+  fireRateRps: number;
+  damagePerShot: number;
   primaryWeapon: string;
   ordnance: string;
   coreName: string;
@@ -24,6 +74,17 @@ export interface DroneState {
   maxHp: number;
   alive: boolean;
   respawnAtMs: number;
+}
+
+export interface RangeTelemetry {
+  shotsFired: number;
+  hitsLanded: number;
+  accuracyPct: number;
+  totalDamage: number;
+  targetsDestroyed: number;
+  firstShotAtMs: number | null;
+  lastShotAtMs: number | null;
+  dps: number;
 }
 
 export interface PlayerState {
@@ -47,6 +108,7 @@ export interface MatchState {
   roundId: number;
   mode: GameMode;
   phase: "lobby" | "playing" | "ended";
+  activeBrand: BrandId;
   startedAtMs: number;
   durationSec: number;
   scoreLimit: number;
@@ -58,6 +120,7 @@ export interface MatchState {
   winner: Team | "draw" | null;
   players: Record<string, PlayerState>;
   drones: Record<string, DroneState>;
+  rangeTelemetry: RangeTelemetry;
   killFeed: string[];
 }
 
@@ -85,42 +148,207 @@ export interface GauntletGateResult {
 export const DRONE_MAX_HP = 60;
 export const DRONE_RESPAWN_MS = 8000;
 
+export const RANGE_TARGET_HP: Record<string, number> = {
+  RangeTarget_25m: 80,
+  RangeTarget_50m: 100,
+  RangeTarget_75m: 120,
+  ArmoredMechDummy_1: 450,
+  ArmoredMechDummy_2: 450,
+};
+
+export const BRAND_ORDER: readonly BrandId[] = [
+  "valkyrie",
+  "aegis",
+  "ironforge",
+  "apex",
+  "hyperion",
+];
+
+export const BRAND_SPECS: Record<BrandId, BrandSpec> = {
+  valkyrie: {
+    id: "valkyrie",
+    code: "VKD",
+    label: "VALKYRIE DYNAMICS",
+    shortLabel: "VKD",
+    primaryHex: "#DCE4EE",
+    secondaryHex: "#2563EB",
+    accentHex: "#1CD6FF",
+    materialPrefix: "ValkyrieDynamics",
+  },
+  aegis: {
+    id: "aegis",
+    code: "ADS",
+    label: "AEGIS DEFENSE",
+    shortLabel: "ADS",
+    primaryHex: "#5E7C64",
+    secondaryHex: "#C7B28E",
+    accentHex: "#28E5C0",
+    materialPrefix: "AegisDefense",
+  },
+  ironforge: {
+    id: "ironforge",
+    code: "IFH",
+    label: "IRONFORGE HEAVY",
+    shortLabel: "IFH",
+    primaryHex: "#5A6573",
+    secondaryHex: "#F59E0B",
+    accentHex: "#FF6A2B",
+    materialPrefix: "IronforgeHeavy",
+  },
+  apex: {
+    id: "apex",
+    code: "AVS",
+    label: "APEX SYNDICATE",
+    shortLabel: "AVS",
+    primaryHex: "#3E444E",
+    secondaryHex: "#E11D48",
+    accentHex: "#FF5A26",
+    materialPrefix: "ApexSyndicate",
+  },
+  hyperion: {
+    id: "hyperion",
+    code: "HPL",
+    label: "HYPERION LABS",
+    shortLabel: "HPL",
+    primaryHex: "#333A45",
+    secondaryHex: "#F5C542",
+    accentHex: "#FFB82E",
+    materialPrefix: "HyperionLabs",
+  },
+};
+
+export const MECH_SPECS: Record<MechClass, MechSpec> = {
+  strider: {
+    id: "strider",
+    titanClass: "striker",
+    weightClass: "LIGHT",
+    callsign: "VKD-01 STRIDER",
+    defaultBrand: "valkyrie",
+    label: "STRIDER",
+    sceneId: SCENE_IDS.mechs.strider,
+    topSpeedMps: 11.0,
+    turnRateDegPerSec: 110,
+    dashImpulse: 16,
+    fireRateRps: 4.5,
+    damagePerShot: 55,
+    theoreticalDps: Math.round(4.5 * 55),
+    maxHp: 820,
+    maxShield: 200,
+    doomedHp: 180,
+    dashes: 3,
+    primaryWeapon: "Leadwall Scatter-Railguns",
+    ordnance: "Arc Wave",
+    coreName: "Sword Core",
+  },
+  vanguard: {
+    id: "vanguard",
+    titanClass: "vanguard",
+    weightClass: "MEDIUM",
+    callsign: "ADS-02 VANGUARD",
+    defaultBrand: "aegis",
+    label: "VANGUARD",
+    sceneId: SCENE_IDS.mechs.vanguard,
+    topSpeedMps: 8.5,
+    turnRateDegPerSec: 80,
+    dashImpulse: 12,
+    fireRateRps: 6.0,
+    damagePerShot: 45,
+    theoreticalDps: Math.round(6.0 * 45),
+    maxHp: 1000,
+    maxShield: 300,
+    doomedHp: 220,
+    dashes: 2,
+    primaryWeapon: "XO-16 Autocannon",
+    ordnance: "6-Tube Tracking Missiles",
+    coreName: "Upgrade Core",
+  },
+  colossus: {
+    id: "colossus",
+    titanClass: "heavy",
+    weightClass: "HEAVY",
+    callsign: "IFH-03 COLOSSUS",
+    defaultBrand: "ironforge",
+    label: "COLOSSUS",
+    sceneId: SCENE_IDS.mechs.colossus,
+    topSpeedMps: 6.0,
+    turnRateDegPerSec: 55,
+    dashImpulse: 8,
+    fireRateRps: 10.0,
+    damagePerShot: 32,
+    theoreticalDps: Math.round(10.0 * 32),
+    maxHp: 1350,
+    maxShield: 400,
+    doomedHp: 280,
+    dashes: 1,
+    primaryWeapon: "TriSpin Rotary Minigun",
+    ordnance: "Bulwark Energy Shield",
+    coreName: "Smart Core",
+  },
+};
+
 export const WEAPON_DAMAGE: Record<WeaponId, number> = {
   carbine: 35,
   smg: 25,
   launcher: 120,
+  mech_light: MECH_SPECS.strider.damagePerShot,
+  mech_medium: MECH_SPECS.vanguard.damagePerShot,
+  mech_heavy: MECH_SPECS.colossus.damagePerShot,
 };
 
 export const TITAN_SPECS: Record<TitanClass, TitanSpec> = {
   vanguard: {
     id: "vanguard",
+    mechClass: "vanguard",
+    callsign: MECH_SPECS.vanguard.callsign,
     label: "VANGUARD",
-    maxHp: 1000,
-    maxShield: 300,
-    dashes: 2,
-    primaryWeapon: "XO-16 Chaingun",
-    ordnance: "Salvo Rockets",
-    coreName: "Upgrade Core",
+    maxHp: MECH_SPECS.vanguard.maxHp,
+    maxShield: MECH_SPECS.vanguard.maxShield,
+    doomedHp: MECH_SPECS.vanguard.doomedHp,
+    dashes: MECH_SPECS.vanguard.dashes,
+    topSpeedMps: MECH_SPECS.vanguard.topSpeedMps,
+    turnRateDegPerSec: MECH_SPECS.vanguard.turnRateDegPerSec,
+    dashImpulse: MECH_SPECS.vanguard.dashImpulse,
+    fireRateRps: MECH_SPECS.vanguard.fireRateRps,
+    damagePerShot: MECH_SPECS.vanguard.damagePerShot,
+    primaryWeapon: MECH_SPECS.vanguard.primaryWeapon,
+    ordnance: MECH_SPECS.vanguard.ordnance,
+    coreName: MECH_SPECS.vanguard.coreName,
   },
   striker: {
     id: "striker",
-    label: "STRIKER",
-    maxHp: 820,
-    maxShield: 200,
-    dashes: 3,
-    primaryWeapon: "Leadwall Scattergun",
-    ordnance: "Arc Wave",
-    coreName: "Sword Core",
+    mechClass: "strider",
+    callsign: MECH_SPECS.strider.callsign,
+    label: "STRIDER",
+    maxHp: MECH_SPECS.strider.maxHp,
+    maxShield: MECH_SPECS.strider.maxShield,
+    doomedHp: MECH_SPECS.strider.doomedHp,
+    dashes: MECH_SPECS.strider.dashes,
+    topSpeedMps: MECH_SPECS.strider.topSpeedMps,
+    turnRateDegPerSec: MECH_SPECS.strider.turnRateDegPerSec,
+    dashImpulse: MECH_SPECS.strider.dashImpulse,
+    fireRateRps: MECH_SPECS.strider.fireRateRps,
+    damagePerShot: MECH_SPECS.strider.damagePerShot,
+    primaryWeapon: MECH_SPECS.strider.primaryWeapon,
+    ordnance: MECH_SPECS.strider.ordnance,
+    coreName: MECH_SPECS.strider.coreName,
   },
   heavy: {
     id: "heavy",
-    label: "HEAVY",
-    maxHp: 1350,
-    maxShield: 400,
-    dashes: 1,
-    primaryWeapon: "Predator Minigun",
-    ordnance: "Power Shot",
-    coreName: "Smart Core",
+    mechClass: "colossus",
+    callsign: MECH_SPECS.colossus.callsign,
+    label: "COLOSSUS",
+    maxHp: MECH_SPECS.colossus.maxHp,
+    maxShield: MECH_SPECS.colossus.maxShield,
+    doomedHp: MECH_SPECS.colossus.doomedHp,
+    dashes: MECH_SPECS.colossus.dashes,
+    topSpeedMps: MECH_SPECS.colossus.topSpeedMps,
+    turnRateDegPerSec: MECH_SPECS.colossus.turnRateDegPerSec,
+    dashImpulse: MECH_SPECS.colossus.dashImpulse,
+    fireRateRps: MECH_SPECS.colossus.fireRateRps,
+    damagePerShot: MECH_SPECS.colossus.damagePerShot,
+    primaryWeapon: MECH_SPECS.colossus.primaryWeapon,
+    ordnance: MECH_SPECS.colossus.ordnance,
+    coreName: MECH_SPECS.colossus.coreName,
   },
 };
 
@@ -131,6 +359,19 @@ export const MODE_CONFIG: Record<GameMode, { label: string; scoreLimit: number; 
   gauntlet: { label: "GAUNTLET TIME-TRIAL", scoreLimit: 1, durationSec: 120 },
 };
 
+export function createInitialRangeTelemetry(): RangeTelemetry {
+  return {
+    shotsFired: 0,
+    hitsLanded: 0,
+    accuracyPct: 0,
+    totalDamage: 0,
+    targetsDestroyed: 0,
+    firstShotAtMs: null,
+    lastShotAtMs: null,
+    dps: 0,
+  };
+}
+
 export function createInitialDrones(): Record<string, DroneState> {
   const drones: Record<string, DroneState> = {};
   for (const id of SCENE_IDS.targetDrones) {
@@ -138,6 +379,16 @@ export function createInitialDrones(): Record<string, DroneState> {
       id,
       hp: DRONE_MAX_HP,
       maxHp: DRONE_MAX_HP,
+      alive: true,
+      respawnAtMs: 0,
+    };
+  }
+  for (const id of SCENE_IDS.rangeTargets) {
+    const maxHp = RANGE_TARGET_HP[id] ?? 100;
+    drones[id] = {
+      id,
+      hp: maxHp,
+      maxHp,
       alive: true,
       respawnAtMs: 0,
     };
@@ -151,6 +402,7 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     roundId: 1,
     mode,
     phase: "lobby",
+    activeBrand: "valkyrie",
     startedAtMs: nowMs,
     durationSec: cfg.durationSec,
     scoreLimit: cfg.scoreLimit,
@@ -162,8 +414,65 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     winner: null,
     players: {},
     drones: createInitialDrones(),
+    rangeTelemetry: createInitialRangeTelemetry(),
     killFeed: [],
   };
+}
+
+export function getMechSpecForTitan(titanClass: TitanClass): MechSpec {
+  return MECH_SPECS[TITAN_SPECS[titanClass].mechClass];
+}
+
+export function isValidBrandId(value: unknown): value is BrandId {
+  return typeof value === "string" && value in BRAND_SPECS;
+}
+
+export function setBrand(state: MatchState, brandId: BrandId): BrandSpec {
+  state.activeBrand = brandId;
+  const spec = BRAND_SPECS[brandId];
+  pushKillFeed(state, `BRAND LIVERY -> ${spec.label} (${spec.code})`);
+  return spec;
+}
+
+export function cycleBrand(state: MatchState): BrandSpec {
+  const idx = BRAND_ORDER.indexOf(state.activeBrand);
+  const next = BRAND_ORDER[(idx + 1) % BRAND_ORDER.length];
+  return setBrand(state, next);
+}
+
+export function resetRangeTargets(state: MatchState): void {
+  state.drones = createInitialDrones();
+  state.rangeTelemetry = createInitialRangeTelemetry();
+  pushKillFeed(state, "PROVING GROUNDS TARGETS RESET");
+}
+
+export function recordRangeShot(
+  state: MatchState,
+  hit: boolean,
+  damage: number,
+  destroyed: boolean,
+  nowMs: number,
+): RangeTelemetry {
+  if (!state.rangeTelemetry) {
+    state.rangeTelemetry = createInitialRangeTelemetry();
+  }
+  const t = state.rangeTelemetry;
+  t.shotsFired += 1;
+  if (hit) {
+    t.hitsLanded += 1;
+    t.totalDamage += Math.max(0, Math.round(damage));
+  }
+  if (destroyed) {
+    t.targetsDestroyed += 1;
+  }
+  if (t.firstShotAtMs === null) {
+    t.firstShotAtMs = nowMs;
+  }
+  t.lastShotAtMs = nowMs;
+  t.accuracyPct = t.shotsFired > 0 ? Math.round((t.hitsLanded / t.shotsFired) * 1000) / 10 : 0;
+  const windowSec = Math.max(1, (t.lastShotAtMs - t.firstShotAtMs) / 1000);
+  t.dps = Math.round((t.totalDamage / windowSec) * 10) / 10;
+  return t;
 }
 
 export function ensurePlayer(
@@ -219,6 +528,7 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   state.gauntletTargetsLeft = mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0;
   state.winner = null;
   state.drones = createInitialDrones();
+  state.rangeTelemetry = createInitialRangeTelemetry();
   state.killFeed = [];
 
   for (const p of Object.values(state.players)) {
@@ -296,6 +606,13 @@ export function parseShotPayload(
   let weapon: WeaponId = "carbine";
   if (rawWeapon === "smg") weapon = "smg";
   else if (rawWeapon === "launcher" || rawWeapon === "antititan") weapon = "launcher";
+  else if (rawWeapon === "mech_light" || rawWeapon === "strider" || rawWeapon === "scattergun") {
+    weapon = "mech_light";
+  } else if (rawWeapon === "mech_medium" || rawWeapon === "vanguard" || rawWeapon === "autocannon") {
+    weapon = "mech_medium";
+  } else if (rawWeapon === "mech_heavy" || rawWeapon === "colossus" || rawWeapon === "minigun") {
+    weapon = "mech_heavy";
+  }
 
   const cleanHit = typeof hitName === "string" ? hitName.trim() : "";
   const antiTitanFlag =
@@ -307,7 +624,10 @@ export function parseShotPayload(
           ? isAntiTitan.trim().toLowerCase() === "true" || isAntiTitan.trim() === "1"
           : false;
 
-  const antiTitan = antiTitanFlag || weapon === "launcher";
+  const isMechWeapon =
+    weapon === "mech_light" || weapon === "mech_medium" || weapon === "mech_heavy";
+  const antiTitan = antiTitanFlag || weapon === "launcher" || isMechWeapon;
+
   return {
     weaponKind: weapon,
     hitName: cleanHit,
@@ -375,6 +695,7 @@ export function applyDroneHit(
     attacker.titanMeter = Math.min(100, attacker.titanMeter + 20);
   }
 
+  const isArmoredDummy = droneId.startsWith("ArmoredMechDummy_");
   let pointsAwarded = 0;
   if (state.phase === "playing") {
     attacker.kills += 1;
@@ -383,14 +704,14 @@ export function applyDroneHit(
       pointsAwarded = 1;
       pushKillFeed(state, `${attacker.name} -> ${droneId} (${state.gauntletTargetsLeft} left)`);
     } else {
-      pointsAwarded = state.mode === "attrition" ? 5 : 1;
+      pointsAwarded = state.mode === "attrition" ? (isArmoredDummy ? 10 : 5) : 1;
       if (attacker.team === "militia") state.militiaScore += pointsAwarded;
       else state.apexScore += pointsAwarded;
       pushKillFeed(state, `${attacker.name} -> ${droneId} (+${pointsAwarded})`);
       evaluateWin(state);
     }
   } else {
-    pushKillFeed(state, `${attacker.name} -> ${droneId} [PRACTICE]`);
+    pushKillFeed(state, `${attacker.name} -> ${droneId} [RANGE]`);
   }
 
   return {
@@ -438,7 +759,7 @@ export function applyCombatHit(
   if (victim.hp <= 0) {
     if (victim.inTitan && !victim.doomed) {
       victim.doomed = true;
-      victim.hp = 220;
+      victim.hp = TITAN_SPECS[victim.titanClass].doomedHp;
       doomedTriggered = true;
     } else {
       killed = true;
