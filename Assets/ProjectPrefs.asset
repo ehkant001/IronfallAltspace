@@ -16,3 +16,6 @@ MonoBehaviour:
   - Key: BanterBuilder_selectedWorldId
     Type: 3
     Value: 8627
+  - Key: BanterBuilder_AutoUpload
+    Type: 0
+    Value: True

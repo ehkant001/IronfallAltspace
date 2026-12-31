@@ -91,7 +91,19 @@ public static class IronfallHeadlessPublish
                 autoToggle.value = true;
             }
 
-            Debug.Log($"[IronfallHeadlessPublish] Verified World {ExpectedWorldId} ({ExpectedSlug}). Triggering BuildAssetBundles()...");
+            // Ensure Scene mode and ScenePath are populated in headless (-nographics) mode where CreateGUI may not bind defaults
+            FieldInfo modeField = _builderType.GetField("mode", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (modeField != null && modeField.FieldType.IsEnum)
+            {
+                try { modeField.SetValue(_window, Enum.Parse(modeField.FieldType, "Scene")); } catch { }
+            }
+            FieldInfo scenePathField = _builderType.GetField("scenePath", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (scenePathField != null)
+            {
+                scenePathField.SetValue(_window, ScenePath);
+            }
+
+            Debug.Log($"[IronfallHeadlessPublish] Verified World {ExpectedWorldId} ({ExpectedSlug}), mode={GetField(_window, "mode")}, scenePath={GetField(_window, "scenePath")}. Triggering BuildAssetBundles()...");
             MethodInfo buildMethod = _builderType.GetMethod("BuildAssetBundles", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
             if (buildMethod == null)
             {

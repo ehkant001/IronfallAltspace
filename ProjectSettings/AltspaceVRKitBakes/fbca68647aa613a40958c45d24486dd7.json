@@ -1,1322 +1,1372 @@
 {
     "lightmaps": [
-        "file:96d1c232774d8ff465e1f7e081822032",
-        "file:a627ce1f964943cebadd7f062367ad40",
-        "file:88b38ea84c098cdf65eb4426127de196",
-        "file:bf3088912a1e44f60cfd77609d9cb379"
+        "file:326e388012a64581d6a7c31c063af0db",
+        "file:1109185a9fd790587cc2d6502081e9c9"
     ],
     "baked": [
         {
             "path": "FrontierFoundryArena/MainDeckFloor",
-            "state": "0.00 -0.50 0.00 0.000 0.000 0.000 1.000 104.00 1.00 104.00 mesh Cube 24"
+            "state": "0.00 -0.50 0.00 0.000 0.000 0.000 1.000 220.00 1.00 220.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WallNorth",
-            "state": "0.00 7.00 51.00 0.000 0.000 0.000 1.000 104.00 14.00 2.00 mesh Cube 24"
+            "state": "0.00 18.00 110.00 0.000 0.000 0.000 1.000 222.00 36.00 3.50 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WallSouth",
-            "state": "0.00 7.00 -51.00 0.000 0.000 0.000 1.000 104.00 14.00 2.00 mesh Cube 24"
+            "state": "0.00 18.00 -110.00 0.000 0.000 0.000 1.000 222.00 36.00 3.50 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WallEast",
-            "state": "51.00 7.00 0.00 0.000 0.000 0.000 1.000 2.00 14.00 104.00 mesh Cube 24"
+            "state": "110.00 18.00 0.00 0.000 0.000 0.000 1.000 3.50 36.00 222.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WallWest",
-            "state": "-51.00 7.00 0.00 0.000 0.000 0.000 1.000 2.00 14.00 104.00 mesh Cube 24"
+            "state": "-110.00 18.00 0.00 0.000 0.000 0.000 1.000 3.50 36.00 222.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/ParapetNorth",
-            "state": "0.00 14.40 50.60 0.000 0.000 0.000 1.000 104.00 1.10 2.80 mesh Cube 24"
+            "state": "0.00 36.80 109.20 0.000 0.000 0.000 1.000 222.00 1.80 4.80 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/ParapetSouth",
-            "state": "0.00 14.40 -50.60 0.000 0.000 0.000 1.000 104.00 1.10 2.80 mesh Cube 24"
+            "state": "0.00 36.80 -109.20 0.000 0.000 0.000 1.000 222.00 1.80 4.80 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/ParapetEast",
-            "state": "50.60 14.40 0.00 0.000 0.000 0.000 1.000 2.80 1.10 104.00 mesh Cube 24"
+            "state": "109.20 36.80 0.00 0.000 0.000 0.000 1.000 4.80 1.80 222.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/ParapetWest",
-            "state": "-50.60 14.40 0.00 0.000 0.000 0.000 1.000 2.80 1.10 104.00 mesh Cube 24"
+            "state": "-109.20 36.80 0.00 0.000 0.000 0.000 1.000 4.80 1.80 222.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/TrimNorth",
-            "state": "0.00 0.35 49.90 0.000 0.000 0.000 1.000 98.00 0.35 0.25 mesh Cube 24"
+            "state": "0.00 0.55 108.00 0.000 0.000 0.000 1.000 212.00 0.55 0.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/TrimSouth",
-            "state": "0.00 0.35 -49.90 0.000 0.000 0.000 1.000 98.00 0.35 0.25 mesh Cube 24"
+            "state": "0.00 0.55 -108.00 0.000 0.000 0.000 1.000 212.00 0.55 0.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/HangarWallColumn_0",
-            "state": "-15.00 7.00 -49.40 0.000 0.000 0.000 1.000 1.60 14.00 1.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestHangarColumn_0",
+            "state": "-107.20 18.00 -57.00 0.000 0.000 0.000 1.000 3.40 36.00 3.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/HangarWallLightStrip_0",
-            "state": "-15.00 7.00 -48.65 0.000 0.000 0.000 1.000 0.22 11.50 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestHangarStrip_0",
+            "state": "-105.30 18.00 -57.00 0.000 0.000 0.000 1.000 0.32 30.00 0.55 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/HangarWallColumn_1",
-            "state": "-4.50 7.00 -49.40 0.000 0.000 0.000 1.000 1.60 14.00 1.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestHangarColumn_1",
+            "state": "-107.20 18.00 -19.00 0.000 0.000 0.000 1.000 3.40 36.00 3.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/HangarWallLightStrip_1",
-            "state": "-4.50 7.00 -48.65 0.000 0.000 0.000 1.000 0.22 11.50 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestHangarStrip_1",
+            "state": "-105.30 18.00 -19.00 0.000 0.000 0.000 1.000 0.32 30.00 0.55 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/HangarWallColumn_2",
-            "state": "4.50 7.00 -49.40 0.000 0.000 0.000 1.000 1.60 14.00 1.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestHangarColumn_2",
+            "state": "-107.20 18.00 19.00 0.000 0.000 0.000 1.000 3.40 36.00 3.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/HangarWallLightStrip_2",
-            "state": "4.50 7.00 -48.65 0.000 0.000 0.000 1.000 0.22 11.50 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestHangarStrip_2",
+            "state": "-105.30 18.00 19.00 0.000 0.000 0.000 1.000 0.32 30.00 0.55 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/HangarWallColumn_3",
-            "state": "15.00 7.00 -49.40 0.000 0.000 0.000 1.000 1.60 14.00 1.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestHangarColumn_3",
+            "state": "-107.20 18.00 57.00 0.000 0.000 0.000 1.000 3.40 36.00 3.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/HangarWallLightStrip_3",
-            "state": "15.00 7.00 -48.65 0.000 0.000 0.000 1.000 0.22 11.50 0.14 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/HangarWallHeaderFascia",
-            "state": "0.00 12.80 -49.20 0.000 0.000 0.000 1.000 42.00 1.80 1.60 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestHangarStrip_3",
+            "state": "-105.30 18.00 57.00 0.000 0.000 0.000 1.000 0.32 30.00 0.55 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_0/Footing",
-            "state": "-32.00 1.20 48.10 0.000 -1.000 0.000 0.000 2.80 2.40 2.40 mesh Cube 24"
+            "state": "-68.00 2.50 105.20 0.000 -1.000 0.000 0.000 5.20 5.00 4.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_0/SlopedRib",
-            "state": "-32.00 7.60 48.45 0.000 -0.998 -0.070 0.000 2.10 13.50 2.00 mesh Cube 24"
+            "state": "-68.00 19.00 105.80 0.000 -0.999 -0.052 0.000 3.80 35.00 3.60 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_0/CrownCap",
-            "state": "-32.00 15.20 49.10 0.000 -1.000 0.000 0.000 2.50 1.60 2.20 mesh Cube 24"
+            "state": "-68.00 37.50 107.00 0.000 -1.000 0.000 0.000 4.60 2.80 4.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_0/BeaconBar",
-            "state": "-32.00 14.20 47.95 0.000 -1.000 0.000 0.000 1.60 0.25 0.20 mesh Cube 24"
+            "state": "-68.00 35.50 104.80 0.000 -1.000 0.000 0.000 3.00 0.50 0.35 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_0/Footing",
-            "state": "48.10 1.20 -32.00 0.000 -0.707 0.000 0.707 2.80 2.40 2.40 mesh Cube 24"
+            "state": "105.20 2.50 -68.00 0.000 -0.707 0.000 0.707 5.20 5.00 4.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_0/SlopedRib",
-            "state": "48.45 7.60 -32.00 -0.049 -0.705 -0.049 0.705 2.10 13.50 2.00 mesh Cube 24"
+            "state": "105.80 19.00 -68.00 -0.037 -0.706 -0.037 0.706 3.80 35.00 3.60 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_0/CrownCap",
-            "state": "49.10 15.20 -32.00 0.000 -0.707 0.000 0.707 2.50 1.60 2.20 mesh Cube 24"
+            "state": "107.00 37.50 -68.00 0.000 -0.707 0.000 0.707 4.60 2.80 4.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_0/BeaconBar",
-            "state": "47.95 14.20 -32.00 0.000 -0.707 0.000 0.707 1.60 0.25 0.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_0/Footing",
-            "state": "-48.10 1.20 -32.00 0.000 0.707 0.000 0.707 2.80 2.40 2.40 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_0/SlopedRib",
-            "state": "-48.45 7.60 -32.00 -0.049 0.705 0.049 0.705 2.10 13.50 2.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_0/CrownCap",
-            "state": "-49.10 15.20 -32.00 0.000 0.707 0.000 0.707 2.50 1.60 2.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_0/BeaconBar",
-            "state": "-47.95 14.20 -32.00 0.000 0.707 0.000 0.707 1.60 0.25 0.20 mesh Cube 24"
+            "state": "104.80 35.50 -68.00 0.000 -0.707 0.000 0.707 3.00 0.50 0.35 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_1/Footing",
-            "state": "-12.00 1.20 48.10 0.000 -1.000 0.000 0.000 2.80 2.40 2.40 mesh Cube 24"
+            "state": "-24.00 2.50 105.20 0.000 -1.000 0.000 0.000 5.20 5.00 4.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_1/SlopedRib",
-            "state": "-12.00 7.60 48.45 0.000 -0.998 -0.070 0.000 2.10 13.50 2.00 mesh Cube 24"
+            "state": "-24.00 19.00 105.80 0.000 -0.999 -0.052 0.000 3.80 35.00 3.60 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_1/CrownCap",
-            "state": "-12.00 15.20 49.10 0.000 -1.000 0.000 0.000 2.50 1.60 2.20 mesh Cube 24"
+            "state": "-24.00 37.50 107.00 0.000 -1.000 0.000 0.000 4.60 2.80 4.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_1/BeaconBar",
-            "state": "-12.00 14.20 47.95 0.000 -1.000 0.000 0.000 1.60 0.25 0.20 mesh Cube 24"
+            "state": "-24.00 35.50 104.80 0.000 -1.000 0.000 0.000 3.00 0.50 0.35 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_1/Footing",
-            "state": "48.10 1.20 -12.00 0.000 -0.707 0.000 0.707 2.80 2.40 2.40 mesh Cube 24"
+            "state": "105.20 2.50 -24.00 0.000 -0.707 0.000 0.707 5.20 5.00 4.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_1/SlopedRib",
-            "state": "48.45 7.60 -12.00 -0.049 -0.705 -0.049 0.705 2.10 13.50 2.00 mesh Cube 24"
+            "state": "105.80 19.00 -24.00 -0.037 -0.706 -0.037 0.706 3.80 35.00 3.60 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_1/CrownCap",
-            "state": "49.10 15.20 -12.00 0.000 -0.707 0.000 0.707 2.50 1.60 2.20 mesh Cube 24"
+            "state": "107.00 37.50 -24.00 0.000 -0.707 0.000 0.707 4.60 2.80 4.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_1/BeaconBar",
-            "state": "47.95 14.20 -12.00 0.000 -0.707 0.000 0.707 1.60 0.25 0.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_1/Footing",
-            "state": "-48.10 1.20 -12.00 0.000 0.707 0.000 0.707 2.80 2.40 2.40 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_1/SlopedRib",
-            "state": "-48.45 7.60 -12.00 -0.049 0.705 0.049 0.705 2.10 13.50 2.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_1/CrownCap",
-            "state": "-49.10 15.20 -12.00 0.000 0.707 0.000 0.707 2.50 1.60 2.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_1/BeaconBar",
-            "state": "-47.95 14.20 -12.00 0.000 0.707 0.000 0.707 1.60 0.25 0.20 mesh Cube 24"
+            "state": "104.80 35.50 -24.00 0.000 -0.707 0.000 0.707 3.00 0.50 0.35 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_2/Footing",
-            "state": "12.00 1.20 48.10 0.000 -1.000 0.000 0.000 2.80 2.40 2.40 mesh Cube 24"
+            "state": "24.00 2.50 105.20 0.000 -1.000 0.000 0.000 5.20 5.00 4.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_2/SlopedRib",
-            "state": "12.00 7.60 48.45 0.000 -0.998 -0.070 0.000 2.10 13.50 2.00 mesh Cube 24"
+            "state": "24.00 19.00 105.80 0.000 -0.999 -0.052 0.000 3.80 35.00 3.60 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_2/CrownCap",
-            "state": "12.00 15.20 49.10 0.000 -1.000 0.000 0.000 2.50 1.60 2.20 mesh Cube 24"
+            "state": "24.00 37.50 107.00 0.000 -1.000 0.000 0.000 4.60 2.80 4.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_2/BeaconBar",
-            "state": "12.00 14.20 47.95 0.000 -1.000 0.000 0.000 1.60 0.25 0.20 mesh Cube 24"
+            "state": "24.00 35.50 104.80 0.000 -1.000 0.000 0.000 3.00 0.50 0.35 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_2/Footing",
-            "state": "48.10 1.20 12.00 0.000 -0.707 0.000 0.707 2.80 2.40 2.40 mesh Cube 24"
+            "state": "105.20 2.50 24.00 0.000 -0.707 0.000 0.707 5.20 5.00 4.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_2/SlopedRib",
-            "state": "48.45 7.60 12.00 -0.049 -0.705 -0.049 0.705 2.10 13.50 2.00 mesh Cube 24"
+            "state": "105.80 19.00 24.00 -0.037 -0.706 -0.037 0.706 3.80 35.00 3.60 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_2/CrownCap",
-            "state": "49.10 15.20 12.00 0.000 -0.707 0.000 0.707 2.50 1.60 2.20 mesh Cube 24"
+            "state": "107.00 37.50 24.00 0.000 -0.707 0.000 0.707 4.60 2.80 4.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_2/BeaconBar",
-            "state": "47.95 14.20 12.00 0.000 -0.707 0.000 0.707 1.60 0.25 0.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_2/Footing",
-            "state": "-48.10 1.20 12.00 0.000 0.707 0.000 0.707 2.80 2.40 2.40 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_2/SlopedRib",
-            "state": "-48.45 7.60 12.00 -0.049 0.705 0.049 0.705 2.10 13.50 2.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_2/CrownCap",
-            "state": "-49.10 15.20 12.00 0.000 0.707 0.000 0.707 2.50 1.60 2.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_2/BeaconBar",
-            "state": "-47.95 14.20 12.00 0.000 0.707 0.000 0.707 1.60 0.25 0.20 mesh Cube 24"
+            "state": "104.80 35.50 24.00 0.000 -0.707 0.000 0.707 3.00 0.50 0.35 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_3/Footing",
-            "state": "32.00 1.20 48.10 0.000 -1.000 0.000 0.000 2.80 2.40 2.40 mesh Cube 24"
+            "state": "68.00 2.50 105.20 0.000 -1.000 0.000 0.000 5.20 5.00 4.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_3/SlopedRib",
-            "state": "32.00 7.60 48.45 0.000 -0.998 -0.070 0.000 2.10 13.50 2.00 mesh Cube 24"
+            "state": "68.00 19.00 105.80 0.000 -0.999 -0.052 0.000 3.80 35.00 3.60 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_3/CrownCap",
-            "state": "32.00 15.20 49.10 0.000 -1.000 0.000 0.000 2.50 1.60 2.20 mesh Cube 24"
+            "state": "68.00 37.50 107.00 0.000 -1.000 0.000 0.000 4.60 2.80 4.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_N_3/BeaconBar",
-            "state": "32.00 14.20 47.95 0.000 -1.000 0.000 0.000 1.60 0.25 0.20 mesh Cube 24"
+            "state": "68.00 35.50 104.80 0.000 -1.000 0.000 0.000 3.00 0.50 0.35 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_3/Footing",
-            "state": "48.10 1.20 32.00 0.000 -0.707 0.000 0.707 2.80 2.40 2.40 mesh Cube 24"
+            "state": "105.20 2.50 68.00 0.000 -0.707 0.000 0.707 5.20 5.00 4.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_3/SlopedRib",
-            "state": "48.45 7.60 32.00 -0.049 -0.705 -0.049 0.705 2.10 13.50 2.00 mesh Cube 24"
+            "state": "105.80 19.00 68.00 -0.037 -0.706 -0.037 0.706 3.80 35.00 3.60 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_3/CrownCap",
-            "state": "49.10 15.20 32.00 0.000 -0.707 0.000 0.707 2.50 1.60 2.20 mesh Cube 24"
+            "state": "107.00 37.50 68.00 0.000 -0.707 0.000 0.707 4.60 2.80 4.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_E_3/BeaconBar",
-            "state": "47.95 14.20 32.00 0.000 -0.707 0.000 0.707 1.60 0.25 0.20 mesh Cube 24"
+            "state": "104.80 35.50 68.00 0.000 -0.707 0.000 0.707 3.00 0.50 0.35 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_3/Footing",
-            "state": "-48.10 1.20 32.00 0.000 0.707 0.000 0.707 2.80 2.40 2.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W/Footing",
+            "state": "-56.00 2.50 -105.20 0.000 0.000 0.000 1.000 5.20 5.00 4.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_3/SlopedRib",
-            "state": "-48.45 7.60 32.00 -0.049 0.705 0.049 0.705 2.10 13.50 2.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W/SlopedRib",
+            "state": "-56.00 19.00 -105.80 -0.052 0.000 0.000 0.999 3.80 35.00 3.60 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_3/CrownCap",
-            "state": "-49.10 15.20 32.00 0.000 0.707 0.000 0.707 2.50 1.60 2.20 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W/CrownCap",
+            "state": "-56.00 37.50 -107.00 0.000 0.000 0.000 1.000 4.60 2.80 4.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_W_3/BeaconBar",
-            "state": "-47.95 14.20 32.00 0.000 0.707 0.000 0.707 1.60 0.25 0.20 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W/BeaconBar",
+            "state": "-56.00 35.50 -104.80 0.000 0.000 0.000 1.000 3.00 0.50 0.35 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W1/Footing",
-            "state": "-34.00 1.20 -48.10 0.000 0.000 0.000 1.000 2.80 2.40 2.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E/Footing",
+            "state": "56.00 2.50 -105.20 0.000 0.000 0.000 1.000 5.20 5.00 4.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W1/SlopedRib",
-            "state": "-34.00 7.60 -48.45 -0.070 0.000 0.000 0.998 2.10 13.50 2.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E/SlopedRib",
+            "state": "56.00 19.00 -105.80 -0.052 0.000 0.000 0.999 3.80 35.00 3.60 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W1/CrownCap",
-            "state": "-34.00 15.20 -49.10 0.000 0.000 0.000 1.000 2.50 1.60 2.20 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E/CrownCap",
+            "state": "56.00 37.50 -107.00 0.000 0.000 0.000 1.000 4.60 2.80 4.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W1/BeaconBar",
-            "state": "-34.00 14.20 -47.95 0.000 0.000 0.000 1.000 1.60 0.25 0.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W2/Footing",
-            "state": "-24.00 1.20 -48.10 0.000 0.000 0.000 1.000 2.80 2.40 2.40 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W2/SlopedRib",
-            "state": "-24.00 7.60 -48.45 -0.070 0.000 0.000 0.998 2.10 13.50 2.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W2/CrownCap",
-            "state": "-24.00 15.20 -49.10 0.000 0.000 0.000 1.000 2.50 1.60 2.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_W2/BeaconBar",
-            "state": "-24.00 14.20 -47.95 0.000 0.000 0.000 1.000 1.60 0.25 0.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E1/Footing",
-            "state": "24.00 1.20 -48.10 0.000 0.000 0.000 1.000 2.80 2.40 2.40 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E1/SlopedRib",
-            "state": "24.00 7.60 -48.45 -0.070 0.000 0.000 0.998 2.10 13.50 2.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E1/CrownCap",
-            "state": "24.00 15.20 -49.10 0.000 0.000 0.000 1.000 2.50 1.60 2.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E1/BeaconBar",
-            "state": "24.00 14.20 -47.95 0.000 0.000 0.000 1.000 1.60 0.25 0.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E2/Footing",
-            "state": "34.00 1.20 -48.10 0.000 0.000 0.000 1.000 2.80 2.40 2.40 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E2/SlopedRib",
-            "state": "34.00 7.60 -48.45 -0.070 0.000 0.000 0.998 2.10 13.50 2.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E2/CrownCap",
-            "state": "34.00 15.20 -49.10 0.000 0.000 0.000 1.000 2.50 1.60 2.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E2/BeaconBar",
-            "state": "34.00 14.20 -47.95 0.000 0.000 0.000 1.000 1.60 0.25 0.20 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/Buttress_S_E/BeaconBar",
+            "state": "56.00 35.50 -104.80 0.000 0.000 0.000 1.000 3.00 0.50 0.35 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/TrussBeam_Front",
-            "state": "0.00 15.50 -6.80 0.000 0.000 0.000 1.000 103.00 1.10 0.55 mesh Cube 24"
+            "state": "0.00 34.00 -21.80 0.000 0.000 0.000 1.000 218.00 2.00 1.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/TrussBeam_Back",
-            "state": "0.00 15.50 -9.20 0.000 0.000 0.000 1.000 103.00 1.10 0.55 mesh Cube 24"
+            "state": "0.00 34.00 -26.20 0.000 0.000 0.000 1.000 218.00 2.00 1.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/AnchorPier_West",
-            "state": "-50.20 8.95 -8.00 0.000 0.000 0.000 1.000 3.40 17.90 4.00 mesh Cube 24"
+            "state": "-108.50 19.00 -24.00 0.000 0.000 0.000 1.000 5.50 38.00 7.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/AnchorPier_East",
-            "state": "50.20 8.95 -8.00 0.000 0.000 0.000 1.000 3.40 17.90 4.00 mesh Cube 24"
+            "state": "108.50 19.00 -24.00 0.000 0.000 0.000 1.000 5.50 38.00 7.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CoolantPipe_1",
-            "state": "0.00 16.35 -8.55 0.000 0.000 0.707 0.707 1.05 51.50 1.05 mesh Cylinder 88"
+            "state": "0.00 35.50 -25.00 0.000 0.000 0.707 0.707 1.80 109.00 1.80 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CoolantPipe_2",
-            "state": "0.00 16.35 -7.45 0.000 0.000 0.707 0.707 0.85 51.50 0.85 mesh Cylinder 88"
+            "state": "0.00 35.50 -23.00 0.000 0.000 0.707 0.707 1.45 109.00 1.45 mesh Cylinder 88"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_-32",
-            "state": "-32.00 15.75 -8.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_-72",
+            "state": "-72.00 34.45 -24.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_-32",
-            "state": "-32.00 14.85 -8.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_-72",
+            "state": "-72.00 32.85 -24.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_-16",
-            "state": "-16.00 15.75 -8.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_-48",
+            "state": "-48.00 34.45 -24.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_-16",
-            "state": "-16.00 14.85 -8.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_-48",
+            "state": "-48.00 32.85 -24.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_-24",
+            "state": "-24.00 34.45 -24.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_-24",
+            "state": "-24.00 32.85 -24.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_0",
-            "state": "0.00 15.75 -8.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "state": "0.00 34.45 -24.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_0",
-            "state": "0.00 14.85 -8.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "state": "0.00 32.85 -24.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_16",
-            "state": "16.00 15.75 -8.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_24",
+            "state": "24.00 34.45 -24.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_16",
-            "state": "16.00 14.85 -8.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_24",
+            "state": "24.00 32.85 -24.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_32",
-            "state": "32.00 15.75 -8.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_48",
+            "state": "48.00 34.45 -24.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_32",
-            "state": "32.00 14.85 -8.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_48",
+            "state": "48.00 32.85 -24.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/CrossRib_72",
+            "state": "72.00 34.45 -24.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_South/UndersideBeacon_72",
+            "state": "72.00 32.85 -24.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/TrussBeam_Front",
-            "state": "0.00 16.50 23.20 0.000 0.000 0.000 1.000 103.00 1.10 0.55 mesh Cube 24"
+            "state": "0.00 35.00 38.20 0.000 0.000 0.000 1.000 218.00 2.00 1.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/TrussBeam_Back",
-            "state": "0.00 16.50 20.80 0.000 0.000 0.000 1.000 103.00 1.10 0.55 mesh Cube 24"
+            "state": "0.00 35.00 33.80 0.000 0.000 0.000 1.000 218.00 2.00 1.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/AnchorPier_West",
-            "state": "-50.20 9.45 22.00 0.000 0.000 0.000 1.000 3.40 18.90 4.00 mesh Cube 24"
+            "state": "-108.50 19.50 36.00 0.000 0.000 0.000 1.000 5.50 39.00 7.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/AnchorPier_East",
-            "state": "50.20 9.45 22.00 0.000 0.000 0.000 1.000 3.40 18.90 4.00 mesh Cube 24"
+            "state": "108.50 19.50 36.00 0.000 0.000 0.000 1.000 5.50 39.00 7.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CoolantPipe_1",
-            "state": "0.00 17.35 21.45 0.000 0.000 0.707 0.707 1.05 51.50 1.05 mesh Cylinder 88"
+            "state": "0.00 36.50 35.00 0.000 0.000 0.707 0.707 1.80 109.00 1.80 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CoolantPipe_2",
-            "state": "0.00 17.35 22.55 0.000 0.000 0.707 0.707 0.85 51.50 0.85 mesh Cylinder 88"
+            "state": "0.00 36.50 37.00 0.000 0.000 0.707 0.707 1.45 109.00 1.45 mesh Cylinder 88"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_-32",
-            "state": "-32.00 16.75 22.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_-72",
+            "state": "-72.00 35.45 36.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_-32",
-            "state": "-32.00 15.85 22.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_-72",
+            "state": "-72.00 33.85 36.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_-16",
-            "state": "-16.00 16.75 22.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_-48",
+            "state": "-48.00 35.45 36.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_-16",
-            "state": "-16.00 15.85 22.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_-48",
+            "state": "-48.00 33.85 36.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_-24",
+            "state": "-24.00 35.45 36.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_-24",
+            "state": "-24.00 33.85 36.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_0",
-            "state": "0.00 16.75 22.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "state": "0.00 35.45 36.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_0",
-            "state": "0.00 15.85 22.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "state": "0.00 33.85 36.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_16",
-            "state": "16.00 16.75 22.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_24",
+            "state": "24.00 35.45 36.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_16",
-            "state": "16.00 15.85 22.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_24",
+            "state": "24.00 33.85 36.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_32",
-            "state": "32.00 16.75 22.00 0.000 0.000 0.000 1.000 0.75 1.80 3.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_48",
+            "state": "48.00 35.45 36.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_32",
-            "state": "32.00 15.85 22.00 0.000 0.000 0.000 1.000 2.20 0.16 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_48",
+            "state": "48.00 33.85 36.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/CrossRib_72",
+            "state": "72.00 35.45 36.00 0.000 0.000 0.000 1.000 1.30 3.20 5.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OverheadPipeBridge_North/UndersideBeacon_72",
+            "state": "72.00 33.85 36.00 0.000 0.000 0.000 1.000 4.20 0.28 0.65 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NW/SiloBase",
-            "state": "-44.50 1.20 44.50 0.000 0.000 0.000 1.000 9.20 2.40 9.20 mesh Cube 24"
+            "state": "-96.00 2.20 96.00 0.000 0.000 0.000 1.000 16.50 4.40 16.50 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NW/SiloTank",
-            "state": "-44.50 12.20 44.50 0.000 0.000 0.000 1.000 7.60 10.50 7.60 mesh Cylinder 88"
+            "state": "-96.00 23.00 96.00 0.000 0.000 0.000 1.000 13.50 21.00 13.50 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NW/PressureRing_0",
-            "state": "-44.50 6.50 44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "-96.00 10.00 96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NW/PressureRing_1",
-            "state": "-44.50 13.00 44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "-96.00 19.50 96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NW/PressureRing_2",
-            "state": "-44.50 19.50 44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "-96.00 29.00 96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NW/PressureRing_3",
+            "state": "-96.00 38.50 96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NW/SiloCrownGlow",
-            "state": "-44.50 23.00 44.50 0.000 0.000 0.000 1.000 2.40 0.55 2.40 mesh Cube 24"
+            "state": "-96.00 44.50 96.00 0.000 0.000 0.000 1.000 4.20 0.90 4.20 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NE/SiloBase",
-            "state": "44.50 1.20 44.50 0.000 0.000 0.000 1.000 9.20 2.40 9.20 mesh Cube 24"
+            "state": "96.00 2.20 96.00 0.000 0.000 0.000 1.000 16.50 4.40 16.50 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NE/SiloTank",
-            "state": "44.50 12.20 44.50 0.000 0.000 0.000 1.000 7.60 10.50 7.60 mesh Cylinder 88"
+            "state": "96.00 23.00 96.00 0.000 0.000 0.000 1.000 13.50 21.00 13.50 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NE/PressureRing_0",
-            "state": "44.50 6.50 44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "96.00 10.00 96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NE/PressureRing_1",
-            "state": "44.50 13.00 44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "96.00 19.50 96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NE/PressureRing_2",
-            "state": "44.50 19.50 44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "96.00 29.00 96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NE/PressureRing_3",
+            "state": "96.00 38.50 96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_NE/SiloCrownGlow",
-            "state": "44.50 23.00 44.50 0.000 0.000 0.000 1.000 2.40 0.55 2.40 mesh Cube 24"
+            "state": "96.00 44.50 96.00 0.000 0.000 0.000 1.000 4.20 0.90 4.20 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SW/SiloBase",
-            "state": "-44.50 1.20 -44.50 0.000 0.000 0.000 1.000 9.20 2.40 9.20 mesh Cube 24"
+            "state": "-96.00 2.20 -96.00 0.000 0.000 0.000 1.000 16.50 4.40 16.50 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SW/SiloTank",
-            "state": "-44.50 12.20 -44.50 0.000 0.000 0.000 1.000 7.60 10.50 7.60 mesh Cylinder 88"
+            "state": "-96.00 23.00 -96.00 0.000 0.000 0.000 1.000 13.50 21.00 13.50 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SW/PressureRing_0",
-            "state": "-44.50 6.50 -44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "-96.00 10.00 -96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SW/PressureRing_1",
-            "state": "-44.50 13.00 -44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "-96.00 19.50 -96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SW/PressureRing_2",
-            "state": "-44.50 19.50 -44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "-96.00 29.00 -96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SW/PressureRing_3",
+            "state": "-96.00 38.50 -96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SW/SiloCrownGlow",
-            "state": "-44.50 23.00 -44.50 0.000 0.000 0.000 1.000 2.40 0.55 2.40 mesh Cube 24"
+            "state": "-96.00 44.50 -96.00 0.000 0.000 0.000 1.000 4.20 0.90 4.20 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SE/SiloBase",
-            "state": "44.50 1.20 -44.50 0.000 0.000 0.000 1.000 9.20 2.40 9.20 mesh Cube 24"
+            "state": "96.00 2.20 -96.00 0.000 0.000 0.000 1.000 16.50 4.40 16.50 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SE/SiloTank",
-            "state": "44.50 12.20 -44.50 0.000 0.000 0.000 1.000 7.60 10.50 7.60 mesh Cylinder 88"
+            "state": "96.00 23.00 -96.00 0.000 0.000 0.000 1.000 13.50 21.00 13.50 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SE/PressureRing_0",
-            "state": "44.50 6.50 -44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "96.00 10.00 -96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SE/PressureRing_1",
-            "state": "44.50 13.00 -44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "96.00 19.50 -96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SE/PressureRing_2",
-            "state": "44.50 19.50 -44.50 0.000 0.000 0.000 1.000 8.10 0.35 8.10 mesh Cylinder 88"
+            "state": "96.00 29.00 -96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SE/PressureRing_3",
+            "state": "96.00 38.50 -96.00 0.000 0.000 0.000 1.000 14.40 0.60 14.40 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/CornerSilo_SE/SiloCrownGlow",
-            "state": "44.50 23.00 -44.50 0.000 0.000 0.000 1.000 2.40 0.55 2.40 mesh Cube 24"
+            "state": "96.00 44.50 -96.00 0.000 0.000 0.000 1.000 4.20 0.90 4.20 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/SkylineRadarDish_North/SkylineRadarDish_North_Mesh",
-            "state": "-0.33 22.26 47.90 0.000 -1.000 0.000 0.000 2.15 2.21 0.59 mesh V94_VIS_DiskSwing_AnimatedRig_LOD2 6881"
+            "state": "-0.80 44.60 102.89 0.000 -1.000 0.000 0.000 5.24 5.15 1.30 mesh V94_VIS_DiskSwing_AnimatedRig_LOD2 6881"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/SkylineRadarPylon_L",
-            "state": "-6.50 11.00 52.50 0.000 0.000 0.000 1.000 2.40 22.00 2.40 mesh Cube 24"
+            "state": "-14.00 22.00 113.00 0.000 0.000 0.000 1.000 4.50 44.00 4.50 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/SkylineRadarPylon_R",
-            "state": "6.50 11.00 52.50 0.000 0.000 0.000 1.000 2.40 22.00 2.40 mesh Cube 24"
+            "state": "14.00 22.00 113.00 0.000 0.000 0.000 1.000 4.50 44.00 4.50 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/SkylineRadarMast",
-            "state": "0.00 26.50 52.50 0.000 0.000 0.000 1.000 0.65 10.00 0.65 mesh Cube 24"
+            "state": "0.00 56.00 113.00 0.000 0.000 0.000 1.000 1.20 18.00 1.20 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/SkylineRadarBeacon",
-            "state": "0.00 31.60 52.50 0.000 0.000 0.000 1.000 1.15 0.85 1.15 mesh Cube 24"
+            "state": "0.00 65.50 113.00 0.000 0.000 0.000 1.000 2.40 1.60 2.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/SkylineOrbitalTower_NW/SkylineOrbitalTower_NW_Mesh",
-            "state": "-26.33 15.93 51.50 0.000 0.174 0.000 0.985 1.73 5.33 3.80 mesh V94_VIS_FreeFall_AnimatedRig_LOD2 6065"
+            "state": "-54.81 31.85 110.57 0.000 0.174 0.000 0.985 4.24 11.05 9.28 mesh V94_VIS_FreeFall_AnimatedRig_LOD2 6065"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OrbitalTowerMast_NW",
-            "state": "-26.00 25.50 52.50 0.000 0.000 0.000 1.000 0.60 10.00 0.60 mesh Cube 24"
+            "state": "-54.00 54.00 113.00 0.000 0.000 0.000 1.000 1.10 16.00 1.10 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/OrbitalTowerBeacon_NW",
-            "state": "-26.00 30.60 52.50 0.000 0.000 0.000 1.000 1.05 0.75 1.05 mesh Cube 24"
+            "state": "-54.00 62.50 113.00 0.000 0.000 0.000 1.000 2.00 1.40 2.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/SkylineTelemetrySpire_NE/SkylineTelemetrySpire_NE_Mesh",
-            "state": "25.93 15.06 52.56 0.000 -0.216 0.000 0.976 1.19 3.09 1.86 mesh V94_VIS_VaryTower_AnimatedRig_LOD2 7628"
+            "state": "53.84 30.12 113.14 0.000 -0.216 0.000 0.976 2.85 6.42 4.47 mesh V94_VIS_VaryTower_AnimatedRig_LOD2 7628"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/TelemetryMast_NE",
-            "state": "26.00 23.50 52.50 0.000 0.000 0.000 1.000 0.60 10.00 0.60 mesh Cube 24"
+            "state": "54.00 50.00 113.00 0.000 0.000 0.000 1.000 1.10 16.00 1.10 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/TelemetryBeacon_NE",
-            "state": "26.00 28.60 52.50 0.000 0.000 0.000 1.000 1.05 0.75 1.05 mesh Cube 24"
+            "state": "54.00 58.50 113.00 0.000 0.000 0.000 1.000 2.00 1.40 2.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/FoundryStructure_SkyRideGantry",
-            "state": "38.00 7.85 -20.00 0.000 -0.242 0.000 0.970 1.56 1.56 1.56 mesh Timber tread 26499"
+            "state": "92.00 14.65 -72.00 0.000 -0.242 0.000 0.970 2.91 2.91 2.91 mesh Timber tread 26499"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestFoundryCraneGantry/WestFoundryCraneGantry_Mesh",
-            "state": "-38.65 11.95 6.02 0.000 0.707 0.000 0.707 1.12 2.70 0.36 mesh V94_VIS_GiantSwing_AnimatedRig_LOD2 4864"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/ArrivalPadApron",
+            "state": "0.00 0.04 -80.00 0.000 0.000 0.000 1.000 36.00 0.08 18.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/PerimeterFortressAndSkyline/WestTurbineFoundation/WestTurbineFoundation_Mesh",
-            "state": "-40.00 0.55 -37.18 0.000 0.000 0.000 1.000 0.52 0.06 5.66 mesh V94_VIS_DiscoRound_StaticBase_LOD1 5337"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/ArrivalLeadLine_L",
+            "state": "-9.50 0.09 -72.00 0.000 0.000 0.000 1.000 0.35 0.04 34.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Light/BayDeckPlate",
-            "state": "-9.00 0.12 -27.00 0.000 0.000 0.000 1.000 5.80 0.12 5.80 mesh Cylinder 88"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/ArrivalLeadLine_R",
+            "state": "9.50 0.09 -72.00 0.000 0.000 0.000 1.000 0.35 0.04 34.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Light/BayGlowRim_0",
-            "state": "-9.00 0.25 -24.12 0.000 0.000 0.000 1.000 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_CommandConsole_Pedestal/BasePlinth",
+            "state": "-14.00 0.16 -76.00 0.000 0.276 0.000 0.961 2.88 0.32 0.95 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Light/BayGlowRim_1",
-            "state": "-6.12 0.25 -27.00 0.000 0.707 0.000 0.707 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_CommandConsole_Pedestal/PillarL",
+            "state": "-14.95 0.95 -75.41 0.000 0.276 0.000 0.961 0.24 1.55 0.28 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Light/BayGlowRim_2",
-            "state": "-9.00 0.25 -29.88 0.000 -1.000 0.000 0.000 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_CommandConsole_Pedestal/PillarR",
+            "state": "-13.05 0.95 -76.59 0.000 0.276 0.000 0.961 0.24 1.55 0.28 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Light/BayGlowRim_3",
-            "state": "-11.88 0.25 -27.00 0.000 -0.707 0.000 0.707 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_CommandConsole_Pedestal/TopBezel",
+            "state": "-14.00 3.58 -76.00 0.000 0.276 0.000 0.961 4.16 0.12 0.22 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Medium/BayDeckPlate",
-            "state": "0.00 0.12 -27.00 0.000 0.000 0.000 1.000 5.80 0.12 5.80 mesh Cylinder 88"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_CommandConsole",
+            "state": "-14.00 2.30 -76.00 0.000 0.276 0.000 0.961 4.00 2.40 0.16 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Medium/BayGlowRim_0",
-            "state": "0.00 0.25 -24.12 0.000 0.000 0.000 1.000 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Militia/RackBase",
+            "state": "-19.50 0.42 -73.00 0.000 0.358 0.000 0.934 3.40 0.84 0.90 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Medium/BayGlowRim_1",
-            "state": "2.88 0.25 -27.00 0.000 0.707 0.000 0.707 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Militia/RackBackboard",
+            "state": "-19.73 1.35 -73.26 0.000 0.358 0.000 0.934 3.40 1.10 0.16 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Medium/BayGlowRim_2",
-            "state": "0.00 0.25 -29.88 0.000 -1.000 0.000 0.000 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Militia/RackHeaderTrim",
+            "state": "-19.73 1.92 -73.26 0.000 0.358 0.000 0.934 3.40 0.10 0.20 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Medium/BayGlowRim_3",
-            "state": "-2.88 0.25 -27.00 0.000 -0.707 0.000 0.707 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Sign_PilotArmory/SignBacking",
+            "state": "-15.50 4.80 -75.00 0.000 0.301 0.000 0.954 7.80 1.45 0.30 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Heavy/BayDeckPlate",
-            "state": "9.00 0.12 -27.00 0.000 0.000 0.000 1.000 5.80 0.12 5.80 mesh Cylinder 88"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Sign_PilotArmory/TopGlowBar",
+            "state": "-15.50 5.61 -75.00 0.000 0.301 0.000 0.954 8.04 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Heavy/BayGlowRim_0",
-            "state": "9.00 0.25 -24.12 0.000 0.000 0.000 1.000 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Sign_PilotArmory/BotGlowBar",
+            "state": "-15.50 4.00 -75.00 0.000 0.301 0.000 0.954 8.04 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Heavy/BayGlowRim_1",
-            "state": "11.88 0.25 -27.00 0.000 0.707 0.000 0.707 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_Scoreboard_Pedestal/BasePlinth",
+            "state": "14.00 0.16 -76.00 0.000 -0.276 0.000 0.961 3.31 0.32 0.95 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Heavy/BayGlowRim_2",
-            "state": "9.00 0.25 -29.88 0.000 -1.000 0.000 0.000 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_Scoreboard_Pedestal/PillarL",
+            "state": "12.91 0.95 -76.68 0.000 -0.276 0.000 0.961 0.24 1.55 0.28 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechPad_Heavy/BayGlowRim_3",
-            "state": "6.12 0.25 -27.00 0.000 -0.707 0.000 0.707 2.40 0.06 0.14 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_Scoreboard_Pedestal/PillarR",
+            "state": "15.09 0.95 -75.32 0.000 -0.276 0.000 0.961 0.24 1.55 0.28 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechBayStudioLighting/BayGantryPillar_L",
-            "state": "-15.00 4.50 -22.50 0.000 0.000 0.000 1.000 0.95 9.00 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_Scoreboard_Pedestal/TopBezel",
+            "state": "14.00 3.63 -76.00 0.000 -0.276 0.000 0.961 4.76 0.12 0.22 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechBayStudioLighting/BayGantryPillar_R",
-            "state": "15.00 4.50 -22.50 0.000 0.000 0.000 1.000 0.95 9.00 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Board_Scoreboard",
+            "state": "14.00 2.30 -76.00 0.000 -0.276 0.000 0.961 4.60 2.50 0.16 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechBayStudioLighting/BayLightGantryBar",
-            "state": "0.00 8.80 -22.50 0.000 0.000 0.000 1.000 31.00 0.55 0.75 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Sign_Telemetry/SignBacking",
+            "state": "14.00 4.80 -76.00 0.000 -0.276 0.000 0.961 7.80 1.45 0.30 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechBayStudioLighting/BayLightStrip_L",
-            "state": "-9.00 8.48 -22.50 0.000 0.000 0.000 1.000 4.80 0.14 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Sign_Telemetry/TopGlowBar",
+            "state": "14.00 5.61 -76.00 0.000 -0.276 0.000 0.961 8.04 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechBayStudioLighting/BayLightStrip_M",
-            "state": "0.00 8.48 -22.50 0.000 0.000 0.000 1.000 4.80 0.14 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Sign_Telemetry/BotGlowBar",
+            "state": "14.00 4.00 -76.00 0.000 -0.276 0.000 0.961 8.04 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/MechBay/MechBayStudioLighting/BayLightStrip_H",
-            "state": "9.00 8.48 -22.50 0.000 0.000 0.000 1.000 4.80 0.14 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Apex/RackBase",
+            "state": "24.00 0.42 74.00 0.000 -1.000 0.000 0.000 3.40 0.84 0.90 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/RangePadFloor",
-            "state": "0.00 0.04 10.00 0.000 0.000 0.000 1.000 32.00 0.08 54.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Apex/RackBackboard",
+            "state": "24.00 1.35 74.35 0.000 -1.000 0.000 0.000 3.40 1.10 0.16 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/RangeCurb_W",
-            "state": "-16.20 0.14 10.00 0.000 0.000 0.000 1.000 0.55 0.28 54.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Apex/RackHeaderTrim",
+            "state": "24.00 1.92 74.35 0.000 -1.000 0.000 0.000 3.40 0.10 0.20 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/RangeCurb_E",
-            "state": "16.20 0.14 10.00 0.000 0.000 0.000 1.000 0.55 0.28 54.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayDeckPlate",
+            "state": "-66.00 0.16 -38.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/RangeLine_25m",
-            "state": "0.00 0.10 -2.00 0.000 0.000 0.000 1.000 30.00 0.05 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayGlowRim_0",
+            "state": "-66.00 0.34 -28.95 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/RangeLine_50m",
-            "state": "0.00 0.10 15.00 0.000 0.000 0.000 1.000 30.00 0.05 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayGlowRim_1",
+            "state": "-56.95 0.34 -38.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/RangeLine_75m",
-            "state": "0.00 0.10 30.00 0.000 0.000 0.000 1.000 30.00 0.05 0.35 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayGlowRim_2",
+            "state": "-66.00 0.34 -47.05 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_0/Base",
-            "state": "-12.50 0.42 -12.00 0.000 0.174 0.000 0.985 3.60 0.84 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayGlowRim_3",
+            "state": "-75.05 0.34 -38.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_0/Cap",
-            "state": "-12.50 1.05 -12.00 0.000 0.174 0.000 0.985 3.40 0.48 0.52 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay01/SignBacking",
+            "state": "-66.00 26.50 -38.00 0.000 0.707 0.000 0.707 18.00 3.00 0.30 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_1/Base",
-            "state": "12.50 0.42 -12.00 0.000 -0.174 0.000 0.985 3.60 0.84 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay01/TopGlowBar",
+            "state": "-66.00 28.08 -38.00 0.000 0.707 0.000 0.707 18.24 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_1/Cap",
-            "state": "12.50 1.05 -12.00 0.000 -0.174 0.000 0.985 3.40 0.48 0.52 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay01/BotGlowBar",
+            "state": "-66.00 24.92 -38.00 0.000 0.707 0.000 0.707 18.24 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_2/Base",
-            "state": "-13.50 0.42 2.00 0.000 0.105 0.000 0.995 3.60 0.84 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayDeckPlate",
+            "state": "-66.00 0.16 0.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_2/Cap",
-            "state": "-13.50 1.05 2.00 0.000 0.105 0.000 0.995 3.40 0.48 0.52 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayGlowRim_0",
+            "state": "-66.00 0.34 9.05 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_3/Base",
-            "state": "13.50 0.42 2.00 0.000 -0.105 0.000 0.995 3.60 0.84 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayGlowRim_1",
+            "state": "-56.95 0.34 0.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_3/Cap",
-            "state": "13.50 1.05 2.00 0.000 -0.105 0.000 0.995 3.40 0.48 0.52 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayGlowRim_2",
+            "state": "-66.00 0.34 -9.05 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_4/Base",
-            "state": "-12.00 0.42 18.00 0.000 -0.156 0.000 0.988 3.60 0.84 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayGlowRim_3",
+            "state": "-75.05 0.34 0.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_4/Cap",
-            "state": "-12.00 1.05 18.00 0.000 -0.156 0.000 0.988 3.40 0.48 0.52 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay02/SignBacking",
+            "state": "-66.00 29.00 0.00 0.000 0.707 0.000 0.707 19.00 3.00 0.30 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_5/Base",
-            "state": "12.00 0.42 18.00 0.000 0.156 0.000 0.988 3.60 0.84 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay02/TopGlowBar",
+            "state": "-66.00 30.58 0.00 0.000 0.707 0.000 0.707 19.24 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_5/Cap",
-            "state": "12.00 1.05 18.00 0.000 0.156 0.000 0.988 3.40 0.48 0.52 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay02/BotGlowBar",
+            "state": "-66.00 27.42 0.00 0.000 0.707 0.000 0.707 19.24 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_6/Base",
-            "state": "-7.50 0.42 6.00 0.000 0.070 0.000 0.998 3.60 0.84 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayDeckPlate",
+            "state": "-66.00 0.16 38.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_6/Cap",
-            "state": "-7.50 1.05 6.00 0.000 0.070 0.000 0.998 3.40 0.48 0.52 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayGlowRim_0",
+            "state": "-66.00 0.34 47.05 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_7/Base",
-            "state": "7.50 0.42 12.00 0.000 -0.070 0.000 0.998 3.60 0.84 0.95 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayGlowRim_1",
+            "state": "-56.95 0.34 38.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/JerseyBarrier_7/Cap",
-            "state": "7.50 1.05 12.00 0.000 -0.070 0.000 0.998 3.40 0.48 0.52 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayGlowRim_2",
+            "state": "-66.00 0.34 28.95 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/MunitionsCrate_0/Body",
-            "state": "-14.50 0.75 -6.00 0.000 0.000 0.000 1.000 2.20 1.50 1.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayGlowRim_3",
+            "state": "-75.05 0.34 38.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/MunitionsCrate_0/LidTrim",
-            "state": "-14.50 1.56 -6.00 0.000 0.000 0.000 1.000 2.30 0.14 1.50 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay03/SignBacking",
+            "state": "-66.00 31.50 38.00 0.000 0.707 0.000 0.707 19.50 3.00 0.30 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/MunitionsCrate_0/StatusLed",
-            "state": "-14.50 1.15 -6.73 0.000 0.000 0.000 1.000 0.45 0.12 0.06 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay03/TopGlowBar",
+            "state": "-66.00 33.08 38.00 0.000 0.707 0.000 0.707 19.74 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/MunitionsCrate_1/Body",
-            "state": "14.50 0.75 -6.00 0.000 0.000 0.000 1.000 2.20 1.50 1.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay03/BotGlowBar",
+            "state": "-66.00 29.92 38.00 0.000 0.707 0.000 0.707 19.74 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/MunitionsCrate_1/LidTrim",
-            "state": "14.50 1.56 -6.00 0.000 0.000 0.000 1.000 2.30 0.14 1.50 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/WestHangarStudioLighting/HangarGantryPillar_S",
+            "state": "-48.00 16.00 -57.00 0.000 0.000 0.000 1.000 2.40 32.00 2.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredFiringRange/TacticalCoverProps/MunitionsCrate_1/StatusLed",
-            "state": "14.50 1.15 -6.73 0.000 0.000 0.000 1.000 0.45 0.12 0.06 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/WestHangarStudioLighting/HangarGantryPillar_N",
+            "state": "-48.00 16.00 57.00 0.000 0.000 0.000 1.000 2.40 32.00 2.40 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_0/BunkerBase",
-            "state": "-20.00 1.50 -14.00 0.000 0.000 0.000 1.000 5.20 3.00 5.20 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/WestHangarStudioLighting/HangarGantryBeam",
+            "state": "-48.00 31.80 0.00 0.000 0.000 0.000 1.000 2.00 1.50 116.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_0/WatchtowerCore",
-            "state": "-20.00 5.40 -14.00 0.000 0.000 0.000 1.000 4.00 5.00 4.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/WestHangarStudioLighting/BayStrip_01",
+            "state": "-48.00 30.80 -38.00 0.000 0.000 0.000 1.000 0.85 0.30 16.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_0/ObservationCollar",
-            "state": "-20.00 8.10 -14.00 0.000 0.000 0.000 1.000 5.40 0.55 5.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/WestHangarStudioLighting/BayStrip_02",
+            "state": "-48.00 30.80 0.00 0.000 0.000 0.000 1.000 0.85 0.30 16.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_0/BeaconBand",
-            "state": "-20.00 8.55 -14.00 0.000 0.000 0.000 1.000 5.55 0.35 5.55 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/WestHangarStudioLighting/BayStrip_03",
+            "state": "-48.00 30.80 38.00 0.000 0.000 0.000 1.000 0.85 0.30 16.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_0/RoofCap",
-            "state": "-20.00 9.60 -14.00 0.000 0.000 0.000 1.000 3.40 1.80 3.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/Deck",
+            "state": "-88.00 17.50 0.00 0.000 0.000 0.000 1.000 4.20 0.45 108.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_1/BunkerBase",
-            "state": "20.00 1.50 -14.00 0.000 0.000 0.000 1.000 5.20 3.00 5.20 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/RailL",
+            "state": "-90.02 18.35 0.00 0.000 0.000 0.000 1.000 0.10 0.10 108.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_1/WatchtowerCore",
-            "state": "20.00 5.40 -14.00 0.000 0.000 0.000 1.000 4.00 5.00 4.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/RailR",
+            "state": "-85.98 18.35 0.00 0.000 0.000 0.000 1.000 0.10 0.10 108.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_1/ObservationCollar",
-            "state": "20.00 8.10 -14.00 0.000 0.000 0.000 1.000 5.40 0.55 5.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-48.6",
+            "state": "-90.02 17.95 -48.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_1/BeaconBand",
-            "state": "20.00 8.55 -14.00 0.000 0.000 0.000 1.000 5.55 0.35 5.55 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-48.6",
+            "state": "-85.98 17.95 -48.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_1/RoofCap",
-            "state": "20.00 9.60 -14.00 0.000 0.000 0.000 1.000 3.40 1.80 3.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-43.6",
+            "state": "-90.02 17.95 -43.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_2/BunkerBase",
-            "state": "-20.00 1.50 18.00 0.000 0.000 0.000 1.000 5.20 3.00 5.20 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-43.6",
+            "state": "-85.98 17.95 -43.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_2/WatchtowerCore",
-            "state": "-20.00 5.40 18.00 0.000 0.000 0.000 1.000 4.00 5.00 4.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-38.6",
+            "state": "-90.02 17.95 -38.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_2/ObservationCollar",
-            "state": "-20.00 8.10 18.00 0.000 0.000 0.000 1.000 5.40 0.55 5.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-38.6",
+            "state": "-85.98 17.95 -38.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_2/BeaconBand",
-            "state": "-20.00 8.55 18.00 0.000 0.000 0.000 1.000 5.55 0.35 5.55 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-33.6",
+            "state": "-90.02 17.95 -33.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_2/RoofCap",
-            "state": "-20.00 9.60 18.00 0.000 0.000 0.000 1.000 3.40 1.80 3.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-33.6",
+            "state": "-85.98 17.95 -33.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_3/BunkerBase",
-            "state": "20.00 1.50 18.00 0.000 0.000 0.000 1.000 5.20 3.00 5.20 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-28.6",
+            "state": "-90.02 17.95 -28.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_3/WatchtowerCore",
-            "state": "20.00 5.40 18.00 0.000 0.000 0.000 1.000 4.00 5.00 4.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-28.6",
+            "state": "-85.98 17.95 -28.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_3/ObservationCollar",
-            "state": "20.00 8.10 18.00 0.000 0.000 0.000 1.000 5.40 0.55 5.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-23.6",
+            "state": "-90.02 17.95 -23.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_3/BeaconBand",
-            "state": "20.00 8.55 18.00 0.000 0.000 0.000 1.000 5.55 0.35 5.55 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-23.6",
+            "state": "-85.98 17.95 -23.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_3/RoofCap",
-            "state": "20.00 9.60 18.00 0.000 0.000 0.000 1.000 3.40 1.80 3.40 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-18.6",
+            "state": "-90.02 17.95 -18.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/Deck",
-            "state": "-20.00 4.60 2.00 0.000 0.000 0.000 1.000 3.60 0.35 28.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-18.6",
+            "state": "-85.98 17.95 -18.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/RailL",
-            "state": "-21.72 5.45 2.00 0.000 0.000 0.000 1.000 0.10 0.10 28.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-13.6",
+            "state": "-90.02 17.95 -13.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/RailR",
-            "state": "-18.28 5.45 2.00 0.000 0.000 0.000 1.000 0.10 0.10 28.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-13.6",
+            "state": "-85.98 17.95 -13.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostL_-12.6",
-            "state": "-21.72 5.05 -10.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-8.599998",
+            "state": "-90.02 17.95 -8.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostR_-12.6",
-            "state": "-18.28 5.05 -10.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-8.599998",
+            "state": "-85.98 17.95 -8.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostL_-8.099999",
-            "state": "-21.72 5.05 -6.10 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_-3.599998",
+            "state": "-90.02 17.95 -3.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostR_-8.099999",
-            "state": "-18.28 5.05 -6.10 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_-3.599998",
+            "state": "-85.98 17.95 -3.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostL_-3.599999",
-            "state": "-21.72 5.05 -1.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_1.400002",
+            "state": "-90.02 17.95 1.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostR_-3.599999",
-            "state": "-18.28 5.05 -1.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_1.400002",
+            "state": "-85.98 17.95 1.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostL_0.9000006",
-            "state": "-21.72 5.05 2.90 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_6.400002",
+            "state": "-90.02 17.95 6.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostR_0.9000006",
-            "state": "-18.28 5.05 2.90 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_6.400002",
+            "state": "-85.98 17.95 6.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostL_5.400001",
-            "state": "-21.72 5.05 7.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_11.4",
+            "state": "-90.02 17.95 11.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostR_5.400001",
-            "state": "-18.28 5.05 7.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_11.4",
+            "state": "-85.98 17.95 11.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostL_9.900001",
-            "state": "-21.72 5.05 11.90 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_16.4",
+            "state": "-90.02 17.95 16.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkWest/PostR_9.900001",
-            "state": "-18.28 5.05 11.90 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_16.4",
+            "state": "-85.98 17.95 16.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_21.4",
+            "state": "-90.02 17.95 21.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_21.4",
+            "state": "-85.98 17.95 21.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_26.4",
+            "state": "-90.02 17.95 26.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_26.4",
+            "state": "-85.98 17.95 26.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_31.4",
+            "state": "-90.02 17.95 31.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_31.4",
+            "state": "-85.98 17.95 31.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_36.4",
+            "state": "-90.02 17.95 36.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_36.4",
+            "state": "-85.98 17.95 36.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_41.4",
+            "state": "-90.02 17.95 41.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_41.4",
+            "state": "-85.98 17.95 41.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostL_46.4",
+            "state": "-90.02 17.95 46.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/CatwalkWestBoarding/PostR_46.4",
+            "state": "-85.98 17.95 46.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/RampWestBoarding",
+            "state": "-88.00 8.75 -74.00 0.204 0.000 0.000 0.979 4.20 0.45 44.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/BoardingSpur_01",
+            "state": "-81.50 17.50 -38.00 0.000 0.000 0.000 1.000 9.00 0.45 3.60 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/BoardingSpur_02",
+            "state": "-81.50 17.50 0.00 0.000 0.000 0.000 1.000 9.00 0.45 3.60 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/BoardingSpur_03",
+            "state": "-81.50 17.50 38.00 0.000 0.000 0.000 1.000 9.00 0.45 3.60 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_BoardingCatwalk/SignBacking",
+            "state": "-88.00 22.50 -54.00 0.000 0.000 0.000 1.000 14.00 2.20 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_BoardingCatwalk/TopGlowBar",
+            "state": "-88.00 23.68 -54.00 0.000 0.000 0.000 1.000 14.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_BoardingCatwalk/BotGlowBar",
+            "state": "-88.00 21.32 -54.00 0.000 0.000 0.000 1.000 14.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/RangePadFloor",
+            "state": "14.00 0.04 0.00 0.000 0.000 0.000 1.000 136.00 0.08 128.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/RangeCurb_S",
+            "state": "14.00 0.18 -64.50 0.000 0.000 0.000 1.000 136.00 0.36 0.90 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/RangeCurb_N",
+            "state": "14.00 0.18 64.50 0.000 0.000 0.000 1.000 136.00 0.36 0.90 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/RangeLine_50m",
+            "state": "-16.00 0.10 0.00 0.000 0.000 0.000 1.000 0.65 0.06 122.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/RangeLine_100m",
+            "state": "34.00 0.10 0.00 0.000 0.000 0.000 1.000 0.65 0.06 122.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/RangeLine_150m",
+            "state": "84.00 0.10 0.00 0.000 0.000 0.000 1.000 0.65 0.06 122.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/Sign_LiveFiringRange/SignBacking",
+            "state": "76.00 30.50 0.00 0.000 -0.707 0.000 0.707 30.00 3.20 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/Sign_LiveFiringRange/TopGlowBar",
+            "state": "76.00 32.18 0.00 0.000 -0.707 0.000 0.707 30.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/Sign_LiveFiringRange/BotGlowBar",
+            "state": "76.00 28.82 0.00 0.000 -0.707 0.000 0.707 30.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_0/Base",
+            "state": "24.00 0.55 -48.00 0.000 0.629 0.000 0.777 5.20 1.10 1.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_0/Cap",
+            "state": "24.00 1.35 -48.00 0.000 0.629 0.000 0.777 4.80 0.65 0.72 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_1/Base",
+            "state": "24.00 0.55 -18.00 0.000 0.743 0.000 0.669 5.20 1.10 1.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_1/Cap",
+            "state": "24.00 1.35 -18.00 0.000 0.743 0.000 0.669 4.80 0.65 0.72 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_2/Base",
+            "state": "24.00 0.55 18.00 0.000 0.669 0.000 0.743 5.20 1.10 1.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_2/Cap",
+            "state": "24.00 1.35 18.00 0.000 0.669 0.000 0.743 4.80 0.65 0.72 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_3/Base",
+            "state": "24.00 0.55 48.00 0.000 0.777 0.000 0.629 5.20 1.10 1.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_3/Cap",
+            "state": "24.00 1.35 48.00 0.000 0.777 0.000 0.629 4.80 0.65 0.72 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_4/Base",
+            "state": "48.00 0.55 -42.00 0.000 0.656 0.000 0.755 5.20 1.10 1.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_4/Cap",
+            "state": "48.00 1.35 -42.00 0.000 0.656 0.000 0.755 4.80 0.65 0.72 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_5/Base",
+            "state": "48.00 0.55 42.00 0.000 0.737 0.000 0.676 5.20 1.10 1.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_5/Cap",
+            "state": "48.00 1.35 42.00 0.000 0.737 0.000 0.676 4.80 0.65 0.72 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/MunitionsCrate_0/Body",
+            "state": "28.00 0.90 -56.00 0.000 0.000 0.000 1.000 2.80 1.80 1.80 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/MunitionsCrate_0/LidTrim",
+            "state": "28.00 1.88 -56.00 0.000 0.000 0.000 1.000 2.90 0.18 1.90 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/MunitionsCrate_0/StatusLed",
+            "state": "28.00 1.35 -56.94 0.000 0.000 0.000 1.000 0.55 0.15 0.08 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/MunitionsCrate_1/Body",
+            "state": "28.00 0.90 56.00 0.000 0.000 0.000 1.000 2.80 1.80 1.80 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/MunitionsCrate_1/LidTrim",
+            "state": "28.00 1.88 56.00 0.000 0.000 0.000 1.000 2.90 0.18 1.90 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/MunitionsCrate_1/StatusLed",
+            "state": "28.00 1.35 55.06 0.000 0.000 0.000 1.000 0.55 0.15 0.08 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NE/BunkerBase",
+            "state": "92.00 1.50 48.00 0.000 0.000 0.000 1.000 5.20 3.00 5.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NE/WatchtowerCore",
+            "state": "92.00 5.40 48.00 0.000 0.000 0.000 1.000 4.00 5.00 4.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NE/ObservationCollar",
+            "state": "92.00 8.10 48.00 0.000 0.000 0.000 1.000 5.40 0.55 5.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NE/BeaconBand",
+            "state": "92.00 8.55 48.00 0.000 0.000 0.000 1.000 5.55 0.35 5.55 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NE/RoofCap",
+            "state": "92.00 9.60 48.00 0.000 0.000 0.000 1.000 3.40 1.80 3.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_SE/BunkerBase",
+            "state": "92.00 1.50 -48.00 0.000 0.000 0.000 1.000 5.20 3.00 5.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_SE/WatchtowerCore",
+            "state": "92.00 5.40 -48.00 0.000 0.000 0.000 1.000 4.00 5.00 4.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_SE/ObservationCollar",
+            "state": "92.00 8.10 -48.00 0.000 0.000 0.000 1.000 5.40 0.55 5.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_SE/BeaconBand",
+            "state": "92.00 8.55 -48.00 0.000 0.000 0.000 1.000 5.55 0.35 5.55 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_SE/RoofCap",
+            "state": "92.00 9.60 -48.00 0.000 0.000 0.000 1.000 3.40 1.80 3.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NW/BunkerBase",
+            "state": "-92.00 1.50 58.00 0.000 0.000 0.000 1.000 5.20 3.00 5.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NW/WatchtowerCore",
+            "state": "-92.00 5.40 58.00 0.000 0.000 0.000 1.000 4.00 5.00 4.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NW/ObservationCollar",
+            "state": "-92.00 8.10 58.00 0.000 0.000 0.000 1.000 5.40 0.55 5.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NW/BeaconBand",
+            "state": "-92.00 8.55 58.00 0.000 0.000 0.000 1.000 5.55 0.35 5.55 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NW/RoofCap",
+            "state": "-92.00 9.60 58.00 0.000 0.000 0.000 1.000 3.40 1.80 3.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/Deck",
-            "state": "20.00 4.60 2.00 0.000 0.000 0.000 1.000 3.60 0.35 28.00 mesh Cube 24"
+            "state": "92.00 8.50 0.00 0.000 0.000 0.000 1.000 4.50 0.45 84.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/RailL",
-            "state": "18.28 5.45 2.00 0.000 0.000 0.000 1.000 0.10 0.10 28.00 mesh Cube 24"
+            "state": "89.83 9.35 0.00 0.000 0.000 0.000 1.000 0.10 0.10 84.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/RailR",
-            "state": "21.72 5.45 2.00 0.000 0.000 0.000 1.000 0.10 0.10 28.00 mesh Cube 24"
+            "state": "94.17 9.35 0.00 0.000 0.000 0.000 1.000 0.10 0.10 84.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-12.6",
-            "state": "18.28 5.05 -10.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-37.8",
+            "state": "89.83 8.95 -37.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-12.6",
-            "state": "21.72 5.05 -10.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-37.8",
+            "state": "94.17 8.95 -37.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-8.099999",
-            "state": "18.28 5.05 -6.10 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-32.8",
+            "state": "89.83 8.95 -32.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-8.099999",
-            "state": "21.72 5.05 -6.10 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-32.8",
+            "state": "94.17 8.95 -32.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-3.599999",
-            "state": "18.28 5.05 -1.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-27.8",
+            "state": "89.83 8.95 -27.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-3.599999",
-            "state": "21.72 5.05 -1.60 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-27.8",
+            "state": "94.17 8.95 -27.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_0.9000006",
-            "state": "18.28 5.05 2.90 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-22.8",
+            "state": "89.83 8.95 -22.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_0.9000006",
-            "state": "21.72 5.05 2.90 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-22.8",
+            "state": "94.17 8.95 -22.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_5.400001",
-            "state": "18.28 5.05 7.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-17.8",
+            "state": "89.83 8.95 -17.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_5.400001",
-            "state": "21.72 5.05 7.40 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-17.8",
+            "state": "94.17 8.95 -17.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_9.900001",
-            "state": "18.28 5.05 11.90 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-12.8",
+            "state": "89.83 8.95 -12.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_9.900001",
-            "state": "21.72 5.05 11.90 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-12.8",
+            "state": "94.17 8.95 -12.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/Deck",
-            "state": "0.00 7.20 18.00 0.000 0.000 0.000 1.000 36.00 0.35 3.20 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-7.799999",
+            "state": "89.83 8.95 -7.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/RailF",
-            "state": "0.00 8.05 19.52 0.000 0.000 0.000 1.000 36.00 0.10 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-7.799999",
+            "state": "94.17 8.95 -7.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/RailB",
-            "state": "0.00 8.05 16.48 0.000 0.000 0.000 1.000 36.00 0.10 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_-2.799999",
+            "state": "89.83 8.95 -2.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostF_-16.2",
-            "state": "-16.20 7.65 19.52 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_-2.799999",
+            "state": "94.17 8.95 -2.80 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostB_-16.2",
-            "state": "-16.20 7.65 16.48 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_2.200001",
+            "state": "89.83 8.95 2.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostF_-11.2",
-            "state": "-11.20 7.65 19.52 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_2.200001",
+            "state": "94.17 8.95 2.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostB_-11.2",
-            "state": "-11.20 7.65 16.48 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_7.200001",
+            "state": "89.83 8.95 7.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostF_-6.199999",
-            "state": "-6.20 7.65 19.52 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_7.200001",
+            "state": "94.17 8.95 7.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostB_-6.199999",
-            "state": "-6.20 7.65 16.48 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_12.2",
+            "state": "89.83 8.95 12.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostF_-1.199999",
-            "state": "-1.20 7.65 19.52 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_12.2",
+            "state": "94.17 8.95 12.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostB_-1.199999",
-            "state": "-1.20 7.65 16.48 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_17.2",
+            "state": "89.83 8.95 17.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostF_3.800001",
-            "state": "3.80 7.65 19.52 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_17.2",
+            "state": "94.17 8.95 17.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostB_3.800001",
-            "state": "3.80 7.65 16.48 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_22.2",
+            "state": "89.83 8.95 22.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostF_8.800001",
-            "state": "8.80 7.65 19.52 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_22.2",
+            "state": "94.17 8.95 22.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostB_8.800001",
-            "state": "8.80 7.65 16.48 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_27.2",
+            "state": "89.83 8.95 27.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostF_13.8",
-            "state": "13.80 7.65 19.52 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_27.2",
+            "state": "94.17 8.95 27.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkNorthCross/PostB_13.8",
-            "state": "13.80 7.65 16.48 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_32.2",
+            "state": "89.83 8.95 32.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/RampSW",
-            "state": "-20.00 2.25 -22.50 0.191 0.000 0.000 0.982 3.50 0.35 12.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_32.2",
+            "state": "94.17 8.95 32.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/ArmoredCombatBunkers/RampNE",
-            "state": "20.00 2.25 26.50 -0.191 0.000 0.000 0.982 3.50 0.35 12.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostL_37.2",
+            "state": "89.83 8.95 37.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/WallRun_W1",
-            "state": "-35.00 4.50 -18.00 0.000 0.000 0.000 1.000 1.20 7.50 18.00 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/CatwalkEast/PostR_37.2",
+            "state": "94.17 8.95 37.20 0.000 0.000 0.000 1.000 0.10 0.90 0.10 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/WallRun_W1/WallRun_W1_TopRail",
-            "state": "-35.00 7.95 -18.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
+            "path": "FrontierFoundryArena/ArmoredCombatBunkers/RampSE",
+            "state": "92.00 4.20 -58.00 0.191 0.000 0.000 0.982 4.20 0.45 22.00 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/WallRun_W1/WallRun_W1_BotRail",
-            "state": "-35.00 1.05 -18.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
+            "path": "FrontierFoundryArena/GauntletCourse/Sign_PilotGauntlet/SignBacking",
+            "state": "0.00 18.00 76.00 0.000 -1.000 0.000 0.000 24.00 2.80 0.30 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/WallRun_W1/WallRun_W1_MidChevron",
-            "state": "-35.00 4.50 -18.00 0.000 0.000 0.000 1.000 1.26 0.45 11.70 mesh Cube 24"
+            "path": "FrontierFoundryArena/GauntletCourse/Sign_PilotGauntlet/TopGlowBar",
+            "state": "0.00 19.48 76.00 0.000 -1.000 0.000 0.000 24.24 0.18 0.36 mesh Cube 24"
         },
         {
-            "path": "FrontierFoundryArena/WallRun_W2",
-            "state": "-29.00 5.50 4.00 0.000 0.000 0.000 1.000 1.20 7.50 18.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_W2/WallRun_W2_TopRail",
-            "state": "-29.00 8.95 4.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_W2/WallRun_W2_BotRail",
-            "state": "-29.00 2.05 4.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_W2/WallRun_W2_MidChevron",
-            "state": "-29.00 5.50 4.00 0.000 0.000 0.000 1.000 1.26 0.45 11.70 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_W3",
-            "state": "-35.00 6.20 24.00 0.000 0.000 0.000 1.000 1.20 7.50 18.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_W3/WallRun_W3_TopRail",
-            "state": "-35.00 9.65 24.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_W3/WallRun_W3_BotRail",
-            "state": "-35.00 2.75 24.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_W3/WallRun_W3_MidChevron",
-            "state": "-35.00 6.20 24.00 0.000 0.000 0.000 1.000 1.26 0.45 11.70 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E1",
-            "state": "35.00 4.50 -18.00 0.000 0.000 0.000 1.000 1.20 7.50 18.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E1/WallRun_E1_TopRail",
-            "state": "35.00 7.95 -18.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E1/WallRun_E1_BotRail",
-            "state": "35.00 1.05 -18.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E1/WallRun_E1_MidChevron",
-            "state": "35.00 4.50 -18.00 0.000 0.000 0.000 1.000 1.26 0.45 11.70 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E2",
-            "state": "29.00 5.50 4.00 0.000 0.000 0.000 1.000 1.20 7.50 18.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E2/WallRun_E2_TopRail",
-            "state": "29.00 8.95 4.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E2/WallRun_E2_BotRail",
-            "state": "29.00 2.05 4.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E2/WallRun_E2_MidChevron",
-            "state": "29.00 5.50 4.00 0.000 0.000 0.000 1.000 1.26 0.45 11.70 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E3",
-            "state": "35.00 6.20 24.00 0.000 0.000 0.000 1.000 1.20 7.50 18.00 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E3/WallRun_E3_TopRail",
-            "state": "35.00 9.65 24.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E3/WallRun_E3_BotRail",
-            "state": "35.00 2.75 24.00 0.000 0.000 0.000 1.000 1.27 0.30 18.18 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/WallRun_E3/WallRun_E3_MidChevron",
-            "state": "35.00 6.20 24.00 0.000 0.000 0.000 1.000 1.26 0.45 11.70 mesh Cube 24"
+            "path": "FrontierFoundryArena/GauntletCourse/Sign_PilotGauntlet/BotGlowBar",
+            "state": "0.00 16.52 76.00 0.000 -1.000 0.000 0.000 24.24 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_1",
-            "state": "-22.00 4.20 45.50 0.000 0.000 0.000 1.000 18.00 6.50 1.20 mesh Cube 24"
+            "state": "-42.00 4.50 95.00 0.000 0.000 0.000 1.000 28.00 7.50 1.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_1/GauntletWall_1_TopRail",
-            "state": "-22.00 7.19 45.50 0.000 0.000 0.000 1.000 19.08 0.26 1.21 mesh Cube 24"
+            "state": "-42.00 7.95 95.00 0.000 0.000 0.000 1.000 29.68 0.30 1.41 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_1/GauntletWall_1_BotRail",
-            "state": "-22.00 1.21 45.50 0.000 0.000 0.000 1.000 19.08 0.26 1.21 mesh Cube 24"
+            "state": "-42.00 1.05 95.00 0.000 0.000 0.000 1.000 29.68 0.30 1.41 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_1/GauntletWall_1_MidChevron",
-            "state": "-22.00 4.20 45.50 0.000 0.000 0.000 1.000 18.90 0.39 0.78 mesh Cube 24"
+            "state": "-42.00 4.50 95.00 0.000 0.000 0.000 1.000 29.40 0.45 0.91 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_2",
-            "state": "0.00 4.80 36.50 0.000 0.000 0.000 1.000 18.00 6.50 1.20 mesh Cube 24"
+            "state": "0.00 5.00 81.00 0.000 0.000 0.000 1.000 28.00 7.50 1.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_2/GauntletWall_2_TopRail",
-            "state": "0.00 7.79 36.50 0.000 0.000 0.000 1.000 19.08 0.26 1.21 mesh Cube 24"
+            "state": "0.00 8.45 81.00 0.000 0.000 0.000 1.000 29.68 0.30 1.41 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_2/GauntletWall_2_BotRail",
-            "state": "0.00 1.81 36.50 0.000 0.000 0.000 1.000 19.08 0.26 1.21 mesh Cube 24"
+            "state": "0.00 1.55 81.00 0.000 0.000 0.000 1.000 29.68 0.30 1.41 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_2/GauntletWall_2_MidChevron",
-            "state": "0.00 4.80 36.50 0.000 0.000 0.000 1.000 18.90 0.39 0.78 mesh Cube 24"
+            "state": "0.00 5.00 81.00 0.000 0.000 0.000 1.000 29.40 0.45 0.91 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_3",
-            "state": "22.00 4.20 45.50 0.000 0.000 0.000 1.000 18.00 6.50 1.20 mesh Cube 24"
+            "state": "42.00 4.50 95.00 0.000 0.000 0.000 1.000 28.00 7.50 1.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_3/GauntletWall_3_TopRail",
-            "state": "22.00 7.19 45.50 0.000 0.000 0.000 1.000 19.08 0.26 1.21 mesh Cube 24"
+            "state": "42.00 7.95 95.00 0.000 0.000 0.000 1.000 29.68 0.30 1.41 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_3/GauntletWall_3_BotRail",
-            "state": "22.00 1.21 45.50 0.000 0.000 0.000 1.000 19.08 0.26 1.21 mesh Cube 24"
+            "state": "42.00 1.05 95.00 0.000 0.000 0.000 1.000 29.68 0.30 1.41 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletWall_3/GauntletWall_3_MidChevron",
-            "state": "22.00 4.20 45.50 0.000 0.000 0.000 1.000 18.90 0.39 0.78 mesh Cube 24"
+            "state": "42.00 4.50 95.00 0.000 0.000 0.000 1.000 29.40 0.45 0.91 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletSlideBeam",
-            "state": "-8.00 2.35 41.00 0.000 0.000 0.000 1.000 1.20 1.50 7.50 mesh Cube 24"
+            "state": "-16.00 2.35 88.00 0.000 0.000 0.000 1.000 1.40 1.50 10.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletFinishL",
-            "state": "38.00 3.50 38.00 0.000 0.000 0.000 1.000 0.80 7.00 0.80 mesh Cube 24"
+            "state": "76.00 4.00 84.00 0.000 0.000 0.000 1.000 1.00 8.00 1.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletFinishR",
-            "state": "38.00 3.50 44.00 0.000 0.000 0.000 1.000 0.80 7.00 0.80 mesh Cube 24"
+            "state": "76.00 4.00 92.00 0.000 0.000 0.000 1.000 1.00 8.00 1.00 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/GauntletCourse/GauntletFinishTop",
-            "state": "38.00 7.00 41.00 0.000 0.000 0.000 1.000 0.80 0.80 6.80 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Rack_Militia/RackBase",
-            "state": "-13.50 0.50 -35.50 0.000 0.156 0.000 0.988 3.40 1.00 0.90 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Rack_Militia/RackBackboard",
-            "state": "-13.61 1.45 -35.83 0.000 0.156 0.000 0.988 3.40 1.10 0.16 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Rack_Militia/RackHeaderTrim",
-            "state": "-13.61 2.02 -35.83 0.000 0.156 0.000 0.988 3.40 0.10 0.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Rack_Apex/RackBase",
-            "state": "14.00 0.50 26.00 0.000 -1.000 0.000 0.000 3.40 1.00 0.90 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Rack_Apex/RackBackboard",
-            "state": "14.00 1.45 26.35 0.000 -1.000 0.000 0.000 3.40 1.10 0.16 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Rack_Apex/RackHeaderTrim",
-            "state": "14.00 2.02 26.35 0.000 -1.000 0.000 0.000 3.40 0.10 0.20 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_CommandConsole_Pedestal/BasePlinth",
-            "state": "-5.50 0.16 -35.50 0.000 0.000 0.000 1.000 2.74 0.32 0.95 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_CommandConsole_Pedestal/PillarL",
-            "state": "-6.56 0.95 -35.50 0.000 0.000 0.000 1.000 0.24 1.55 0.28 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_CommandConsole_Pedestal/PillarR",
-            "state": "-4.44 0.95 -35.50 0.000 0.000 0.000 1.000 0.24 1.55 0.28 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_CommandConsole_Pedestal/TopBezel",
-            "state": "-5.50 3.53 -35.50 0.000 0.000 0.000 1.000 3.96 0.12 0.22 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_CommandConsole",
-            "state": "-5.50 2.30 -35.50 0.000 0.000 0.000 1.000 3.80 2.30 0.16 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_Scoreboard_Pedestal/BasePlinth",
-            "state": "5.50 0.16 -35.50 0.000 0.000 0.000 1.000 3.17 0.32 0.95 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_Scoreboard_Pedestal/PillarL",
-            "state": "4.27 0.95 -35.50 0.000 0.000 0.000 1.000 0.24 1.55 0.28 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_Scoreboard_Pedestal/PillarR",
-            "state": "6.73 0.95 -35.50 0.000 0.000 0.000 1.000 0.24 1.55 0.28 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_Scoreboard_Pedestal/TopBezel",
-            "state": "5.50 3.58 -35.50 0.000 0.000 0.000 1.000 4.56 0.12 0.22 mesh Cube 24"
-        },
-        {
-            "path": "FrontierFoundryArena/Board_Scoreboard",
-            "state": "5.50 2.30 -35.50 0.000 0.000 0.000 1.000 4.40 2.40 0.16 mesh Cube 24"
+            "state": "76.00 8.00 88.00 0.000 0.000 0.000 1.000 1.00 1.00 9.00 mesh Cube 24"
         },
         {
             "path": "FrontierSunKey (light)",
