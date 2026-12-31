@@ -14,10 +14,12 @@ import {
   ejectFromTitan,
   ensurePlayer,
   handleGauntletGate,
+  MECH_CONSOLE_SPECS,
   MECH_SPECS,
   parseShotPayload,
   recordRangeShot,
   resetRangeTargets,
+  selectNextLiveRangeTarget,
   setBrand,
   startRound,
   tickDroneRespawns,
@@ -59,6 +61,15 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "MechPad_Light",
       "MechPad_Medium",
       "MechPad_Heavy",
+      "MechConsole_Light_Fire",
+      "MechConsole_Light_Boost",
+      "MechConsole_Light_Eject",
+      "MechConsole_Medium_Fire",
+      "MechConsole_Medium_Boost",
+      "MechConsole_Medium_Eject",
+      "MechConsole_Heavy_Fire",
+      "MechConsole_Heavy_Boost",
+      "MechConsole_Heavy_Eject",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
@@ -303,6 +314,22 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(finished.elapsedSec, 15.5);
     assert.equal(finished.finalSec, 23.5);
     assert.equal(match.bestGauntletSec, 23.5);
+  });
+
+  it("maps cockpit console specs and selects live range targets cleanly", () => {
+    assert.equal(MECH_CONSOLE_SPECS.light.weaponKind, "mech_light");
+    assert.equal(MECH_CONSOLE_SPECS.medium.weaponKind, "mech_medium");
+    assert.equal(MECH_CONSOLE_SPECS.heavy.weaponKind, "mech_heavy");
+    assert.ok(MECH_CONSOLE_SPECS.light.dashImpulse > MECH_CONSOLE_SPECS.heavy.dashImpulse);
+
+    const match = createInitialMatch("attrition", 0);
+    assert.equal(selectNextLiveRangeTarget(match), "ArmoredMechDummy_1");
+
+    // Mark all targets dead and verify null fallback
+    for (const target of Object.values(match.drones)) {
+      target.alive = false;
+    }
+    assert.equal(selectNextLiveRangeTarget(match), null);
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

@@ -14,6 +14,7 @@ import {
   type BrandId,
   callTitanfall,
   completeGauntlet,
+  type ConsoleAction,
   createInitialDrones,
   createInitialMatch,
   createInitialRangeTelemetry,
@@ -24,11 +25,14 @@ import {
   type GauntletGate,
   handleGauntletGate,
   isValidBrandId,
+  MECH_CONSOLE_SPECS,
+  type MechWeightKey,
   MODE_CONFIG,
   type MatchState,
   parseShotPayload,
   recordRangeShot,
   resetRangeTargets,
+  selectNextLiveRangeTarget,
   setBrand,
   startRound,
   TITAN_SPECS,
@@ -370,6 +374,49 @@ async function bootWorld(): Promise<void> {
       }
       return res;
     },
+    onConsoleAction: async (weight: MechWeightKey, action: ConsoleAction) => {
+      const spec = MECH_CONSOLE_SPECS[weight];
+      const capWeight = weight.charAt(0).toUpperCase() + weight.slice(1);
+
+      if (action === "fire") {
+        const targetId = selectNextLiveRangeTarget(match) ?? "";
+        const res = await api.onShot(spec.weaponKind, targetId, 2000, 450, 0, true);
+        await scene
+          .SendToVisualScripting?.(`MechConsole_${capWeight}_Fire`, {
+            weight,
+            weapon: spec.weaponKind,
+            targetId,
+          })
+          .catch(() => undefined);
+        return { action, weight, targetId, result: res };
+      }
+
+      if (action === "boost") {
+        const mechObj = await scene.Find(spec.sceneId);
+        const rb = mechObj?.GetComponent(BS.CT.Rigidbody);
+        if (rb) {
+          rb.velocity = new BS.Vector3(spec.dashImpulse, 0, 0);
+        }
+        await scene
+          .SendToVisualScripting?.(`MechConsole_${capWeight}_Boost`, {
+            weight,
+            impulse: spec.dashImpulse,
+          })
+          .catch(() => undefined);
+        await scene.ShowToast?.(`THRUST BOOST ENGAGED (${spec.mechClass.toUpperCase()})`).catch(() => undefined);
+        return { action, weight, impulse: spec.dashImpulse };
+      }
+
+      const p = ensurePlayer(match, meUid, meName);
+      ejectFromTitan(p);
+      await persistMatch();
+      await scene
+        .SendToVisualScripting?.(`MechConsole_${capWeight}_Eject`, { weight })
+        .catch(() => undefined);
+      await scene.TeleportTo?.(new BS.Vector3(-16, 1.2, -10), 90, true).catch(() => undefined);
+      await scene.ShowToast?.("EJECTED TO PROVING GROUNDS DECK").catch(() => undefined);
+      return { action, weight, ejected: true };
+    },
     finishGauntlet: async (elapsedSec: number) => {
       const score = completeGauntlet(match, elapsedSec);
       await store.write(
@@ -416,6 +463,22 @@ async function bootWorld(): Promise<void> {
       return checks;
     },
   };
+
+  // Bind optional clickable in-cockpit console buttons (MechConsole_<Light|Medium|Heavy>_<Fire|Boost|Eject>)
+  const consoleWeights: readonly MechWeightKey[] = ["light", "medium", "heavy"];
+  const consoleActions: readonly ConsoleAction[] = ["fire", "boost", "eject"];
+  await Promise.all(
+    consoleWeights.flatMap((weight) =>
+      consoleActions.map(async (action) => {
+        const objId = SCENE_IDS.mechConsoles[weight][action];
+        const btnObj = await scene.Find(objId);
+        if (!btnObj) return;
+        btnObj.On("click", () => {
+          void api.onConsoleAction(weight, action);
+        });
+      }),
+    ),
+  );
 
   (globalThis as unknown as { __IRONFALL__?: typeof api }).__IRONFALL__ = api;
   queueSceneWork(syncSceneVisuals);

@@ -21,6 +21,9 @@ namespace IronfallAltspace.Editor
         public const string MechDriveLightPath = "Assets/Graphs/MechDrive_Light.asset";
         public const string MechDriveMediumPath = "Assets/Graphs/MechDrive_Medium.asset";
         public const string MechDriveHeavyPath = "Assets/Graphs/MechDrive_Heavy.asset";
+        public const string MechConsoleFirePath = "Assets/Graphs/MechConsoleFire.asset";
+        public const string MechConsoleBoostPath = "Assets/Graphs/MechConsoleBoost.asset";
+        public const string MechConsoleEjectPath = "Assets/Graphs/MechConsoleEject.asset";
         public const string GauntletGateTriggerPath = "Assets/Graphs/GauntletGateTrigger.asset";
 
         [MenuItem("Ironfall Altspace/Build Gameplay Visual Scripting Graphs")]
@@ -29,15 +32,18 @@ namespace IronfallAltspace.Editor
             EnsureFolder(GraphsFolder);
 
             BuildPilotWeaponFireGraph();
-            BuildTitanDriveAndFireGraph(TitanDriveAndFirePath, "TitanDriveAndFire", 8.5f, 80f, "titan_cannon");
-            BuildTitanDriveAndFireGraph(MechDriveLightPath, "MechDrive_Light", 11.0f, 110f, "mech_light");
-            BuildTitanDriveAndFireGraph(MechDriveMediumPath, "MechDrive_Medium", 8.5f, 80f, "mech_medium");
-            BuildTitanDriveAndFireGraph(MechDriveHeavyPath, "MechDrive_Heavy", 6.0f, 55f, "mech_heavy");
+            BuildTitanDriveAndFireGraph(TitanDriveAndFirePath, "TitanDriveAndFire", 17.0f, 75f, "titan_cannon");
+            BuildTitanDriveAndFireGraph(MechDriveLightPath, "MechDrive_Light", 22.0f, 95f, "mech_light");
+            BuildTitanDriveAndFireGraph(MechDriveMediumPath, "MechDrive_Medium", 17.0f, 75f, "mech_medium");
+            BuildTitanDriveAndFireGraph(MechDriveHeavyPath, "MechDrive_Heavy", 13.0f, 55f, "mech_heavy");
+            BuildMechConsoleFireGraph();
+            BuildMechConsoleBoostGraph();
+            BuildMechConsoleEjectGraph();
             BuildGauntletGateTriggerGraph();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallGameplayGraphBuilder] Built PilotWeaponFire, MechDrive_Light/Medium/Heavy, TitanDriveAndFire, and GauntletGateTrigger graphs in Assets/Graphs/.");
+            Debug.Log("[IronfallGameplayGraphBuilder] Built PilotWeaponFire, MechDrive_Light/Medium/Heavy, MechConsoleFire/Boost/Eject, TitanDriveAndFire, and GauntletGateTrigger graphs in Assets/Graphs/.");
         }
 
         public static ScriptGraphAsset LoadGraph(string assetPath)
@@ -175,6 +181,11 @@ namespace IronfallAltspace.Editor
             var isLeftStick = Add(g, new Equal(), new Vector2(880, -280));
             var ifLeftStick = Add(g, new If(), new Vector2(1060, -420));
 
+            // Take BSSyncedObject ownership while local pilot is driving
+            var syncedTypeLit = Add(g, new Literal(typeof(Type), typeof(BSSyncedObject)), new Vector2(680, -560));
+            var getSyncedA = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponent", new[] { typeof(Type) })), new Vector2(860, -540));
+            var takeOwnA = Add(g, new InvokeMember(new Member(typeof(BSSyncedObject), "_TakeOwnership", Type.EmptyTypes)), new Vector2(1060, -540));
+
             var setMoveY = Add(g, new SetVariable { kind = VariableKind.Object }, new Vector2(1300, -480));
             var litMoveYName = Add(g, new Literal(typeof(string), "moveY"), new Vector2(1080, -520));
 
@@ -183,9 +194,15 @@ namespace IronfallAltspace.Editor
 
             ConnectControl(g, onAxis.trigger, getSeatA.enter);
             ConnectControl(g, getSeatA.exit, ifSeatedA.enter);
-            ConnectControl(g, ifSeatedA.ifTrue, ifLeftStick.enter);
+            ConnectControl(g, ifSeatedA.ifTrue, getSyncedA.enter);
+            ConnectControl(g, getSyncedA.exit, takeOwnA.enter);
+            ConnectControl(g, takeOwnA.exit, ifLeftStick.enter);
             ConnectControl(g, ifLeftStick.ifTrue, setMoveY.assign);
             ConnectControl(g, ifLeftStick.ifFalse, setTurnX.assign);
+
+            ConnectValue(g, selfUnit.self, getSyncedA.target);
+            ConnectValue(g, syncedTypeLit.output, getSyncedA.inputParameters[0]);
+            ConnectValue(g, getSyncedA.result, takeOwnA.target);
 
             ConnectValue(g, selfUnit.self, getSeatA.target);
             ConnectValue(g, seatTypeLit.output, getSeatA.inputParameters[0]);
@@ -298,9 +315,9 @@ namespace IronfallAltspace.Editor
             var getTransformC = Add(g, new GetMember(new Member(typeof(GameObject), "transform")), new Vector2(900, 1140));
             var getPosC = Add(g, new GetMember(new Member(typeof(Transform), "position")), new Vector2(1120, 1120));
             var getFwdC = Add(g, new GetMember(new Member(typeof(Transform), "forward")), new Vector2(1120, 1220));
-            var offsetLitC = Add(g, new Literal(typeof(Vector3), new Vector3(0f, 3.6f, 0f)), new Vector2(1120, 1320));
+            var offsetLitC = Add(g, new Literal(typeof(Vector3), new Vector3(0f, 15.0f, 0f)), new Vector2(1120, 1320));
             var cannonOrigin = Add(g, new Vector3Sum(), new Vector2(1340, 1160));
-            var maxDistLitC = Add(g, new Literal(typeof(float), 150f), new Vector2(1340, 1280));
+            var maxDistLitC = Add(g, new Literal(typeof(float), 260f), new Vector2(1340, 1280));
 
             var raycastMemberC = new Member(
                 typeof(Physics),
@@ -322,7 +339,7 @@ namespace IronfallAltspace.Editor
             var injectHitC = Add(g, new InjectJS(), new Vector2(2820, 880));
             var emptyRetHitC = Add(g, new Literal(typeof(string), ""), new Vector2(2620, 960));
 
-            var missDistLitC = Add(g, new Literal(typeof(float), 60f), new Vector2(1820, 1360));
+            var missDistLitC = Add(g, new Literal(typeof(float), 140f), new Vector2(1820, 1360));
             var mulFwdC = Add(g, new GenericMultiply(), new Vector2(2000, 1340));
             var missPtC = Add(g, new Vector3Sum(), new Vector2(2160, 1340));
             var emptyHitNameC = Add(g, new Literal(typeof(string), ""), new Vector2(2160, 1460));
@@ -380,7 +397,183 @@ namespace IronfallAltspace.Editor
         }
 
         // ---------------------------------------------------------------------
-        // 3. GauntletGateTrigger.asset
+        // 3. MechConsoleFire.asset (OnClick on in-cockpit [ FIRE CANNON ] button)
+        //    Finds parent Mech AudioSource & Rigidbody -> plays cannon -> raycasts -> InjectJS(onShot)
+        // ---------------------------------------------------------------------
+        private static void BuildMechConsoleFireGraph()
+        {
+            var asset = CreateOrResetGraph(MechConsoleFirePath, "MechConsoleFire");
+            var g = asset.graph;
+
+            var onClick = Add(g, new OnClick(), new Vector2(0, 0));
+            var selfUnit = Add(g, new This(), new Vector2(-240, 140));
+
+            var rbTypeLit = Add(g, new Literal(typeof(Type), typeof(Rigidbody)), new Vector2(-240, 260));
+            var getParentRb = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponentInParent", new[] { typeof(Type) })), new Vector2(220, 0));
+            var getMechGo = Add(g, new GetMember(new Member(typeof(Component), "gameObject")), new Vector2(460, 120));
+
+            var audioTypeLit = Add(g, new Literal(typeof(Type), typeof(AudioSource)), new Vector2(460, 240));
+            var getAudio = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponent", new[] { typeof(Type) })), new Vector2(680, 0));
+            var playAudio = Add(g, new InvokeMember(new Member(typeof(AudioSource), "Play", Type.EmptyTypes)), new Vector2(920, 0));
+
+            var getTransform = Add(g, new GetMember(new Member(typeof(GameObject), "transform")), new Vector2(680, 320));
+            var getPos = Add(g, new GetMember(new Member(typeof(Transform), "position")), new Vector2(900, 280));
+            var getFwd = Add(g, new GetMember(new Member(typeof(Transform), "forward")), new Vector2(900, 380));
+            var offsetLit = Add(g, new Literal(typeof(Vector3), new Vector3(0f, 15.0f, 0f)), new Vector2(900, 480));
+            var cannonOrigin = Add(g, new Vector3Sum(), new Vector2(1140, 320));
+            var maxDistLit = Add(g, new Literal(typeof(float), 260f), new Vector2(1140, 440));
+
+            var raycastMember = new Member(
+                typeof(Physics),
+                "Raycast",
+                new[] { typeof(Vector3), typeof(Vector3), typeof(RaycastHit).MakeByRefType(), typeof(float) }
+            );
+            var raycast = Add(g, new InvokeMember(raycastMember), new Vector2(1340, 0));
+            var branchHit = Add(g, new If(), new Vector2(1580, 0));
+
+            var litWeapon = Add(g, new Literal(typeof(string), "titan_cannon"), new Vector2(1360, 560));
+            var litTrueStr = Add(g, new Literal(typeof(string), "true"), new Vector2(1360, 640));
+
+            var getHitPt = Add(g, new GetMember(new Member(typeof(RaycastHit), "point")), new Vector2(1620, 200));
+            var getHitCol = Add(g, new GetMember(new Member(typeof(RaycastHit), "collider")), new Vector2(1620, 320));
+            var getHitName = Add(g, new GetMember(new Member(typeof(Collider), "name")), new Vector2(1840, 320));
+            var hitCoords = WirePointToCmString(g, getHitPt.value, new Vector2(1860, 120));
+            var hitJs = WireOnShotJsFormat(g, litWeapon.output, getHitName.value, hitCoords, litTrueStr.output, new Vector2(2340, 120));
+            var injectHit = Add(g, new InjectJS(), new Vector2(2620, -40));
+            var emptyRetHit = Add(g, new Literal(typeof(string), ""), new Vector2(2420, 40));
+
+            var missDistLit = Add(g, new Literal(typeof(float), 140f), new Vector2(1620, 460));
+            var mulFwd = Add(g, new GenericMultiply(), new Vector2(1800, 440));
+            var missPt = Add(g, new Vector3Sum(), new Vector2(1960, 440));
+            var emptyHitName = Add(g, new Literal(typeof(string), ""), new Vector2(1960, 560));
+            var missCoords = WirePointToCmString(g, missPt.sum, new Vector2(2120, 440));
+            var missJs = WireOnShotJsFormat(g, litWeapon.output, emptyHitName.output, missCoords, litTrueStr.output, new Vector2(2340, 440));
+            var injectMiss = Add(g, new InjectJS(), new Vector2(2620, 240));
+            var emptyRetMiss = Add(g, new Literal(typeof(string), ""), new Vector2(2420, 320));
+
+            ConnectControl(g, onClick.trigger, getParentRb.enter);
+            ConnectControl(g, getParentRb.exit, getAudio.enter);
+            ConnectControl(g, getAudio.exit, playAudio.enter);
+            ConnectControl(g, playAudio.exit, raycast.enter);
+            ConnectControl(g, raycast.exit, branchHit.enter);
+            ConnectControl(g, branchHit.ifTrue, injectHit.inputTrigger);
+            ConnectControl(g, branchHit.ifFalse, injectMiss.inputTrigger);
+
+            ConnectValue(g, selfUnit.self, getParentRb.target);
+            ConnectValue(g, rbTypeLit.output, getParentRb.inputParameters[0]);
+            ConnectValue(g, getParentRb.result, getMechGo.target);
+
+            ConnectValue(g, getMechGo.value, getAudio.target);
+            ConnectValue(g, audioTypeLit.output, getAudio.inputParameters[0]);
+            ConnectValue(g, getAudio.result, playAudio.target);
+
+            ConnectValue(g, getMechGo.value, getTransform.target);
+            ConnectValue(g, getTransform.value, getPos.target);
+            ConnectValue(g, getTransform.value, getFwd.target);
+            ConnectValue(g, getPos.value, cannonOrigin.multiInputs[0]);
+            ConnectValue(g, offsetLit.output, cannonOrigin.multiInputs[1]);
+
+            ConnectValue(g, cannonOrigin.sum, raycast.inputParameters[0]);
+            ConnectValue(g, getFwd.value, raycast.inputParameters[1]);
+            ConnectValue(g, maxDistLit.output, raycast.inputParameters[3]);
+            ConnectValue(g, raycast.result, branchHit.condition);
+
+            ConnectValue(g, raycast.outputParameters[2], getHitPt.target);
+            ConnectValue(g, raycast.outputParameters[2], getHitCol.target);
+            ConnectValue(g, getHitCol.value, getHitName.target);
+
+            ConnectValue(g, hitJs, injectHit.jsCode);
+            ConnectValue(g, emptyRetHit.output, injectHit.returnId);
+
+            ConnectValue(g, getFwd.value, mulFwd.a);
+            ConnectValue(g, missDistLit.output, mulFwd.b);
+            ConnectValue(g, cannonOrigin.sum, missPt.multiInputs[0]);
+            ConnectValue(g, mulFwd.product, missPt.multiInputs[1]);
+
+            ConnectValue(g, missJs, injectMiss.jsCode);
+            ConnectValue(g, emptyRetMiss.output, injectMiss.returnId);
+
+            SaveGraphAsset(asset);
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. MechConsoleBoost.asset (OnClick on in-cockpit [ THRUST BOOST ] button)
+        //    Takes BSSyncedObject ownership and applies forward Jaeger thruster surge!
+        // ---------------------------------------------------------------------
+        private static void BuildMechConsoleBoostGraph()
+        {
+            var asset = CreateOrResetGraph(MechConsoleBoostPath, "MechConsoleBoost");
+            var g = asset.graph;
+
+            var onClick = Add(g, new OnClick(), new Vector2(0, 0));
+            var selfUnit = Add(g, new This(), new Vector2(-240, 140));
+
+            var rbTypeLit = Add(g, new Literal(typeof(Type), typeof(Rigidbody)), new Vector2(-240, 260));
+            var getParentRb = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponentInParent", new[] { typeof(Type) })), new Vector2(220, 0));
+            var getMechGo = Add(g, new GetMember(new Member(typeof(Component), "gameObject")), new Vector2(460, 120));
+
+            var syncedTypeLit = Add(g, new Literal(typeof(Type), typeof(BSSyncedObject)), new Vector2(460, 240));
+            var getSynced = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponent", new[] { typeof(Type) })), new Vector2(680, 0));
+            var takeOwn = Add(g, new InvokeMember(new Member(typeof(BSSyncedObject), "_TakeOwnership", Type.EmptyTypes)), new Vector2(920, 0));
+
+            var getTransform = Add(g, new GetMember(new Member(typeof(GameObject), "transform")), new Vector2(680, 320));
+            var getFwd = Add(g, new GetMember(new Member(typeof(Transform), "forward")), new Vector2(900, 320));
+            var boostForceLit = Add(g, new Literal(typeof(float), 64000f), new Vector2(900, 420));
+            var forceVec = Add(g, new GenericMultiply(), new Vector2(1140, 340));
+            var addForce = Add(g, new InvokeMember(new Member(typeof(Rigidbody), "AddForce", new[] { typeof(Vector3) })), new Vector2(1240, 0));
+
+            ConnectControl(g, onClick.trigger, getParentRb.enter);
+            ConnectControl(g, getParentRb.exit, getSynced.enter);
+            ConnectControl(g, getSynced.exit, takeOwn.enter);
+            ConnectControl(g, takeOwn.exit, addForce.enter);
+
+            ConnectValue(g, selfUnit.self, getParentRb.target);
+            ConnectValue(g, rbTypeLit.output, getParentRb.inputParameters[0]);
+            ConnectValue(g, getParentRb.result, getMechGo.target);
+
+            ConnectValue(g, getMechGo.value, getSynced.target);
+            ConnectValue(g, syncedTypeLit.output, getSynced.inputParameters[0]);
+            ConnectValue(g, getSynced.result, takeOwn.target);
+
+            ConnectValue(g, getMechGo.value, getTransform.target);
+            ConnectValue(g, getTransform.value, getFwd.target);
+            ConnectValue(g, getFwd.value, forceVec.a);
+            ConnectValue(g, boostForceLit.output, forceVec.b);
+
+            ConnectValue(g, getParentRb.result, addForce.target);
+            ConnectValue(g, forceVec.product, addForce.inputParameters[0]);
+
+            SaveGraphAsset(asset);
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. MechConsoleEject.asset (OnClick on in-cockpit [ EJECT TO DECK ] button)
+        //    Calls BSSeat._Stand() on parent CockpitSeat to dismount cleanly!
+        // ---------------------------------------------------------------------
+        private static void BuildMechConsoleEjectGraph()
+        {
+            var asset = CreateOrResetGraph(MechConsoleEjectPath, "MechConsoleEject");
+            var g = asset.graph;
+
+            var onClick = Add(g, new OnClick(), new Vector2(0, 0));
+            var selfUnit = Add(g, new This(), new Vector2(-240, 140));
+
+            var seatTypeLit = Add(g, new Literal(typeof(Type), typeof(BSSeat)), new Vector2(-240, 260));
+            var getParentSeat = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponentInParent", new[] { typeof(Type) })), new Vector2(220, 0));
+            var standSeat = Add(g, new InvokeMember(new Member(typeof(BSSeat), "_Stand", Type.EmptyTypes)), new Vector2(520, 0));
+
+            ConnectControl(g, onClick.trigger, getParentSeat.enter);
+            ConnectControl(g, getParentSeat.exit, standSeat.enter);
+
+            ConnectValue(g, selfUnit.self, getParentSeat.target);
+            ConnectValue(g, seatTypeLit.output, getParentSeat.inputParameters[0]);
+            ConnectValue(g, getParentSeat.result, standSeat.target);
+
+            SaveGraphAsset(asset);
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. GauntletGateTrigger.asset
         //    OnBanterTriggerEnter -> if (isUser && user.isLocal) -> InjectJS(window.__IRONFALL__.onGauntletGate(gateName))
         // ---------------------------------------------------------------------
         private static void BuildGauntletGateTriggerGraph()

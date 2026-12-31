@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using BS;
+using TMPro;
 using Unity.VisualScripting;
 using UnityEditor;
 using UnityEngine;
@@ -26,11 +27,11 @@ namespace IronfallAltspace.Editor
     }
 
     /// <summary>
-    /// Blender 5.3.1 Hard-Surface Mech Integrator for Frontier Mech Proving Grounds.
-    /// Instantiates the sculpted, beveled, Weighted-Normal FBX mechs from Assets/Models/Mechs/,
-    /// remaps their 6 named material slots (Armor_Primary, Armor_Secondary, Frame_Gunmetal,
-    /// Hydraulic_Chrome, Optic_Emissive, Brand_Decal) to our 1024x1024 Brand PBR materials,
-    /// and wires SDK BSSeat, BSObjectId, BSSyncedObject, spatial audio, and class-tuned VS graphs.
+    /// v10 Giant-Scale Pacific Rim Jaeger Integrator (10.5m / 11.8m / 13.0m) with Foolproof Ground-Level EMBARK!
+    /// - Scales Blender Jaeger FBXs to towering VR scale (10.5m Strider, 11.8m Vanguard, 13.0m Colossus, 11.0m Dummies)
+    /// - Positions BSSeat at Conn-Pod visor eye level (80% height, ~8.4–10.4m high)
+    /// - Places BSSeat's clickable non-trigger BoxCollider right at GROUND LEVEL in front of the Jaeger's feet
+    ///   (completely outside the solid CapsuleCollider!) paired with a glowing Holographic EMBARK Console + 3D TMP sign.
     /// </summary>
     public static class MechKitbashBuilder
     {
@@ -77,6 +78,9 @@ namespace IronfallAltspace.Editor
             return fallback;
         }
 
+        /// <summary>
+        /// Builds a monumental 18.5m-diameter illuminated Shatterdome Jaeger turntable launch pad.
+        /// </summary>
         public static GameObject BuildTurntablePad(
             Transform parent,
             string padName,
@@ -93,18 +97,18 @@ namespace IronfallAltspace.Editor
 
             if (lib.GravityTurntable != null)
             {
-                var ring = PlaceNormalizedMesh(pad.transform, "TurntableHardware", lib.GravityTurntable, new Vector3(0f, 0.18f, 0f), Vector3.zero, new Vector3(6.6f, 0.36f, 6.6f), steelMat, true);
+                var ring = PlaceNormalizedMesh(pad.transform, "TurntableHardware", lib.GravityTurntable, new Vector3(0f, 0.25f, 0f), Vector3.zero, new Vector3(19.6f, 0.50f, 19.6f), steelMat, true);
                 ring.isStatic = true;
             }
 
-            var deck = MakePrim(pad.transform, PrimitiveType.Cylinder, "BayDeckPlate", new Vector3(0f, 0.12f, 0f), Vector3.zero, new Vector3(5.8f, 0.12f, 5.8f), frameMat, true);
+            var deck = MakePrim(pad.transform, PrimitiveType.Cylinder, "BayDeckPlate", new Vector3(0f, 0.16f, 0f), Vector3.zero, new Vector3(18.5f, 0.16f, 18.5f), frameMat, true);
             deck.isStatic = true;
 
             for (int i = 0; i < 4; i++)
             {
                 float angle = i * 90f;
-                Vector3 offset = Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0.25f, 2.88f);
-                var trim = MakePrim(pad.transform, PrimitiveType.Cube, $"BayGlowRim_{i}", offset, new Vector3(0f, angle, 0f), new Vector3(2.4f, 0.06f, 0.14f), glowMat, false);
+                Vector3 offset = Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0.34f, 9.05f);
+                var trim = MakePrim(pad.transform, PrimitiveType.Cube, $"BayGlowRim_{i}", offset, new Vector3(0f, angle, 0f), new Vector3(7.4f, 0.10f, 0.26f), glowMat, false);
                 trim.isStatic = true;
             }
 
@@ -123,30 +127,39 @@ namespace IronfallAltspace.Editor
             AudioClip cannonClip,
             string callsign)
         {
-            float moveSpeed = mechClass == MechClass.LightStrider ? 11.0f : (mechClass == MechClass.HeavyColossus ? 6.0f : 8.5f);
-            float turnSpeed = mechClass == MechClass.LightStrider ? 110f : (mechClass == MechClass.HeavyColossus ? 55f : 80f);
+            float moveSpeed = mechClass == MechClass.LightStrider ? 22.0f : (mechClass == MechClass.HeavyColossus ? 13.0f : 17.0f);
+            float turnSpeed = mechClass == MechClass.LightStrider ? 95f : (mechClass == MechClass.HeavyColossus ? 55f : 75f);
             string weaponKind = mechClass == MechClass.LightStrider ? "mech_light" : (mechClass == MechClass.HeavyColossus ? "mech_heavy" : "mech_medium");
             string fbxName = mechClass == MechClass.LightStrider
                 ? "Mech_Light_Strider.fbx"
                 : (mechClass == MechClass.HeavyColossus ? "Mech_Heavy_Colossus.fbx" : "Mech_Medium_Vanguard.fbx");
-            float expectedHeight = mechClass == MechClass.LightStrider ? 5.4f : (mechClass == MechClass.HeavyColossus ? 6.5f : 6.0f);
+            string pilotLabel = mechClass == MechClass.LightStrider
+                ? "STRIDER"
+                : (mechClass == MechClass.HeavyColossus ? "COLOSSUS" : "VANGUARD");
+
+            // Skyscraper Pacific Rim VR Jaeger heights (7–8 stories tall! 20m / 23m / 26m)
+            // CRITICAL: root.transform.localScale stays Vector3.one so Conn-Pod Cockpit Interior stays 1:1 human VR hand scale!
+            float targetHeight = mechClass == MechClass.LightStrider ? 20.0f : (mechClass == MechClass.HeavyColossus ? 26.0f : 23.0f);
+            float baseHeight = mechClass == MechClass.LightStrider ? 5.4f : (mechClass == MechClass.HeavyColossus ? 6.5f : 6.0f);
+            float scaleFactor = targetHeight / baseHeight;
 
             var root = new GameObject(mechName);
             root.transform.SetParent(parent, false);
             root.transform.SetPositionAndRotation(worldPos, worldRot);
+            root.transform.localScale = Vector3.one;
             root.AddComponent<BSObjectId>();
 
             var rb = root.AddComponent<Rigidbody>();
-            rb.mass = mechClass == MechClass.HeavyColossus ? 360f : (mechClass == MechClass.LightStrider ? 180f : 250f);
-            rb.linearDamping = 2.6f;
-            rb.angularDamping = 4.2f;
+            rb.mass = mechClass == MechClass.HeavyColossus ? 520f : (mechClass == MechClass.LightStrider ? 280f : 380f);
+            rb.linearDamping = 2.4f;
+            rb.angularDamping = 4.0f;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
 
             var cap = root.AddComponent<CapsuleCollider>();
-            cap.center = new Vector3(0f, expectedHeight * 0.5f, 0f);
-            cap.radius = mechClass == MechClass.HeavyColossus ? 1.85f : (mechClass == MechClass.LightStrider ? 1.35f : 1.55f);
-            cap.height = expectedHeight;
+            cap.center = new Vector3(0f, targetHeight * 0.5f, 0f);
+            cap.radius = mechClass == MechClass.HeavyColossus ? 4.80f : (mechClass == MechClass.LightStrider ? 3.90f : 4.30f);
+            cap.height = targetHeight;
 
             var synced = root.AddComponent<BSSyncedObject>();
             var syncedSo = new SerializedObject(synced);
@@ -163,34 +176,48 @@ namespace IronfallAltspace.Editor
             audioSrc.clip = cannonClip;
             audioSrc.playOnAwake = false;
             audioSrc.spatialBlend = 1f;
-            audioSrc.minDistance = 4f;
-            audioSrc.maxDistance = 75f;
-            audioSrc.volume = 0.85f;
+            audioSrc.minDistance = 12f;
+            audioSrc.maxDistance = 200f;
+            audioSrc.volume = 0.90f;
 
-            // Instantiate Blender 5.3.1 hard-surface Mech FBX & remap all 6 named material slots!
-            var modelGo = InstantiateBlenderMech(root.transform, fbxName, palette);
+            // Instantiate Blender 5.3.1 Open-Cockpit Jaeger FBX at skyscraper scale & remap all 6 material slots
+            var modelGo = InstantiateBlenderMech(root.transform, fbxName, palette, scaleFactor);
             if (modelGo == null)
             {
                 Debug.LogError($"[MechKitbashBuilder] Failed to load Blender FBX: {MechModelsFolder}/{fbxName}");
             }
 
-            // SDK Cockpit Seat (Layer 5 UI, clickable from ground up to 9m!)
+            // =========================================================================
+            // FOOLPROOF "GET INTO THE ROBOT" + 1:1 HUMAN-SCALE CONN-POD COCKPIT (16–21m HIGH!):
+            // 1. CockpitSeat sits inside the open Conn-Pod cockpit bay (~81% height = 16.2m–21.1m high!)
+            // 2. Its clickable non-trigger BoxCollider (Layer 5 UI) sits at GROUND LEVEL (Z=8.4m)
+            //    right in front of the Jaeger's giant ankles (outside the solid CapsuleCollider!)
+            // 3. First-person Pilot Console Dashboard + Twin Joysticks + 3 Interactive Clickable Buttons
+            //    stay 1:1 human VR hand scale inside the 8-story open Conn-Pod!
+            // =========================================================================
+            float seatY = targetHeight * 0.81f;
+            float seatZ = 0.70f;
+            float embarkWorldZ = 8.40f;
+            float embarkCenterZ = embarkWorldZ - seatZ;
+
             var seatGo = new GameObject("CockpitSeat");
             seatGo.transform.SetParent(root.transform, false);
-            seatGo.transform.localPosition = new Vector3(0f, expectedHeight * 0.68f, 0.35f);
+            seatGo.transform.localPosition = new Vector3(0f, seatY, seatZ);
+            seatGo.transform.localScale = Vector3.one;
             seatGo.layer = LayerUI;
 
+            // NON-TRIGGER clickable BoxCollider right at ground level in front of the Jaeger's giant ankles!
             var seatClickCol = seatGo.AddComponent<BoxCollider>();
-            seatClickCol.isTrigger = true;
-            seatClickCol.size = new Vector3(2.8f, 3.8f, 2.8f);
-            seatClickCol.center = new Vector3(0f, -0.8f, 0.25f);
+            seatClickCol.isTrigger = false;
+            seatClickCol.center = new Vector3(0f, -seatY + 1.40f, embarkCenterZ);
+            seatClickCol.size = new Vector3(5.4f, 2.8f, 3.2f);
 
             var seat = seatGo.AddComponent<BSSeat>();
             var seatSo = new SerializedObject(seat);
             seatSo.FindProperty("unseatOnMove").boolValue = false;
             seatSo.FindProperty("unseatOnJump").boolValue = true;
             seatSo.FindProperty("useExitPosition").boolValue = true;
-            seatSo.FindProperty("exitPosition").vector3Value = new Vector3(0f, -expectedHeight * 0.55f, 3.8f);
+            seatSo.FindProperty("exitPosition").vector3Value = new Vector3(0f, -seatY + 0.4f, embarkCenterZ + 2.2f);
             seatSo.FindProperty("viewMode").enumValueIndex = (int)SeatViewMode.UprightFollowYaw;
             seatSo.ApplyModifiedPropertiesWithoutUndo();
 
@@ -201,10 +228,17 @@ namespace IronfallAltspace.Editor
                 var rangeProp = prSo.FindProperty("range") ?? prSo.FindProperty("maxRange") ?? prSo.FindProperty("pointerRange");
                 if (rangeProp != null)
                 {
-                    rangeProp.floatValue = 9f;
+                    rangeProp.floatValue = 35f;
                     prSo.ApplyModifiedPropertiesWithoutUndo();
                 }
             }
+
+            // Build 1:1 Human-Scale First-Person Conn-Pod Cockpit Interior
+            string classToken = mechClass == MechClass.LightStrider ? "Light" : (mechClass == MechClass.HeavyColossus ? "Heavy" : "Medium");
+            BuildConnPodCockpitInterior(seatGo.transform, classToken, pilotLabel, callsign, palette);
+
+            // Visual Ground-Level Glowing EMBARK Pad + Human-Scale Safety Railings & Service Crates for awe-inspiring scale!
+            BuildEmbarkConsoleVisual(root.transform, new Vector3(0f, 0f, embarkWorldZ), pilotLabel, targetHeight, palette.Frame, palette.Emissive);
 
             // Class-tuned Visual Scripting Variables & Machine
             var vars = root.AddComponent<Variables>();
@@ -224,6 +258,187 @@ namespace IronfallAltspace.Editor
             return root;
         }
 
+        private static void BuildConnPodCockpitInterior(Transform seatRoot, string classToken, string pilotLabel, string callsign, MechBrandPalette palette)
+        {
+            var interior = new GameObject("ConnPodCockpitInterior");
+            interior.transform.SetParent(seatRoot, false);
+            interior.transform.localPosition = Vector3.zero;
+            interior.transform.localRotation = Quaternion.identity;
+
+            var fireGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechConsoleFirePath);
+            var boostGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechConsoleBoostPath);
+            var ejectGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechConsoleEjectPath);
+
+            // 1. Angled Pilot Instrument Console Dashboard (0.76m forward, -0.34m below eye level, tilted 25° toward pilot)
+            var dash = new GameObject("PilotConsoleDashboard");
+            dash.transform.SetParent(interior.transform, false);
+            dash.transform.localPosition = new Vector3(0f, -0.34f, 0.78f);
+            dash.transform.localRotation = Quaternion.Euler(-25f, 0f, 0f);
+
+            MakePrim(dash.transform, PrimitiveType.Cube, "DashMainDeck", Vector3.zero, Vector3.zero, new Vector3(1.56f, 0.14f, 0.44f), palette.Frame, false);
+            MakePrim(dash.transform, PrimitiveType.Cube, "DashFrontGlowTrim", new Vector3(0f, 0.08f, 0.20f), Vector3.zero, new Vector3(1.58f, 0.03f, 0.04f), palette.Emissive, false);
+            MakePrim(dash.transform, PrimitiveType.Cube, "DashRearTrim", new Vector3(0f, 0.08f, -0.20f), Vector3.zero, new Vector3(1.54f, 0.025f, 0.03f), palette.HydraulicChrome, false);
+
+            // Reactor Core Telemetry Bars (left & right dashboard wing gauges)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                string tag = side < 0 ? "L" : "R";
+                MakePrim(dash.transform, PrimitiveType.Cube, $"DashWing_{tag}", new Vector3(side * 0.92f, 0.03f, -0.14f), new Vector3(0f, side * -28f, 0f), new Vector3(0.42f, 0.12f, 0.36f), palette.Frame, false);
+                for (int b = 0; b < 4; b++)
+                {
+                    float barH = 0.04f + b * 0.015f;
+                    MakePrim(dash.transform, PrimitiveType.Cube, $"ReactorBar_{tag}_{b}", new Vector3(side * (0.80f + b * 0.06f), 0.10f, -0.12f), Vector3.zero, new Vector3(0.035f, barH, 0.12f), palette.Emissive, false);
+                }
+            }
+
+            // 3 Interactive Clickable Cockpit Console Buttons (Layer 5 UI, BoxCollider, BSObjectId, TMP label + VS Graph)
+            BuildCockpitConsoleButton(
+                dash.transform,
+                $"MechConsole_{classToken}_Fire",
+                new Vector3(-0.46f, 0.10f, 0.02f),
+                "[ FIRE CANNON ]",
+                new Color(1.0f, 0.36f, 0.18f, 1f),
+                palette.Frame,
+                palette.Emissive,
+                fireGraph);
+
+            BuildCockpitConsoleButton(
+                dash.transform,
+                $"MechConsole_{classToken}_Boost",
+                new Vector3(0.00f, 0.10f, 0.02f),
+                "[ THRUST BOOST ]",
+                new Color(0.16f, 0.90f, 1.0f, 1f),
+                palette.Frame,
+                palette.Emissive,
+                boostGraph);
+
+            BuildCockpitConsoleButton(
+                dash.transform,
+                $"MechConsole_{classToken}_Eject",
+                new Vector3(0.46f, 0.10f, 0.02f),
+                "[ EJECT TO DECK ]",
+                new Color(1.0f, 0.78f, 0.22f, 1f),
+                palette.Frame,
+                palette.Emissive,
+                ejectGraph);
+
+            // 2. Twin Pilot Control Joysticks / Hand Grips (flanking outside the 3 console buttons so all buttons are 100% clear!)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                string tag = side < 0 ? "L" : "R";
+                var stick = new GameObject($"PilotJoystick_{tag}");
+                stick.transform.SetParent(interior.transform, false);
+                stick.transform.localPosition = new Vector3(side * 0.74f, -0.36f, 0.54f);
+
+                MakePrim(stick.transform, PrimitiveType.Cylinder, "GimbalBase", Vector3.zero, Vector3.zero, new Vector3(0.12f, 0.03f, 0.12f), palette.HydraulicChrome, false);
+                MakePrim(stick.transform, PrimitiveType.Cylinder, "StickShaft", new Vector3(0f, 0.11f, 0.02f), new Vector3(12f, 0f, side * -8f), new Vector3(0.038f, 0.12f, 0.038f), palette.Frame, false);
+                MakePrim(stick.transform, PrimitiveType.Cube, "GripHead", new Vector3(side * 0.015f, 0.21f, 0.05f), new Vector3(16f, 0f, 0f), new Vector3(0.068f, 0.075f, 0.075f), palette.Armor, false);
+                MakePrim(stick.transform, PrimitiveType.Cube, "TriggerGlow", new Vector3(side * 0.015f, 0.22f, 0.09f), Vector3.zero, new Vector3(0.04f, 0.035f, 0.025f), palette.Emissive, false);
+            }
+
+            // 3. Panoramic Upper Visor HUD Frame & Side A-Pillar Canopy Struts (wide clear center sightline!)
+            MakePrim(interior.transform, PrimitiveType.Cube, "VisorTopBar", new Vector3(0f, 0.55f, 0.96f), new Vector3(8f, 0f, 0f), new Vector3(1.86f, 0.17f, 0.10f), palette.Frame, false);
+            MakePrim(interior.transform, PrimitiveType.Cube, "VisorTopGlow", new Vector3(0f, 0.455f, 0.94f), Vector3.zero, new Vector3(1.78f, 0.025f, 0.04f), palette.Emissive, false);
+            MakePrim(interior.transform, PrimitiveType.Cube, "VisorPillar_L", new Vector3(-0.92f, 0.08f, 0.90f), new Vector3(6f, 0f, -6f), new Vector3(0.08f, 0.96f, 0.10f), palette.Frame, false);
+            MakePrim(interior.transform, PrimitiveType.Cube, "VisorPillar_R", new Vector3(0.92f, 0.08f, 0.90f), new Vector3(6f, 0f, 6f), new Vector3(0.08f, 0.96f, 0.10f), palette.Frame, false);
+
+            var hudTxtGo = new GameObject("VisorHudLabelTMP");
+            hudTxtGo.transform.SetParent(interior.transform, false);
+            hudTxtGo.transform.localPosition = new Vector3(0f, 0.545f, 0.90f);
+            hudTxtGo.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
+            var hudTmp = hudTxtGo.AddComponent<TextMeshPro>();
+            hudTmp.text = $"{callsign} {pilotLabel} CONN-POD ONLINE\nL-STICK: DRIVE   |   R-TRIGGER: FIRE   |   JUMP: EJECT";
+            hudTmp.fontSize = 0.36f;
+            hudTmp.fontStyle = FontStyles.Bold;
+            hudTmp.alignment = TextAlignmentOptions.Center;
+            hudTmp.color = new Color(0.75f, 0.97f, 1.0f, 1f);
+            hudTmp.rectTransform.sizeDelta = new Vector2(1.72f, 0.14f);
+        }
+
+        private static void BuildCockpitConsoleButton(
+            Transform dashParent,
+            string buttonName,
+            Vector3 localPos,
+            string labelText,
+            Color textColor,
+            Material frameMat,
+            Material glowMat,
+            ScriptGraphAsset clickGraph)
+        {
+            var btn = new GameObject(buttonName);
+            btn.transform.SetParent(dashParent, false);
+            btn.transform.localPosition = localPos;
+            btn.layer = LayerUI;
+            btn.AddComponent<BSObjectId>();
+
+            var col = btn.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 0.02f, 0f);
+            col.size = new Vector3(0.40f, 0.10f, 0.22f);
+
+            MakePrim(btn.transform, PrimitiveType.Cube, "BtnBase", Vector3.zero, Vector3.zero, new Vector3(0.38f, 0.05f, 0.19f), frameMat, false);
+            MakePrim(btn.transform, PrimitiveType.Cube, "BtnRimGlow", new Vector3(0f, 0.026f, 0.085f), Vector3.zero, new Vector3(0.38f, 0.015f, 0.025f), glowMat, false);
+
+            var txtGo = new GameObject("BtnLabelTMP");
+            txtGo.transform.SetParent(btn.transform, false);
+            txtGo.transform.localPosition = new Vector3(0f, 0.032f, 0f);
+            txtGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var tmp = txtGo.AddComponent<TextMeshPro>();
+            tmp.text = labelText;
+            tmp.fontSize = 0.34f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = textColor;
+            tmp.rectTransform.sizeDelta = new Vector2(0.36f, 0.16f);
+
+            if (clickGraph != null)
+            {
+                var sm = btn.AddComponent<ScriptMachine>();
+                sm.nest.SwitchToMacro(clickGraph);
+            }
+        }
+
+        private static void BuildEmbarkConsoleVisual(Transform mechRoot, Vector3 localPos, string pilotLabel, float heightM, Material frameMat, Material glowMat)
+        {
+            var embark = new GameObject("EmbarkConsoleVisual");
+            embark.transform.SetParent(mechRoot, false);
+            embark.transform.localPosition = localPos;
+
+            // Glowing floor landing pad chevron right where the player walks up
+            MakePrim(embark.transform, PrimitiveType.Cube, "EmbarkPadBase", new Vector3(0f, 0.04f, 0f), Vector3.zero, new Vector3(3.8f, 0.08f, 2.0f), frameMat, false);
+            MakePrim(embark.transform, PrimitiveType.Cube, "EmbarkPadGlowF", new Vector3(0f, 0.09f, 0.96f), Vector3.zero, new Vector3(3.8f, 0.05f, 0.14f), glowMat, false);
+            MakePrim(embark.transform, PrimitiveType.Cube, "EmbarkPadGlowB", new Vector3(0f, 0.09f, -0.96f), Vector3.zero, new Vector3(3.8f, 0.05f, 0.14f), glowMat, false);
+
+            // Waist-high angled boarding kiosk pedestal + glowing display frame
+            MakePrim(embark.transform, PrimitiveType.Cube, "KioskPillarL", new Vector3(-1.35f, 0.72f, 0f), Vector3.zero, new Vector3(0.18f, 1.44f, 0.22f), frameMat, false);
+            MakePrim(embark.transform, PrimitiveType.Cube, "KioskPillarR", new Vector3(1.35f, 0.72f, 0f), Vector3.zero, new Vector3(0.18f, 1.44f, 0.22f), frameMat, false);
+            MakePrim(embark.transform, PrimitiveType.Cube, "KioskSignBoard", new Vector3(0f, 1.70f, 0f), new Vector3(-12f, 0f, 0f), new Vector3(3.5f, 1.04f, 0.12f), frameMat, false);
+            MakePrim(embark.transform, PrimitiveType.Cube, "KioskTopGlow", new Vector3(0f, 2.24f, 0.05f), Vector3.zero, new Vector3(3.56f, 0.09f, 0.16f), glowMat, false);
+
+            // Crisp 3D TextMeshPro EMBARK sign facing outward (+Z) toward approaching players
+            var txtGo = new GameObject("EmbarkLabelTMP");
+            txtGo.transform.SetParent(embark.transform, false);
+            txtGo.transform.localPosition = new Vector3(0f, 1.70f, 0.10f);
+            txtGo.transform.localRotation = Quaternion.Euler(12f, 180f, 0f);
+            var tmp = txtGo.AddComponent<TextMeshPro>();
+            tmp.text = $"[ CLICK TO EMBARK — LIFT TO CONN-POD ]\nPILOT {pilotLabel} ({heightM:0}m JAEGER)";
+            tmp.fontSize = 1.75f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+            tmp.rectTransform.sizeDelta = new Vector2(3.3f, 0.90f);
+
+            // Human-scale 1.1m safety railings & service crates flanking the Embark Pad so players immediately feel the 8-story scale!
+            for (int side = -1; side <= 1; side += 2)
+            {
+                string tag = side < 0 ? "L" : "R";
+                MakePrim(embark.transform, PrimitiveType.Cube, $"EmbarkRailTop_{tag}", new Vector3(side * 2.55f, 1.05f, -0.35f), Vector3.zero, new Vector3(0.08f, 0.08f, 2.6f), glowMat, false);
+                MakePrim(embark.transform, PrimitiveType.Cube, $"EmbarkRailPostF_{tag}", new Vector3(side * 2.55f, 0.55f, 0.85f), Vector3.zero, new Vector3(0.09f, 1.10f, 0.09f), frameMat, false);
+                MakePrim(embark.transform, PrimitiveType.Cube, $"EmbarkRailPostB_{tag}", new Vector3(side * 2.55f, 0.55f, -1.55f), Vector3.zero, new Vector3(0.09f, 1.10f, 0.09f), frameMat, false);
+                MakePrim(embark.transform, PrimitiveType.Cube, $"ServiceCrate_{tag}", new Vector3(side * 3.55f, 0.48f, -0.80f), new Vector3(0f, side * 14f, 0f), new Vector3(1.15f, 0.96f, 0.85f), frameMat, false);
+            }
+        }
+
         public static GameObject BuildArmoredMechDummy(
             Transform parent,
             string dummyName,
@@ -231,29 +446,33 @@ namespace IronfallAltspace.Editor
             Quaternion worldRot,
             RideMeshLibrary lib,
             MechBrandPalette palette,
-            string fbxName)
+            string fbxName,
+            float targetHeight = 22.0f)
         {
+            float baseHeight = fbxName.IndexOf("Strider", StringComparison.OrdinalIgnoreCase) >= 0 ? 5.4f : 6.0f;
+            float scaleFactor = targetHeight / baseHeight;
+
             var root = new GameObject(dummyName);
             root.transform.SetParent(parent, false);
             root.transform.SetPositionAndRotation(worldPos, worldRot);
             root.AddComponent<BSObjectId>();
 
             var col = root.AddComponent<BoxCollider>();
-            col.center = new Vector3(0f, 2.8f, 0f);
-            col.size = new Vector3(3.2f, 5.6f, 2.6f);
+            col.center = new Vector3(0f, targetHeight * 0.5f, 0f);
+            col.size = new Vector3(9.6f, targetHeight, 8.0f);
             col.isTrigger = false;
 
             if (lib.GravityTurntable != null)
-                PlaceNormalizedMesh(root.transform, "TargetPedestal", lib.GravityTurntable, new Vector3(0f, 0.22f, 0f), Vector3.zero, new Vector3(4.2f, 0.44f, 4.2f), palette.Frame, false);
+                PlaceNormalizedMesh(root.transform, "TargetPedestal", lib.GravityTurntable, new Vector3(0f, 0.35f, 0f), Vector3.zero, new Vector3(14.5f, 0.70f, 14.5f), palette.Frame, false);
 
-            var mechGo = InstantiateBlenderMech(root.transform, fbxName, palette);
+            var mechGo = InstantiateBlenderMech(root.transform, fbxName, palette, scaleFactor);
             if (mechGo != null)
-                mechGo.transform.localPosition = new Vector3(0f, 0.24f, 0f);
+                mechGo.transform.localPosition += new Vector3(0f, 0.38f, 0f);
 
             return root;
         }
 
-        private static GameObject InstantiateBlenderMech(Transform parent, string fbxFileName, MechBrandPalette palette)
+        private static GameObject InstantiateBlenderMech(Transform parent, string fbxFileName, MechBrandPalette palette, float scaleFactor)
         {
             string fbxPath = $"{MechModelsFolder}/{fbxFileName}";
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -264,13 +483,12 @@ namespace IronfallAltspace.Editor
             inst.name = Path.GetFileNameWithoutExtension(fbxFileName) + "_Model";
             inst.transform.localPosition = Vector3.zero;
             inst.transform.localRotation = Quaternion.identity;
-            inst.transform.localScale = Vector3.one;
+            inst.transform.localScale = Vector3.one * scaleFactor;
 
             foreach (var cam in inst.GetComponentsInChildren<Camera>(true)) Object.DestroyImmediate(cam);
             foreach (var al in inst.GetComponentsInChildren<AudioListener>(true)) Object.DestroyImmediate(al);
             foreach (var l in inst.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
 
-            // Remap all 6 named Blender material slots to our 1024x1024 Brand PBR + Chrome + Unlit Emissive materials
             int totalTris = 0;
             foreach (var mf in inst.GetComponentsInChildren<MeshFilter>(true))
             {
@@ -288,7 +506,7 @@ namespace IronfallAltspace.Editor
                 mr.sharedMaterials = mapped;
             }
 
-            // Ensure feet rest cleanly at local Y = 0 on the turntable pad
+            // Ground feet cleanly at parent's Y = 0
             float minY = float.MaxValue;
             foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
             {
@@ -301,7 +519,7 @@ namespace IronfallAltspace.Editor
                     inst.transform.position += new Vector3(0f, worldDelta, 0f);
             }
 
-            Debug.Log($"[MechKitbashBuilder] Instantiated Blender FBX '{fbxFileName}' ({totalTris} tris) on '{parent.name}'");
+            Debug.Log($"[MechKitbashBuilder] Instantiated Giant Jaeger '{fbxFileName}' (scale={scaleFactor:0.00}x, {totalTris} tris) on '{parent.name}'");
             return inst;
         }
 

@@ -1043,6 +1043,23 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       medium: "MechPad_Medium",
       heavy: "MechPad_Heavy"
     },
+    mechConsoles: {
+      light: {
+        fire: "MechConsole_Light_Fire",
+        boost: "MechConsole_Light_Boost",
+        eject: "MechConsole_Light_Eject"
+      },
+      medium: {
+        fire: "MechConsole_Medium_Fire",
+        boost: "MechConsole_Medium_Boost",
+        eject: "MechConsole_Medium_Eject"
+      },
+      heavy: {
+        fire: "MechConsole_Heavy_Fire",
+        boost: "MechConsole_Heavy_Boost",
+        eject: "MechConsole_Heavy_Eject"
+      }
+    },
     racks: {
       militia: "Rack_Militia",
       apex: "Rack_Apex"
@@ -1233,6 +1250,44 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       coreName: "Smart Core"
     }
   };
+  var MECH_CONSOLE_SPECS = {
+    light: {
+      weight: "light",
+      mechClass: "strider",
+      weaponKind: "mech_light",
+      sceneId: SCENE_IDS.mechs.strider,
+      dashImpulse: MECH_SPECS.strider.dashImpulse
+    },
+    medium: {
+      weight: "medium",
+      mechClass: "vanguard",
+      weaponKind: "mech_medium",
+      sceneId: SCENE_IDS.mechs.vanguard,
+      dashImpulse: MECH_SPECS.vanguard.dashImpulse
+    },
+    heavy: {
+      weight: "heavy",
+      mechClass: "colossus",
+      weaponKind: "mech_heavy",
+      sceneId: SCENE_IDS.mechs.colossus,
+      dashImpulse: MECH_SPECS.colossus.dashImpulse
+    }
+  };
+  function selectNextLiveRangeTarget(state) {
+    const priorityOrder = [
+      "ArmoredMechDummy_1",
+      "ArmoredMechDummy_2",
+      "RangeTarget_25m",
+      "RangeTarget_50m",
+      "RangeTarget_75m",
+      ...SCENE_IDS.targetDrones
+    ];
+    for (const id of priorityOrder) {
+      if (state.drones?.[id]?.alive) return id;
+    }
+    return null;
+  }
+  __name(selectNextLiveRangeTarget, "selectNextLiveRangeTarget");
   var WEAPON_DAMAGE = {
     carbine: 35,
     smg: 25,
@@ -3049,6 +3104,40 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         }
         return res;
       }, "onGauntletGate"),
+      onConsoleAction: /* @__PURE__ */ __name(async (weight, action) => {
+        const spec = MECH_CONSOLE_SPECS[weight];
+        const capWeight = weight.charAt(0).toUpperCase() + weight.slice(1);
+        if (action === "fire") {
+          const targetId = selectNextLiveRangeTarget(match) ?? "";
+          const res = await api.onShot(spec.weaponKind, targetId, 2e3, 450, 0, true);
+          await scene.SendToVisualScripting?.(`MechConsole_${capWeight}_Fire`, {
+            weight,
+            weapon: spec.weaponKind,
+            targetId
+          }).catch(() => void 0);
+          return { action, weight, targetId, result: res };
+        }
+        if (action === "boost") {
+          const mechObj = await scene.Find(spec.sceneId);
+          const rb = mechObj?.GetComponent(BS.CT.Rigidbody);
+          if (rb) {
+            rb.velocity = new BS.Vector3(spec.dashImpulse, 0, 0);
+          }
+          await scene.SendToVisualScripting?.(`MechConsole_${capWeight}_Boost`, {
+            weight,
+            impulse: spec.dashImpulse
+          }).catch(() => void 0);
+          await scene.ShowToast?.(`THRUST BOOST ENGAGED (${spec.mechClass.toUpperCase()})`).catch(() => void 0);
+          return { action, weight, impulse: spec.dashImpulse };
+        }
+        const p = ensurePlayer(match, meUid, meName);
+        ejectFromTitan(p);
+        await persistMatch();
+        await scene.SendToVisualScripting?.(`MechConsole_${capWeight}_Eject`, { weight }).catch(() => void 0);
+        await scene.TeleportTo?.(new BS.Vector3(-16, 1.2, -10), 90, true).catch(() => void 0);
+        await scene.ShowToast?.("EJECTED TO PROVING GROUNDS DECK").catch(() => void 0);
+        return { action, weight, ejected: true };
+      }, "onConsoleAction"),
       finishGauntlet: /* @__PURE__ */ __name(async (elapsedSec) => {
         const score = completeGauntlet(match, elapsedSec);
         await store.write(
@@ -3089,6 +3178,20 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         return checks;
       }, "runQa")
     };
+    const consoleWeights = ["light", "medium", "heavy"];
+    const consoleActions = ["fire", "boost", "eject"];
+    await Promise.all(
+      consoleWeights.flatMap(
+        (weight) => consoleActions.map(async (action) => {
+          const objId = SCENE_IDS.mechConsoles[weight][action];
+          const btnObj = await scene.Find(objId);
+          if (!btnObj) return;
+          btnObj.On("click", () => {
+            void api.onConsoleAction(weight, action);
+          });
+        })
+      )
+    );
     globalThis.__IRONFALL__ = api;
     queueSceneWork(syncSceneVisuals);
     console.info(

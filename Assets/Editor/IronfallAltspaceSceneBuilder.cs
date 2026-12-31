@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using BS;
+using TMPro;
 using Unity.VisualScripting;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -13,15 +14,15 @@ using Object = UnityEngine.Object;
 namespace IronfallAltspace.Editor
 {
     /// <summary>
-    /// Editor-only scene generator for the AltspaceVR (SideQuest Creator SDK 4.0.50)
-    /// Frontier Foundry Battlefield & Mech Proving Grounds (Ironfall Arena).
-    /// Hard rules:
-    /// - Zero custom runtime C# scripts
-    /// - Zero scene Cameras drawing to screen and zero AudioListeners (supplied by Altspace client)
-    /// - URP-only 1024x1024 PBR Arena & Brand materials (zero Default-Material, zero flat gray planes)
-    /// - Solid standable floor colliders beneath every Spawn anchor (passes SpawnFloorCheck)
-    /// - Named objects matching page/src/sceneIds.ts for BS Object Id binding
-    /// - Allow-listed Visual Scripting graphs in Assets/Graphs/ (passes ValidateVisualScripting)
+    /// v10 VR Playtest Overhaul — Coherent Frontier Foundry Proving Grounds with Giant 10.5–13.0m Jaegers:
+    /// - Spawn Arrival Deck (Z=-40, X=0, facing +Z): 100% unobstructed sightline into the 44m-wide open Proving Grounds!
+    /// - Spawn Left/Right Flanks (angled inward): Armory + Brand Console (left), Telemetry Scoreboard (right)
+    /// - West Jaeger Hangar Wing (X=-26, Z=-20/-4/+12, facing +X East): 3 towering 10.5m–13.0m Jaegers on 9.5m turntables
+    ///   with glowing ground-level CLICK TO EMBARK pads and overhead bay signs
+    /// - Open Central Driving Floor (X=-14..+14): 28m-wide unobstructed driving highway with 18.5m overhead clearance
+    /// - East & North Live Firing Range (X=+16..+32): 25m/50m/75m lanes, 2 towering 11m Crimson Jaeger Dummies,
+    ///   3 armored pop-up targets, 6 Attack Drones
+    /// - North Parkour & Pilot Gauntlet Wing (Z=+41): clearly separated with overhead TMP signage
     /// </summary>
     public static class IronfallAltspaceSceneBuilder
     {
@@ -42,19 +43,18 @@ namespace IronfallAltspace.Editor
             EnsureFolder("Assets/Materials");
             EnsureFolder("Assets/Graphs");
 
-            // 1. Generate 1024x1024 Arena PBR materials, Brand PBR materials, procedural meshes, audio, and VS graphs
+            // 1. Generate 1024x1024 Arena & Brand PBR materials, meshes, audio, and VS graphs
             IronfallArenaMaterials.GenerateAllArenaMaterials();
             IronfallBrandMaterials.GenerateAllBrandMaterials();
             InvokeStaticIfPresent("IronfallAltspace.Editor.IronfallMeshGenerator", "GenerateAllMeshes");
             InvokeStaticIfPresent("IronfallAltspace.Editor.IronfallAudioGenerator", "GenerateAllAudio");
             IronfallGameplayGraphBuilder.BuildAllGraphs();
 
-            // Apply SideQuest Creator SDK required Project Settings (.NET Standard 2.1, Linear, Single Scene)
             ApplyCreatorSdkProjectSettings();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Load 1024x1024 Studio PBR Arena Materials (zero flat gray surfaces!)
+            // Load 1024x1024 Studio PBR Arena Materials & scale UV tiling for the 220m × 220m Shatterdome
             var arenaMats = IronfallArenaMaterials.LoadArenaSet();
             var matDeck = arenaMats.FoundryDeckPlating;
             var matLane = arenaMats.TacticalConcreteLane;
@@ -62,8 +62,11 @@ namespace IronfallAltspace.Editor
             var matGrating = arenaMats.CatwalkGrating;
             var matHazard = arenaMats.HazardConcrete;
             var matSteel = arenaMats.WeatheredSteelTrim;
+            if (matDeck != null) matDeck.mainTextureScale = new Vector2(44f, 44f);
+            if (matLane != null) matLane.mainTextureScale = new Vector2(28f, 28f);
+            if (matBlastWall != null) matBlastWall.mainTextureScale = new Vector2(28f, 7f);
 
-            // Fallback, Chrome & Emissive Accent Materials
+            // Chrome, Fallback & Emissive Materials
             var matHull = SaveLitMat("Mat_HullSlate", Hex("#242932"), 0.62f, 0.48f);
             var matChrome = SaveLitMat("Mat_HydraulicChrome", Hex("#DCE3EC"), 0.96f, 0.90f);
             var matOlive = SaveLitMat("Mat_VanguardOlive", Hex("#4F6A56"), 0.55f, 0.56f);
@@ -78,30 +81,52 @@ namespace IronfallAltspace.Editor
 
             SetupGoldenHourAtmosphere();
 
-            // Load real V94_VIS_* ride meshes
             var rideLib = MechKitbashBuilder.LoadRideMeshLibrary();
 
-            // Root Arena Geometry (NO scene Camera, NO AudioListener — Altspace client provides both!)
+            // Root Arena Geometry (NO scene Camera, NO AudioListener)
             var arena = new GameObject("FrontierFoundryArena");
             arena.AddComponent<BSObjectId>();
 
-            // Main Standable Deck Floor (bolted steel diamond-tread plating beneath origin & every spawn!)
-            MakeBox(arena.transform, "MainDeckFloor", new Vector3(0f, -0.5f, 0f), new Vector3(104f, 1f, 104f), matDeck, true);
+            // Monumental 220m × 220m Standable Shatterdome Deck Floor (solid BoxCollider beneath origin & every spawn!)
+            MakeBox(arena.transform, "MainDeckFloor", new Vector3(0f, -0.5f, 0f), new Vector3(220f, 1f, 220f), matDeck, true);
 
             // =========================================================================
-            // 1. PERIMETER FORTRESS, BLAST BUTTRESSES, SILOS, PIPE BRIDGES & SKYLINE
+            // 1. 36m PERIMETER SHATTERDOME FORTRESS, 44m SILOS, 34m CRANE GANTRIES & SKYLINE
             // =========================================================================
-            BuildPerimeterFortressAndSkyline(arena.transform, matBlastWall, matSteel, matHazard, matGrating, matCyanGlow, matOrangeGlow, matAmberGlow);
+            BuildPerimeterFortressAndSkyline(arena.transform, matBlastWall, matSteel, matHazard, matCyanGlow, matOrangeGlow, matAmberGlow);
 
             // =========================================================================
-            // 2. SOUTH MECH BAY (ZERO REGRESSION — 3 Approved Mechs, Turntables, Studio Lights)
+            // 2. GRAND SPAWN PILOT ARRIVAL PLAZA (Z=-84, X=0, ZERO BLOCKED CENTER VIEW!)
             // =========================================================================
-            var mechBay = new GameObject("MechBay");
+            var arrival = new GameObject("SpawnArrivalDeck");
+            arrival.transform.SetParent(arena.transform, false);
+
+            // Painted arrival plaza leading straight into the 110m-wide open Jaeger War Floor
+            MakeBox(arrival.transform, "ArrivalPadApron", new Vector3(0f, 0.04f, -80f), new Vector3(36f, 0.08f, 18f), matSteel, true);
+            MakeBox(arrival.transform, "ArrivalLeadLine_L", new Vector3(-9.5f, 0.09f, -72f), new Vector3(0.35f, 0.04f, 34f), matCyanGlow, false);
+            MakeBox(arrival.transform, "ArrivalLeadLine_R", new Vector3(9.5f, 0.09f, -72f), new Vector3(0.35f, 0.04f, 34f), matCyanGlow, false);
+
+            // Left Flank (X=-14, Z=-76, angled +32° inward): Human-scale Command Console + Pilot Weapon Rack + Overhead Sign
+            var weaponGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.PilotWeaponFirePath);
+            var carbineClip = LoadAudio("carbine.wav");
+            var launcherClip = LoadAudio("launcher.wav");
+
+            BuildGroundedConsoleBoard(arrival.transform, "Board_CommandConsole", new Vector3(-14f, 0f, -76f), Quaternion.Euler(0f, 32f, 0f), new Vector3(4.0f, 2.4f, 0.16f), matHull, matSteel, matCyanGlow);
+            BuildWeaponRack(arrival.transform, "Rack_Militia", new Vector3(-19.5f, 0f, -73f), Quaternion.Euler(0f, 42f, 0f), matSteel, matWeapon, matCyanGlow, matOrangeGlow, weaponGraph, carbineClip, launcherClip);
+            BuildOverheadSign(arrival.transform, "Sign_PilotArmory", new Vector3(-15.5f, 4.8f, -75f), Quaternion.Euler(0f, 35f, 0f), "PILOT ARMORY & BRAND CONSOLE", 7.8f, matHull, matCyanGlow);
+
+            // Right Flank (X=+14, Z=-76, angled -32° inward): Proving Grounds Telemetry Scoreboard + Overhead Sign
+            BuildGroundedConsoleBoard(arrival.transform, "Board_Scoreboard", new Vector3(14f, 0f, -76f), Quaternion.Euler(0f, -32f, 0f), new Vector3(4.6f, 2.5f, 0.16f), matHull, matSteel, matAmberGlow);
+            BuildOverheadSign(arrival.transform, "Sign_Telemetry", new Vector3(14f, 4.8f, -76f), Quaternion.Euler(0f, -32f, 0f), "SHATTERDOME WAR TELEMETRY", 7.8f, matHull, matAmberGlow);
+
+            // Secondary Weapon Rack on North-East Range Flank
+            BuildWeaponRack(arrival.transform, "Rack_Apex", new Vector3(24f, 0f, 74f), Quaternion.Euler(0f, 180f, 0f), matSteel, matWeapon, matOrangeGlow, matAmberGlow, weaponGraph, carbineClip, launcherClip);
+
+            // =========================================================================
+            // 3. WEST SHATTERDOME JAEGER HANGAR (X=-66, Z=-38/0/+38, 20m/23m/26m SKYSCRAPER JAEGERS!)
+            // =========================================================================
+            var mechBay = new GameObject("WestJaegerHangar");
             mechBay.transform.SetParent(arena.transform, false);
-
-            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Light", new Vector3(-9f, 0f, -27f), rideLib, matSteel, matHull, matCyanGlow);
-            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Medium", new Vector3(0f, 0f, -27f), rideLib, matSteel, matHull, matTealGlow);
-            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Heavy", new Vector3(9f, 0f, -27f), rideLib, matSteel, matHull, matOrangeGlow);
 
             var lightPalette = LoadBrandPalette("ValkyrieDynamics", 1, matCobalt, matHull, matChrome, matCyanGlow);
             var mediumPalette = LoadBrandPalette("AegisDefense", 2, matOlive, matHull, matChrome, matTealGlow);
@@ -112,118 +137,115 @@ namespace IronfallAltspace.Editor
             var heavyGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechDriveHeavyPath);
             var titanCannonClip = LoadAudio("titan_cannon.wav");
 
+            Quaternion faceEast = Quaternion.Euler(0f, 90f, 0f);
+
+            // Bay 01: STRIDER [20m] at (-66, 0, -38)
+            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Light", new Vector3(-66f, 0f, -38f), rideLib, matSteel, matHull, matCyanGlow);
             MechKitbashBuilder.BuildDriveableMech(
                 mechBay.transform, "Mech_Light_Strider", MechClass.LightStrider,
-                new Vector3(-9f, 0.24f, -27f), Quaternion.identity,
+                new Vector3(-66f, 0.34f, -38f), faceEast,
                 rideLib, lightPalette, lightGraph, titanCannonClip, "VKD-01");
+            BuildOverheadSign(mechBay.transform, "Sign_Bay01", new Vector3(-66f, 26.5f, -38f), faceEast, "BAY 01: STRIDER [20m]", 18.0f, matHull, matCyanGlow, 3.0f, 9.5f);
 
+            // Bay 02: VANGUARD [23m] at (-66, 0, 0)
+            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Medium", new Vector3(-66f, 0f, 0f), rideLib, matSteel, matHull, matTealGlow);
             MechKitbashBuilder.BuildDriveableMech(
                 mechBay.transform, "Mech_Medium_Vanguard", MechClass.MediumVanguard,
-                new Vector3(0f, 0.24f, -27f), Quaternion.identity,
+                new Vector3(-66f, 0.34f, 0f), faceEast,
                 rideLib, mediumPalette, medGraph, titanCannonClip, "ADS-02");
+            BuildOverheadSign(mechBay.transform, "Sign_Bay02", new Vector3(-66f, 29.0f, 0f), faceEast, "BAY 02: VANGUARD [23m]", 19.0f, matHull, matTealGlow, 3.0f, 9.5f);
 
+            // Bay 03: COLOSSUS [26m] at (-66, 0, +38)
+            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Heavy", new Vector3(-66f, 0f, 38f), rideLib, matSteel, matHull, matOrangeGlow);
             MechKitbashBuilder.BuildDriveableMech(
                 mechBay.transform, "Mech_Heavy_Colossus", MechClass.HeavyColossus,
-                new Vector3(9f, 0.24f, -27f), Quaternion.identity,
+                new Vector3(-66f, 0.34f, 38f), faceEast,
                 rideLib, heavyPalette, heavyGraph, titanCannonClip, "IFH-03");
+            BuildOverheadSign(mechBay.transform, "Sign_Bay03", new Vector3(-66f, 31.5f, 38f), faceEast, "BAY 03: COLOSSUS [26m]", 19.5f, matHull, matOrangeGlow, 3.0f, 9.5f);
 
-            BuildMechBayStudioLights(mechBay.transform, matSteel, matCyanGlow, matAmberGlow);
+            // Monumental 32m Shatterdome Hangar Gantry & Studio Lighting
+            BuildWestHangarStudioLights(mechBay.transform, matSteel, matCyanGlow, matAmberGlow);
+
+            // High-Altitude Shatterdome Conn-Pod Observation Catwalk (Y = 17.5m) behind West Bays with walkable ramp!
+            BuildRailedCatwalk(mechBay.transform, "CatwalkWestBoarding", new Vector3(-88f, 17.5f, 0f), new Vector3(4.2f, 0.45f, 108f), true, matGrating, matSteel);
+            MakeRamp(mechBay.transform, "RampWestBoarding", new Vector3(-88f, 8.75f, -74f), new Vector3(4.2f, 0.45f, 44f), 23.5f, matGrating);
+            MakeBox(mechBay.transform, "BoardingSpur_01", new Vector3(-81.5f, 17.5f, -38f), new Vector3(9.0f, 0.45f, 3.6f), matGrating, true);
+            MakeBox(mechBay.transform, "BoardingSpur_02", new Vector3(-81.5f, 17.5f, 0f), new Vector3(9.0f, 0.45f, 3.6f), matGrating, true);
+            MakeBox(mechBay.transform, "BoardingSpur_03", new Vector3(-81.5f, 17.5f, 38f), new Vector3(9.0f, 0.45f, 3.6f), matGrating, true);
+            BuildOverheadSign(mechBay.transform, "Sign_BoardingCatwalk", new Vector3(-88f, 22.5f, -54f), Quaternion.Euler(0f, 0f, 0f), "CONN-POD OBSERVATION DECK [17.5m]", 14.0f, matHull, matCyanGlow, 2.2f, 6.2f);
 
             // =========================================================================
-            // 3. ARMORED FIRING RANGE & TACTICAL COMBAT COVER (Center / North)
+            // 4. 110m-WIDE OPEN CENTRAL JAEGER WAR FLOOR & EAST GRAND FIRING RANGE (50m/100m/150m!)
             // =========================================================================
-            var rangeRoot = new GameObject("ArmoredFiringRange");
+            var rangeRoot = new GameObject("LiveFiringRange");
             rangeRoot.transform.SetParent(arena.transform, false);
 
-            // Tactical Concrete Titan Highway & Firing Range Deck (weathered concrete with lane markings!)
-            MakeBox(rangeRoot.transform, "RangePadFloor", new Vector3(0f, 0.04f, 10f), new Vector3(32f, 0.08f, 54f), matLane, true);
-            MakeBox(rangeRoot.transform, "RangeCurb_W", new Vector3(-16.2f, 0.14f, 10f), new Vector3(0.55f, 0.28f, 54f), matHazard, true);
-            MakeBox(rangeRoot.transform, "RangeCurb_E", new Vector3(16.2f, 0.14f, 10f), new Vector3(0.55f, 0.28f, 54f), matHazard, true);
+            // Grand Open Central War Floor & Range Slab
+            MakeBox(rangeRoot.transform, "RangePadFloor", new Vector3(14f, 0.04f, 0f), new Vector3(136f, 0.08f, 128f), matLane, true);
+            MakeBox(rangeRoot.transform, "RangeCurb_S", new Vector3(14f, 0.18f, -64.5f), new Vector3(136f, 0.36f, 0.9f), matHazard, true);
+            MakeBox(rangeRoot.transform, "RangeCurb_N", new Vector3(14f, 0.18f, 64.5f), new Vector3(136f, 0.36f, 0.9f), matHazard, true);
 
-            MakeBox(rangeRoot.transform, "RangeLine_25m", new Vector3(0f, 0.10f, -2f), new Vector3(30f, 0.05f, 0.35f), matCyanGlow, false);
-            MakeBox(rangeRoot.transform, "RangeLine_50m", new Vector3(0f, 0.10f, 15f), new Vector3(30f, 0.05f, 0.35f), matAmberGlow, false);
-            MakeBox(rangeRoot.transform, "RangeLine_75m", new Vector3(0f, 0.10f, 30f), new Vector3(30f, 0.05f, 0.35f), matOrangeGlow, false);
+            // Glowing Firing Range Distance Lines (50m / 100m / 150m East from the West Jaeger Hangar!)
+            MakeBox(rangeRoot.transform, "RangeLine_50m", new Vector3(-16f, 0.10f, 0f), new Vector3(0.65f, 0.06f, 122f), matCyanGlow, false);
+            MakeBox(rangeRoot.transform, "RangeLine_100m", new Vector3(34f, 0.10f, 0f), new Vector3(0.65f, 0.06f, 122f), matAmberGlow, false);
+            MakeBox(rangeRoot.transform, "RangeLine_150m", new Vector3(84f, 0.10f, 0f), new Vector3(0.65f, 0.06f, 122f), matOrangeGlow, false);
 
-            // 3 Pop-up Armored Range Targets
-            BuildRangeTarget(rangeRoot.transform, "RangeTarget_25m", new Vector3(-6f, 0f, -2f), matSteel, matHazard, matCyanGlow);
-            BuildRangeTarget(rangeRoot.transform, "RangeTarget_50m", new Vector3(0f, 0f, 15f), matSteel, matHazard, matAmberGlow);
-            BuildRangeTarget(rangeRoot.transform, "RangeTarget_75m", new Vector3(6f, 0f, 30f), matSteel, matHazard, matOrangeGlow);
+            BuildOverheadSign(rangeRoot.transform, "Sign_LiveFiringRange", new Vector3(76f, 30.5f, 0f), Quaternion.Euler(0f, -90f, 0f), "GRAND FIRING RANGE  [ 50m / 100m / 150m ]", 30.0f, matHull, matOrangeGlow, 3.2f, 9.5f);
 
-            // 2 Full-Scale Blender Armored Mech Target Dummies in ApexSyndicate Crimson Livery
+            // 3 Scaled-Up 10m Armored Siege Targets along East Range
+            BuildRangeTarget(rangeRoot.transform, "RangeTarget_25m", new Vector3(38f, 0f, -34f), Quaternion.Euler(0f, -90f, 0f), matSteel, matHazard, matCyanGlow);
+            BuildRangeTarget(rangeRoot.transform, "RangeTarget_50m", new Vector3(52f, 0f, 0f), Quaternion.Euler(0f, -90f, 0f), matSteel, matHazard, matAmberGlow);
+            BuildRangeTarget(rangeRoot.transform, "RangeTarget_75m", new Vector3(64f, 0f, 34f), Quaternion.Euler(0f, -90f, 0f), matSteel, matHazard, matOrangeGlow);
+
+            // 2 Towering 22.0m Crimson Enemy Jaeger Dummies facing West toward the Shatterdome Hangar!
             var dummyPalette = LoadBrandPalette("ApexSyndicate", 1, matDrone, matHull, matChrome, matOrangeGlow);
+            Quaternion faceWest = Quaternion.Euler(0f, -90f, 0f);
             MechKitbashBuilder.BuildArmoredMechDummy(
                 rangeRoot.transform, "ArmoredMechDummy_1",
-                new Vector3(-10f, 0f, 10f), Quaternion.Euler(0f, 170f, 0f),
-                rideLib, dummyPalette, "Mech_Medium_Vanguard.fbx");
+                new Vector3(74f, 0f, -22f), faceWest,
+                rideLib, dummyPalette, "Mech_Medium_Vanguard.fbx", 22.0f);
             MechKitbashBuilder.BuildArmoredMechDummy(
                 rangeRoot.transform, "ArmoredMechDummy_2",
-                new Vector3(10f, 0f, 22f), Quaternion.Euler(0f, 190f, 0f),
-                rideLib, dummyPalette, "Mech_Light_Strider.fbx");
+                new Vector3(74f, 0f, 22f), faceWest,
+                rideLib, dummyPalette, "Mech_Light_Strider.fbx", 22.0f);
 
-            // Tactical Pilot Cover: 10 Angled Jersey Barriers & Munitions Crates (keeps 12m+ Titan center lane clear!)
+            // Tactical Pilot Cover along Range edges, leaving the 110m central Jaeger War Floor completely clear!
             BuildTacticalCover(rangeRoot.transform, matHazard, matSteel, matAmberGlow);
 
-            // 6 Shootable AI Target Drones
+            // 6 Giant Attack Gunship Drones hovering 14m–24m high right in Conn-Pod cannon sights!
             BuildTargetDrones(arena.transform, matDrone, matOrangeGlow);
 
             // =========================================================================
-            // 4. TWO-TIER ARMORED COMBAT BUNKERS, RAIL-GUARDED CATWALKS & PARKOUR TRACK
+            // 5. PERIMETER ARMORED BUNKERS, EAST OBSERVATION CATWALK & NORTH PILOT GAUNTLET (Z=+88)
             // =========================================================================
             var bunkersRoot = new GameObject("ArmoredCombatBunkers");
             bunkersRoot.transform.SetParent(arena.transform, false);
 
-            Vector3[] bunkerCoords = {
-                new Vector3(-20f, 0f, -14f),
-                new Vector3(20f, 0f, -14f),
-                new Vector3(-20f, 0f, 18f),
-                new Vector3(20f, 0f, 18f)
-            };
-            for (int i = 0; i < bunkerCoords.Length; i++)
-            {
-                BuildArmoredBunkerTower(bunkersRoot.transform, $"CombatBunker_{i}", bunkerCoords[i], matHazard, matSteel, matGrating, i < 2 ? matCyanGlow : matOrangeGlow);
-            }
+            BuildArmoredBunkerTower(bunkersRoot.transform, "CombatBunker_NE", new Vector3(92f, 0f, 48f), matHazard, matSteel, matGrating, matOrangeGlow);
+            BuildArmoredBunkerTower(bunkersRoot.transform, "CombatBunker_SE", new Vector3(92f, 0f, -48f), matHazard, matSteel, matGrating, matCyanGlow);
+            BuildArmoredBunkerTower(bunkersRoot.transform, "CombatBunker_NW", new Vector3(-92f, 0f, 58f), matHazard, matSteel, matGrating, matCyanGlow);
 
-            // Perforated Steel Catwalk Bridges with Safety Handrails + High Cross-Bridge (6.5m clearance for Titans!)
-            BuildRailedCatwalk(bunkersRoot.transform, "CatwalkWest", new Vector3(-20f, 4.6f, 2f), new Vector3(3.6f, 0.35f, 28f), true, matGrating, matSteel);
-            BuildRailedCatwalk(bunkersRoot.transform, "CatwalkEast", new Vector3(20f, 4.6f, 2f), new Vector3(3.6f, 0.35f, 28f), true, matGrating, matSteel);
-            BuildRailedCatwalk(bunkersRoot.transform, "CatwalkNorthCross", new Vector3(0f, 7.2f, 18f), new Vector3(36f, 0.35f, 3.2f), false, matGrating, matSteel);
+            BuildRailedCatwalk(bunkersRoot.transform, "CatwalkEast", new Vector3(92f, 8.5f, 0f), new Vector3(4.5f, 0.45f, 84f), true, matGrating, matSteel);
+            MakeRamp(bunkersRoot.transform, "RampSE", new Vector3(92f, 4.2f, -58f), new Vector3(4.2f, 0.45f, 22f), 22f, matGrating);
 
-            MakeRamp(bunkersRoot.transform, "RampSW", new Vector3(-20f, 2.25f, -22.5f), new Vector3(3.5f, 0.35f, 12f), 22f, matGrating);
-            MakeRamp(bunkersRoot.transform, "RampNE", new Vector3(20f, 2.25f, 26.5f), new Vector3(3.5f, 0.35f, 12f), -22f, matGrating);
-
-            // Wall-Run Parkour Corridors (East & West Flanks — Ribbed Blast Walls + Cyan/Orange Rails!)
-            BuildWallRunPanel(arena.transform, "WallRun_W1", new Vector3(-35f, 4.5f, -18f), new Vector3(1.2f, 7.5f, 18f), matBlastWall, matCyanGlow);
-            BuildWallRunPanel(arena.transform, "WallRun_W2", new Vector3(-29f, 5.5f, 4f), new Vector3(1.2f, 7.5f, 18f), matBlastWall, matCyanGlow);
-            BuildWallRunPanel(arena.transform, "WallRun_W3", new Vector3(-35f, 6.2f, 24f), new Vector3(1.2f, 7.5f, 18f), matBlastWall, matCyanGlow);
-
-            BuildWallRunPanel(arena.transform, "WallRun_E1", new Vector3(35f, 4.5f, -18f), new Vector3(1.2f, 7.5f, 18f), matBlastWall, matOrangeGlow);
-            BuildWallRunPanel(arena.transform, "WallRun_E2", new Vector3(29f, 5.5f, 4f), new Vector3(1.2f, 7.5f, 18f), matBlastWall, matOrangeGlow);
-            BuildWallRunPanel(arena.transform, "WallRun_E3", new Vector3(35f, 6.2f, 24f), new Vector3(1.2f, 7.5f, 18f), matBlastWall, matOrangeGlow);
-
-            // Parkour BSSettingsZones
-            var zonesRoot = new GameObject("ParkourZones");
-            zonesRoot.transform.SetParent(arena.transform, false);
-            BuildParkourZone(zonesRoot.transform, "ParkourZone_WestWallRun", new Vector3(-32f, 5f, 4f), new Vector3(12f, 10f, 62f));
-            BuildParkourZone(zonesRoot.transform, "ParkourZone_EastWallRun", new Vector3(32f, 5f, 4f), new Vector3(12f, 10f, 62f));
-            BuildParkourZone(zonesRoot.transform, "ParkourZone_Gauntlet", new Vector3(0f, 5f, 41f), new Vector3(82f, 10f, 12f));
-
-            // North Gauntlet Time-Trial Wing
+            // North Pilot Gauntlet Time-Trial Wing (clearly separated along North Wall at Z=+88!)
             var gauntlet = new GameObject("GauntletCourse");
             gauntlet.transform.SetParent(arena.transform, false);
-            BuildWallRunPanel(gauntlet.transform, "GauntletWall_1", new Vector3(-22f, 4.2f, 45.5f), new Vector3(18f, 6.5f, 1.2f), matBlastWall, matCyanGlow);
-            BuildWallRunPanel(gauntlet.transform, "GauntletWall_2", new Vector3(0f, 4.8f, 36.5f), new Vector3(18f, 6.5f, 1.2f), matBlastWall, matCyanGlow);
-            BuildWallRunPanel(gauntlet.transform, "GauntletWall_3", new Vector3(22f, 4.2f, 45.5f), new Vector3(18f, 6.5f, 1.2f), matBlastWall, matAmberGlow);
-            MakeBox(gauntlet.transform, "GauntletSlideBeam", new Vector3(-8f, 2.35f, 41f), new Vector3(1.2f, 1.5f, 7.5f), matHazard, true);
-            MakeBox(gauntlet.transform, "GauntletFinishL", new Vector3(38f, 3.5f, 38f), new Vector3(0.8f, 7f, 0.8f), matAmberGlow, true);
-            MakeBox(gauntlet.transform, "GauntletFinishR", new Vector3(38f, 3.5f, 44f), new Vector3(0.8f, 7f, 0.8f), matAmberGlow, true);
-            MakeBox(gauntlet.transform, "GauntletFinishTop", new Vector3(38f, 7f, 41f), new Vector3(0.8f, 0.8f, 6.8f), matAmberGlow, true);
+            BuildOverheadSign(gauntlet.transform, "Sign_PilotGauntlet", new Vector3(0f, 18.0f, 76f), Quaternion.Euler(0f, 180f, 0f), "PILOT GAUNTLET  [ WALL-RUN TIME TRIAL ]", 24.0f, matHull, matCyanGlow, 2.8f, 8.2f);
 
-            // 2 Weapon Racks (Rack_Militia right beside spawn, Rack_Apex on North flank)
-            var weaponGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.PilotWeaponFirePath);
-            var carbineClip = LoadAudio("carbine.wav");
-            var launcherClip = LoadAudio("launcher.wav");
-            BuildWeaponRack(arena.transform, "Rack_Militia", new Vector3(-13.5f, 0f, -35.5f), Quaternion.Euler(0f, 18f, 0f), matSteel, matWeapon, matCyanGlow, matOrangeGlow, weaponGraph, carbineClip, launcherClip);
-            BuildWeaponRack(arena.transform, "Rack_Apex", new Vector3(14f, 0f, 26f), Quaternion.Euler(0f, 180f, 0f), matSteel, matWeapon, matOrangeGlow, matAmberGlow, weaponGraph, carbineClip, launcherClip);
+            BuildWallRunPanel(gauntlet.transform, "GauntletWall_1", new Vector3(-42f, 4.5f, 95f), new Vector3(28f, 7.5f, 1.4f), matBlastWall, matCyanGlow);
+            BuildWallRunPanel(gauntlet.transform, "GauntletWall_2", new Vector3(0f, 5.0f, 81f), new Vector3(28f, 7.5f, 1.4f), matBlastWall, matCyanGlow);
+            BuildWallRunPanel(gauntlet.transform, "GauntletWall_3", new Vector3(42f, 4.5f, 95f), new Vector3(28f, 7.5f, 1.4f), matBlastWall, matAmberGlow);
+            MakeBox(gauntlet.transform, "GauntletSlideBeam", new Vector3(-16f, 2.35f, 88f), new Vector3(1.4f, 1.5f, 10f), matHazard, true);
+            MakeBox(gauntlet.transform, "GauntletFinishL", new Vector3(76f, 4.0f, 84f), new Vector3(1.0f, 8f, 1.0f), matAmberGlow, true);
+            MakeBox(gauntlet.transform, "GauntletFinishR", new Vector3(76f, 4.0f, 92f), new Vector3(1.0f, 8f, 1.0f), matAmberGlow, true);
+            MakeBox(gauntlet.transform, "GauntletFinishTop", new Vector3(76f, 8.0f, 88f), new Vector3(1.0f, 1.0f, 9.0f), matAmberGlow, true);
+
+            // Parkour BSSettingsZones (East flank & North Gauntlet corridor)
+            var zonesRoot = new GameObject("ParkourZones");
+            zonesRoot.transform.SetParent(arena.transform, false);
+            BuildParkourZone(zonesRoot.transform, "ParkourZone_EastCatwalk", new Vector3(92f, 8f, 0f), new Vector3(12f, 14f, 112f));
+            BuildParkourZone(zonesRoot.transform, "ParkourZone_Gauntlet", new Vector3(0f, 6f, 88f), new Vector3(168f, 12f, 18f));
 
             // Pooled VFX Objects parked under MainDeckFloor
             BuildEffectPools(arena.transform, matCyanGlow, matOrangeGlow);
@@ -232,43 +254,39 @@ namespace IronfallAltspace.Editor
             var ambientClip = LoadAudio("ambient_foundry.wav");
             var ambientGo = new GameObject("FoundryAmbientAudio");
             ambientGo.transform.SetParent(arena.transform, false);
-            ambientGo.transform.position = new Vector3(0f, 6f, 0f);
+            ambientGo.transform.position = new Vector3(0f, 18f, 0f);
             var ambSrc = ambientGo.AddComponent<AudioSource>();
             ambSrc.clip = ambientClip;
             ambSrc.loop = true;
             ambSrc.playOnAwake = true;
             ambSrc.spatialBlend = 0.65f;
             ambSrc.volume = 0.25f;
-            ambSrc.minDistance = 8f;
-            ambSrc.maxDistance = 85f;
+            ambSrc.minDistance = 16f;
+            ambSrc.maxDistance = 200f;
 
-            // Grounded UI Panel Anchor Boards (ZERO floating black screens!)
-            BuildGroundedConsoleBoard(arena.transform, "Board_CommandConsole", new Vector3(-5.5f, 0f, -35.5f), new Vector3(3.8f, 2.3f, 0.16f), matHull, matSteel, matCyanGlow);
-            BuildGroundedConsoleBoard(arena.transform, "Board_Scoreboard", new Vector3(5.5f, 0f, -35.5f), new Vector3(4.4f, 2.4f, 0.16f), matHull, matSteel, matAmberGlow);
-
-            // Spawn Anchors (all 0.2m above MainDeckFloor for SpawnFloorCheck compliance)
+            // Grand Spawn Pilot Arrival Plaza Anchors (Z=-84 facing +Z North into the 220m Shatterdome!)
             var spawns = new GameObject("SpawnPoints");
-            MakeAnchor(spawns.transform, "Spawn_Militia_1", new Vector3(-12f, 0.2f, -40f), Quaternion.identity, true);
-            MakeAnchor(spawns.transform, "Spawn_Militia_2", new Vector3(-4f, 0.2f, -40f), Quaternion.identity, true);
-            MakeAnchor(spawns.transform, "Spawn_Militia_3", new Vector3(4f, 0.2f, -40f), Quaternion.identity, true);
-            MakeAnchor(spawns.transform, "Spawn_Militia_4", new Vector3(12f, 0.2f, -40f), Quaternion.identity, true);
+            MakeAnchor(spawns.transform, "Spawn_Militia_1", new Vector3(-6f, 0.2f, -84f), Quaternion.identity, true);
+            MakeAnchor(spawns.transform, "Spawn_Militia_2", new Vector3(-2f, 0.2f, -84f), Quaternion.identity, true);
+            MakeAnchor(spawns.transform, "Spawn_Militia_3", new Vector3(2f, 0.2f, -84f), Quaternion.identity, true);
+            MakeAnchor(spawns.transform, "Spawn_Militia_4", new Vector3(6f, 0.2f, -84f), Quaternion.identity, true);
 
-            MakeAnchor(spawns.transform, "Spawn_Apex_1", new Vector3(-24f, 0.2f, 28f), Quaternion.Euler(0f, 180f, 0f), false);
-            MakeAnchor(spawns.transform, "Spawn_Apex_2", new Vector3(-8f, 0.2f, 28f), Quaternion.Euler(0f, 180f, 0f), false);
-            MakeAnchor(spawns.transform, "Spawn_Apex_3", new Vector3(8f, 0.2f, 28f), Quaternion.Euler(0f, 180f, 0f), false);
-            MakeAnchor(spawns.transform, "Spawn_Apex_4", new Vector3(24f, 0.2f, 28f), Quaternion.Euler(0f, 180f, 0f), false);
+            MakeAnchor(spawns.transform, "Spawn_Apex_1", new Vector3(-18f, 0.2f, 68f), Quaternion.Euler(0f, 180f, 0f), false);
+            MakeAnchor(spawns.transform, "Spawn_Apex_2", new Vector3(-6f, 0.2f, 68f), Quaternion.Euler(0f, 180f, 0f), false);
+            MakeAnchor(spawns.transform, "Spawn_Apex_3", new Vector3(6f, 0.2f, 68f), Quaternion.Euler(0f, 180f, 0f), false);
+            MakeAnchor(spawns.transform, "Spawn_Apex_4", new Vector3(18f, 0.2f, 68f), Quaternion.Euler(0f, 180f, 0f), false);
 
             var gateGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.GauntletGateTriggerPath);
-            MakeGauntletGate(spawns.transform, "GauntletStart", new Vector3(-38f, 0.2f, 41f), Quaternion.Euler(0f, 90f, 0f), "start", gateGraph);
-            MakeGauntletGate(spawns.transform, "GauntletFinish", new Vector3(38f, 0.2f, 41f), Quaternion.Euler(0f, 90f, 0f), "finish", gateGraph);
+            MakeGauntletGate(spawns.transform, "GauntletStart", new Vector3(-76f, 0.2f, 88f), Quaternion.Euler(0f, 90f, 0f), "start", gateGraph);
+            MakeGauntletGate(spawns.transform, "GauntletFinish", new Vector3(76f, 0.2f, 88f), Quaternion.Euler(0f, 90f, 0f), "finish", gateGraph);
 
-            // Box-Projected Reflection Probe
+            // Box-Projected Reflection Probe covering the full 220m × 220m Shatterdome!
             var probeGo = new GameObject("ArenaReflectionProbe");
-            probeGo.transform.position = new Vector3(0f, 9f, 0f);
+            probeGo.transform.position = new Vector3(0f, 22f, 0f);
             var probe = probeGo.AddComponent<ReflectionProbe>();
             probe.mode = ReflectionProbeMode.Baked;
             probe.boxProjection = true;
-            probe.size = new Vector3(106f, 34f, 106f);
+            probe.size = new Vector3(226f, 60f, 226f);
             probe.resolution = 256;
 
             Selection.activeObject = null;
@@ -283,18 +301,43 @@ namespace IronfallAltspace.Editor
             AssetDatabase.SaveAssets();
 
             RunKitChecks();
-            Debug.Log($"[IronfallAltspaceSceneBuilder] Built & baked Golden-Hour Frontier Foundry Battlefield at {ScenePath}");
+            Debug.Log($"[IronfallAltspaceSceneBuilder] Built & baked v12 Grand 220m Shatterdome War Arena at {ScenePath}");
         }
 
         // =========================================================================
-        // PERIMETER FORTRESS, SILOS, PIPE BRIDGES & V94/SKYRIDE SKYLINE ARCHITECTURE
+        // OVERHEAD SIGNBOARDS (3D TextMeshPro)
+        // =========================================================================
+        private static void BuildOverheadSign(Transform parent, string name, Vector3 pos, Quaternion rot, string text, float width, Material backMat, Material trimMat, float height = 1.45f, float fontSize = 4.6f)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.SetPositionAndRotation(pos, rot);
+
+            MakeBox(root.transform, "SignBacking", Vector3.zero, new Vector3(width, height, 0.30f), backMat, false);
+            MakeBox(root.transform, "TopGlowBar", new Vector3(0f, height * 0.5f + 0.08f, 0f), new Vector3(width + 0.24f, 0.18f, 0.36f), trimMat, false);
+            MakeBox(root.transform, "BotGlowBar", new Vector3(0f, -height * 0.5f - 0.08f, 0f), new Vector3(width + 0.24f, 0.18f, 0.36f), trimMat, false);
+
+            var txtGo = new GameObject("SignTextTMP");
+            txtGo.transform.SetParent(root.transform, false);
+            txtGo.transform.localPosition = new Vector3(0f, 0f, 0.19f);
+            txtGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var tmp = txtGo.AddComponent<TextMeshPro>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+            tmp.rectTransform.sizeDelta = new Vector2(width - 0.6f, height - 0.15f);
+        }
+
+        // =========================================================================
+        // 36m PERIMETER SHATTERDOME FORTRESS, 44m SILOS, 34m CRANE GANTRIES & SKYLINE
         // =========================================================================
         private static void BuildPerimeterFortressAndSkyline(
             Transform parent,
             Material matBlastWall,
             Material matSteel,
             Material matHazard,
-            Material matGrating,
             Material matCyanGlow,
             Material matOrangeGlow,
             Material matAmberGlow)
@@ -302,71 +345,64 @@ namespace IronfallAltspace.Editor
             var fort = new GameObject("PerimeterFortressAndSkyline");
             fort.transform.SetParent(parent, false);
 
-            // Ribbed Blast Perimeter Walls (zero flat gray slabs!)
-            MakeBox(fort.transform, "WallNorth", new Vector3(0f, 7f, 51f), new Vector3(104f, 14f, 2f), matBlastWall, true);
-            MakeBox(fort.transform, "WallSouth", new Vector3(0f, 7f, -51f), new Vector3(104f, 14f, 2f), matBlastWall, true);
-            MakeBox(fort.transform, "WallEast", new Vector3(51f, 7f, 0f), new Vector3(2f, 14f, 104f), matBlastWall, true);
-            MakeBox(fort.transform, "WallWest", new Vector3(-51f, 7f, 0f), new Vector3(2f, 14f, 104f), matBlastWall, true);
+            // Monumental 36m Tall Shatterdome Blast Perimeter Walls (enclosing 220m × 220m!)
+            MakeBox(fort.transform, "WallNorth", new Vector3(0f, 18f, 110f), new Vector3(222f, 36f, 3.5f), matBlastWall, true);
+            MakeBox(fort.transform, "WallSouth", new Vector3(0f, 18f, -110f), new Vector3(222f, 36f, 3.5f), matBlastWall, true);
+            MakeBox(fort.transform, "WallEast", new Vector3(110f, 18f, 0f), new Vector3(3.5f, 36f, 222f), matBlastWall, true);
+            MakeBox(fort.transform, "WallWest", new Vector3(-110f, 18f, 0f), new Vector3(3.5f, 36f, 222f), matBlastWall, true);
 
-            // Top parapet coping & emissive perimeter trims
-            MakeBox(fort.transform, "ParapetNorth", new Vector3(0f, 14.4f, 50.6f), new Vector3(104f, 1.1f, 2.8f), matSteel, false);
-            MakeBox(fort.transform, "ParapetSouth", new Vector3(0f, 14.4f, -50.6f), new Vector3(104f, 1.1f, 2.8f), matSteel, false);
-            MakeBox(fort.transform, "ParapetEast", new Vector3(50.6f, 14.4f, 0f), new Vector3(2.8f, 1.1f, 104f), matSteel, false);
-            MakeBox(fort.transform, "ParapetWest", new Vector3(-50.6f, 14.4f, 0f), new Vector3(2.8f, 1.1f, 104f), matSteel, false);
-            MakeBox(fort.transform, "TrimNorth", new Vector3(0f, 0.35f, 49.9f), new Vector3(98f, 0.35f, 0.25f), matOrangeGlow, false);
-            MakeBox(fort.transform, "TrimSouth", new Vector3(0f, 0.35f, -49.9f), new Vector3(98f, 0.35f, 0.25f), matCyanGlow, false);
+            MakeBox(fort.transform, "ParapetNorth", new Vector3(0f, 36.8f, 109.2f), new Vector3(222f, 1.8f, 4.8f), matSteel, false);
+            MakeBox(fort.transform, "ParapetSouth", new Vector3(0f, 36.8f, -109.2f), new Vector3(222f, 1.8f, 4.8f), matSteel, false);
+            MakeBox(fort.transform, "ParapetEast", new Vector3(109.2f, 36.8f, 0f), new Vector3(4.8f, 1.8f, 222f), matSteel, false);
+            MakeBox(fort.transform, "ParapetWest", new Vector3(-109.2f, 36.8f, 0f), new Vector3(4.8f, 1.8f, 222f), matSteel, false);
+            MakeBox(fort.transform, "TrimNorth", new Vector3(0f, 0.55f, 108.0f), new Vector3(212f, 0.55f, 0.40f), matOrangeGlow, false);
+            MakeBox(fort.transform, "TrimSouth", new Vector3(0f, 0.55f, -108.0f), new Vector3(212f, 0.55f, 0.40f), matCyanGlow, false);
 
-            // South Hangar Bay Structural Columns & Divider Light Strips (behind the 3 Mechs!)
-            float[] bayColX = { -15f, -4.5f, 4.5f, 15f };
-            for (int i = 0; i < bayColX.Length; i++)
+            // West Shatterdome Launch Bay Architectural Dividers behind the 3 Skyscraper Jaegers!
+            float[] bayDivZ = { -57f, -19f, 19f, 57f };
+            for (int i = 0; i < bayDivZ.Length; i++)
             {
-                MakeBox(fort.transform, $"HangarWallColumn_{i}", new Vector3(bayColX[i], 7f, -49.4f), new Vector3(1.6f, 14f, 1.4f), matSteel, true);
-                MakeBox(fort.transform, $"HangarWallLightStrip_{i}", new Vector3(bayColX[i], 7f, -48.65f), new Vector3(0.22f, 11.5f, 0.14f), i < 2 ? matCyanGlow : matAmberGlow, false);
+                MakeBox(fort.transform, $"WestHangarColumn_{i}", new Vector3(-107.2f, 18f, bayDivZ[i]), new Vector3(3.4f, 36f, 3.4f), matSteel, true);
+                MakeBox(fort.transform, $"WestHangarStrip_{i}", new Vector3(-105.3f, 18f, bayDivZ[i]), new Vector3(0.32f, 30f, 0.55f), i < 2 ? matCyanGlow : matAmberGlow, false);
             }
-            MakeBox(fort.transform, "HangarWallHeaderFascia", new Vector3(0f, 12.8f, -49.2f), new Vector3(42f, 1.8f, 1.6f), matSteel, false);
 
-            // 16 Massive Sloped Structural Blast Buttresses ringing North, East, West, and outer South walls
-            float[] offsets = { -32f, -12f, 12f, 32f };
+            // Monumental 38m Sloped Blast Buttresses around North, East, and South perimeter walls
+            float[] offsets = { -68f, -24f, 24f, 68f };
             for (int i = 0; i < offsets.Length; i++)
             {
-                BuildBlastButtress(fort.transform, $"Buttress_N_{i}", new Vector3(offsets[i], 0f, 49.2f), Quaternion.Euler(0f, 180f, 0f), matSteel, matHazard, matAmberGlow);
-                BuildBlastButtress(fort.transform, $"Buttress_E_{i}", new Vector3(49.2f, 0f, offsets[i]), Quaternion.Euler(0f, -90f, 0f), matSteel, matHazard, matOrangeGlow);
-                BuildBlastButtress(fort.transform, $"Buttress_W_{i}", new Vector3(-49.2f, 0f, offsets[i]), Quaternion.Euler(0f, 90f, 0f), matSteel, matHazard, matCyanGlow);
+                BuildBlastButtress(fort.transform, $"Buttress_N_{i}", new Vector3(offsets[i], 0f, 107.2f), Quaternion.Euler(0f, 180f, 0f), matSteel, matHazard, matAmberGlow);
+                BuildBlastButtress(fort.transform, $"Buttress_E_{i}", new Vector3(107.2f, 0f, offsets[i]), Quaternion.Euler(0f, -90f, 0f), matSteel, matHazard, matOrangeGlow);
             }
-            BuildBlastButtress(fort.transform, "Buttress_S_W1", new Vector3(-34f, 0f, -49.2f), Quaternion.identity, matSteel, matHazard, matCyanGlow);
-            BuildBlastButtress(fort.transform, "Buttress_S_W2", new Vector3(-24f, 0f, -49.2f), Quaternion.identity, matSteel, matHazard, matCyanGlow);
-            BuildBlastButtress(fort.transform, "Buttress_S_E1", new Vector3(24f, 0f, -49.2f), Quaternion.identity, matSteel, matHazard, matAmberGlow);
-            BuildBlastButtress(fort.transform, "Buttress_S_E2", new Vector3(34f, 0f, -49.2f), Quaternion.identity, matSteel, matHazard, matAmberGlow);
+            BuildBlastButtress(fort.transform, "Buttress_S_W", new Vector3(-56f, 0f, -107.2f), Quaternion.identity, matSteel, matHazard, matCyanGlow);
+            BuildBlastButtress(fort.transform, "Buttress_S_E", new Vector3(56f, 0f, -107.2f), Quaternion.identity, matSteel, matHazard, matAmberGlow);
 
-            // 2 High Overhead Industrial Pipe Bridges & Conveyor Trusses spanning across the arena (y = 15.5m)
-            BuildOverheadPipeBridge(fort.transform, "OverheadPipeBridge_South", -8f, 15.5f, matSteel, matHazard, matAmberGlow);
-            BuildOverheadPipeBridge(fort.transform, "OverheadPipeBridge_North", 22f, 16.5f, matSteel, matHazard, matOrangeGlow);
+            // 2 Monumental 34m-High Overhead Shatterdome Crane Gantries (8m+ clearance above 26m Colossus!)
+            BuildOverheadPipeBridge(fort.transform, "OverheadPipeBridge_South", -24f, 34.0f, matSteel, matHazard, matAmberGlow);
+            BuildOverheadPipeBridge(fort.transform, "OverheadPipeBridge_North", 36f, 35.0f, matSteel, matHazard, matOrangeGlow);
 
-            // 4 Towering Corner Industrial Fuel/Coolant Silos (height 23m breaking the skyline!)
-            BuildIndustrialSilo(fort.transform, "CornerSilo_NW", new Vector3(-44.5f, 0f, 44.5f), matSteel, matHazard, matCyanGlow);
-            BuildIndustrialSilo(fort.transform, "CornerSilo_NE", new Vector3(44.5f, 0f, 44.5f), matSteel, matHazard, matOrangeGlow);
-            BuildIndustrialSilo(fort.transform, "CornerSilo_SW", new Vector3(-44.5f, 0f, -44.5f), matSteel, matHazard, matCyanGlow);
-            BuildIndustrialSilo(fort.transform, "CornerSilo_SE", new Vector3(44.5f, 0f, -44.5f), matSteel, matHazard, matAmberGlow);
+            // 4 Colossal 44m Corner Industrial Reactor Silos breaking the Shatterdome skyline!
+            BuildIndustrialSilo(fort.transform, "CornerSilo_NW", new Vector3(-96f, 0f, 96f), matSteel, matHazard, matCyanGlow);
+            BuildIndustrialSilo(fort.transform, "CornerSilo_NE", new Vector3(96f, 0f, 96f), matSteel, matHazard, matOrangeGlow);
+            BuildIndustrialSilo(fort.transform, "CornerSilo_SW", new Vector3(-96f, 0f, -96f), matSteel, matHazard, matCyanGlow);
+            BuildIndustrialSilo(fort.transform, "CornerSilo_SE", new Vector3(96f, 0f, -96f), matSteel, matHazard, matAmberGlow);
 
-            // Skyline Radar/Comms Towers & Flank Ride Gantries with grounded steel antenna masts (ZERO floating beacons!)
-            PlaceRideStructureLod(fort.transform, "SkylineRadarDish_North", "V94_VIS_DiskSwing_AnimatedRig_LODGroup.fbx", "LOD2", new Vector3(0f, 22f, 52.5f), new Vector3(0f, 180f, 0f), new Vector3(18f, 18f, 10f), matSteel);
-            MakeBox(fort.transform, "SkylineRadarPylon_L", new Vector3(-6.5f, 11f, 52.5f), new Vector3(2.4f, 22f, 2.4f), matSteel, false);
-            MakeBox(fort.transform, "SkylineRadarPylon_R", new Vector3(6.5f, 11f, 52.5f), new Vector3(2.4f, 22f, 2.4f), matSteel, false);
-            MakeBox(fort.transform, "SkylineRadarMast", new Vector3(0f, 26.5f, 52.5f), new Vector3(0.65f, 10.0f, 0.65f), matSteel, false);
-            MakeBox(fort.transform, "SkylineRadarBeacon", new Vector3(0f, 31.6f, 52.5f), new Vector3(1.15f, 0.85f, 1.15f), matOrangeGlow, false);
+            // Colossal V94 Shatterdome Skyline Mega-Structures ringing the North ridge
+            PlaceRideStructureLod(fort.transform, "SkylineRadarDish_North", "V94_VIS_DiskSwing_AnimatedRig_LODGroup.fbx", "LOD2", new Vector3(0f, 44f, 113f), new Vector3(0f, 180f, 0f), new Vector3(44f, 42f, 22f), matSteel);
+            MakeBox(fort.transform, "SkylineRadarPylon_L", new Vector3(-14f, 22f, 113f), new Vector3(4.5f, 44f, 4.5f), matSteel, false);
+            MakeBox(fort.transform, "SkylineRadarPylon_R", new Vector3(14f, 22f, 113f), new Vector3(4.5f, 44f, 4.5f), matSteel, false);
+            MakeBox(fort.transform, "SkylineRadarMast", new Vector3(0f, 56f, 113f), new Vector3(1.2f, 18f, 1.2f), matSteel, false);
+            MakeBox(fort.transform, "SkylineRadarBeacon", new Vector3(0f, 65.5f, 113f), new Vector3(2.4f, 1.6f, 2.4f), matOrangeGlow, false);
 
-            PlaceRideStructureLod(fort.transform, "SkylineOrbitalTower_NW", "V94_VIS_FreeFall_AnimatedRig_LODGroup.fbx", "LOD2", new Vector3(-26f, 16f, 52.5f), new Vector3(0f, 20f, 0f), new Vector3(9f, 28f, 9f), matSteel);
-            MakeBox(fort.transform, "OrbitalTowerMast_NW", new Vector3(-26f, 25.5f, 52.5f), new Vector3(0.6f, 10.0f, 0.6f), matSteel, false);
-            MakeBox(fort.transform, "OrbitalTowerBeacon_NW", new Vector3(-26f, 30.6f, 52.5f), new Vector3(1.05f, 0.75f, 1.05f), matCyanGlow, false);
+            PlaceRideStructureLod(fort.transform, "SkylineOrbitalTower_NW", "V94_VIS_FreeFall_AnimatedRig_LODGroup.fbx", "LOD2", new Vector3(-54f, 32f, 113f), new Vector3(0f, 20f, 0f), new Vector3(22f, 58f, 22f), matSteel);
+            MakeBox(fort.transform, "OrbitalTowerMast_NW", new Vector3(-54f, 54f, 113f), new Vector3(1.1f, 16f, 1.1f), matSteel, false);
+            MakeBox(fort.transform, "OrbitalTowerBeacon_NW", new Vector3(-54f, 62.5f, 113f), new Vector3(2.0f, 1.4f, 2.0f), matCyanGlow, false);
 
-            PlaceRideStructureLod(fort.transform, "SkylineTelemetrySpire_NE", "V94_VIS_VaryTower_AnimatedRig_LODGroup.fbx", "LOD2", new Vector3(26f, 15f, 52.5f), new Vector3(0f, -25f, 0f), new Vector3(10f, 26f, 10f), matSteel);
-            MakeBox(fort.transform, "TelemetryMast_NE", new Vector3(26f, 23.5f, 52.5f), new Vector3(0.6f, 10.0f, 0.6f), matSteel, false);
-            MakeBox(fort.transform, "TelemetryBeacon_NE", new Vector3(26f, 28.6f, 52.5f), new Vector3(1.05f, 0.75f, 1.05f), matAmberGlow, false);
+            PlaceRideStructureLod(fort.transform, "SkylineTelemetrySpire_NE", "V94_VIS_VaryTower_AnimatedRig_LODGroup.fbx", "LOD2", new Vector3(54f, 30f, 113f), new Vector3(0f, -25f, 0f), new Vector3(24f, 54f, 24f), matSteel);
+            MakeBox(fort.transform, "TelemetryMast_NE", new Vector3(54f, 50f, 113f), new Vector3(1.1f, 16f, 1.1f), matSteel, false);
+            MakeBox(fort.transform, "TelemetryBeacon_NE", new Vector3(54f, 58.5f, 113f), new Vector3(2.0f, 1.4f, 2.0f), matAmberGlow, false);
 
-            // East & West Flank Industrial Ride Gantries (SkyRide-Access, GiantSwing crane, DiscoRound & Powerrider pads)
-            PlaceSkyRideAccessGantry(fort.transform, new Vector3(38f, 0f, -20f), new Vector3(0f, -28f, 0f), 15f, matSteel, matHazard);
-            PlaceRideStructureLod(fort.transform, "WestFoundryCraneGantry", "V94_VIS_GiantSwing_AnimatedRig_LODGroup.fbx", "LOD2", new Vector3(-43f, 12f, 6f), new Vector3(0f, 90f, 0f), new Vector3(10f, 24f, 10f), matSteel);
-            PlaceRideStructureLod(fort.transform, "WestTurbineFoundation", "V94_VIS_DiscoRound_StaticBase_LODGroup.fbx", "LOD1", new Vector3(-40f, 0.55f, -32f), Vector3.zero, new Vector3(10f, 1.1f, 10f), matSteel);
+            // East Industrial Ride Gantry
+            PlaceSkyRideAccessGantry(fort.transform, new Vector3(92f, 0f, -72f), new Vector3(0f, -28f, 0f), 28f, matSteel, matHazard);
         }
 
         private static void BuildBlastButtress(Transform parent, string name, Vector3 pos, Quaternion rot, Material steelMat, Material hazardMat, Material glowMat)
@@ -375,11 +411,11 @@ namespace IronfallAltspace.Editor
             root.transform.SetParent(parent, false);
             root.transform.SetPositionAndRotation(pos, rot);
 
-            MakeBox(root.transform, "Footing", new Vector3(0f, 1.2f, 1.1f), new Vector3(2.8f, 2.4f, 2.4f), hazardMat, true);
-            var rib = MakeBox(root.transform, "SlopedRib", new Vector3(0f, 7.6f, 0.75f), new Vector3(2.1f, 13.5f, 2.0f), steelMat, false);
-            rib.transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
-            MakeBox(root.transform, "CrownCap", new Vector3(0f, 15.2f, 0.1f), new Vector3(2.5f, 1.6f, 2.2f), steelMat, false);
-            MakeBox(root.transform, "BeaconBar", new Vector3(0f, 14.2f, 1.25f), new Vector3(1.6f, 0.25f, 0.2f), glowMat, false);
+            MakeBox(root.transform, "Footing", new Vector3(0f, 2.5f, 2.0f), new Vector3(5.2f, 5.0f, 4.4f), hazardMat, true);
+            var rib = MakeBox(root.transform, "SlopedRib", new Vector3(0f, 19.0f, 1.4f), new Vector3(3.8f, 35.0f, 3.6f), steelMat, false);
+            rib.transform.localRotation = Quaternion.Euler(-6f, 0f, 0f);
+            MakeBox(root.transform, "CrownCap", new Vector3(0f, 37.5f, 0.2f), new Vector3(4.6f, 2.8f, 4.0f), steelMat, false);
+            MakeBox(root.transform, "BeaconBar", new Vector3(0f, 35.5f, 2.4f), new Vector3(3.0f, 0.50f, 0.35f), glowMat, false);
         }
 
         private static void BuildOverheadPipeBridge(Transform parent, string name, float zPos, float height, Material steelMat, Material hazardMat, Material glowMat)
@@ -388,19 +424,17 @@ namespace IronfallAltspace.Editor
             root.transform.SetParent(parent, false);
             root.transform.localPosition = new Vector3(0f, height, zPos);
 
-            // Main box-girder trusses spanning 103m anchored solidly into East & West wall support towers!
-            MakeBox(root.transform, "TrussBeam_Front", new Vector3(0f, 0f, 1.2f), new Vector3(103f, 1.1f, 0.55f), steelMat, false);
-            MakeBox(root.transform, "TrussBeam_Back", new Vector3(0f, 0f, -1.2f), new Vector3(103f, 1.1f, 0.55f), steelMat, false);
-            // Grounded Wall-Anchor Support Piers on East & West perimeter walls (eliminates mid-air cutoff!)
-            MakeBox(root.transform, "AnchorPier_West", new Vector3(-50.2f, -height * 0.5f + 1.2f, 0f), new Vector3(3.4f, height + 2.4f, 4.0f), steelMat, true);
-            MakeBox(root.transform, "AnchorPier_East", new Vector3(50.2f, -height * 0.5f + 1.2f, 0f), new Vector3(3.4f, height + 2.4f, 4.0f), steelMat, true);
-            // Twin massive industrial coolant pipelines running wall-to-wall
+            MakeBox(root.transform, "TrussBeam_Front", new Vector3(0f, 0f, 2.2f), new Vector3(218f, 2.0f, 1.0f), steelMat, false);
+            MakeBox(root.transform, "TrussBeam_Back", new Vector3(0f, 0f, -2.2f), new Vector3(218f, 2.0f, 1.0f), steelMat, false);
+            MakeBox(root.transform, "AnchorPier_West", new Vector3(-108.5f, -height * 0.5f + 2.0f, 0f), new Vector3(5.5f, height + 4.0f, 7.0f), steelMat, true);
+            MakeBox(root.transform, "AnchorPier_East", new Vector3(108.5f, -height * 0.5f + 2.0f, 0f), new Vector3(5.5f, height + 4.0f, 7.0f), steelMat, true);
+
             var pipe1 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pipe1.name = "CoolantPipe_1";
             pipe1.transform.SetParent(root.transform, false);
-            pipe1.transform.localPosition = new Vector3(0f, 0.85f, -0.55f);
+            pipe1.transform.localPosition = new Vector3(0f, 1.5f, -1.0f);
             pipe1.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            pipe1.transform.localScale = new Vector3(1.05f, 51.5f, 1.05f);
+            pipe1.transform.localScale = new Vector3(1.8f, 109f, 1.8f);
             pipe1.GetComponent<MeshRenderer>().sharedMaterial = steelMat;
             Object.DestroyImmediate(pipe1.GetComponent<Collider>());
             pipe1.isStatic = true;
@@ -408,18 +442,17 @@ namespace IronfallAltspace.Editor
             var pipe2 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             pipe2.name = "CoolantPipe_2";
             pipe2.transform.SetParent(root.transform, false);
-            pipe2.transform.localPosition = new Vector3(0f, 0.85f, 0.55f);
+            pipe2.transform.localPosition = new Vector3(0f, 1.5f, 1.0f);
             pipe2.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            pipe2.transform.localScale = new Vector3(0.85f, 51.5f, 0.85f);
+            pipe2.transform.localScale = new Vector3(1.45f, 109f, 1.45f);
             pipe2.GetComponent<MeshRenderer>().sharedMaterial = hazardMat;
             Object.DestroyImmediate(pipe2.GetComponent<Collider>());
             pipe2.isStatic = true;
 
-            // Cross-bracing ribs & warning strips every 16m
-            for (float x = -32f; x <= 32f; x += 16f)
+            for (float x = -72f; x <= 72f; x += 24f)
             {
-                MakeBox(root.transform, $"CrossRib_{x}", new Vector3(x, 0.25f, 0f), new Vector3(0.75f, 1.8f, 3.0f), steelMat, false);
-                MakeBox(root.transform, $"UndersideBeacon_{x}", new Vector3(x, -0.65f, 0f), new Vector3(2.2f, 0.16f, 0.35f), glowMat, false);
+                MakeBox(root.transform, $"CrossRib_{x}", new Vector3(x, 0.45f, 0f), new Vector3(1.3f, 3.2f, 5.4f), steelMat, false);
+                MakeBox(root.transform, $"UndersideBeacon_{x}", new Vector3(x, -1.15f, 0f), new Vector3(4.2f, 0.28f, 0.65f), glowMat, false);
             }
         }
 
@@ -429,32 +462,63 @@ namespace IronfallAltspace.Editor
             root.transform.SetParent(parent, false);
             root.transform.localPosition = pos;
 
-            // Hazard concrete base plinth
-            MakeBox(root.transform, "SiloBase", new Vector3(0f, 1.2f, 0f), new Vector3(9.2f, 2.4f, 9.2f), hazardMat, true);
+            MakeBox(root.transform, "SiloBase", new Vector3(0f, 2.2f, 0f), new Vector3(16.5f, 4.4f, 16.5f), hazardMat, true);
 
-            // Tall vertical steel tank cylinder (height 21m!)
             var tank = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             tank.name = "SiloTank";
             tank.transform.SetParent(root.transform, false);
-            tank.transform.localPosition = new Vector3(0f, 12.2f, 0f);
-            tank.transform.localScale = new Vector3(7.6f, 10.5f, 7.6f);
+            tank.transform.localPosition = new Vector3(0f, 23.0f, 0f);
+            tank.transform.localScale = new Vector3(13.5f, 21.0f, 13.5f);
             tank.GetComponent<MeshRenderer>().sharedMaterial = steelMat;
             tank.isStatic = true;
 
-            // Pressure rings
-            for (int r = 0; r < 3; r++)
+            for (int r = 0; r < 4; r++)
             {
                 var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 ring.name = $"PressureRing_{r}";
                 ring.transform.SetParent(root.transform, false);
-                ring.transform.localPosition = new Vector3(0f, 6.5f + r * 6.5f, 0f);
-                ring.transform.localScale = new Vector3(8.1f, 0.35f, 8.1f);
+                ring.transform.localPosition = new Vector3(0f, 10.0f + r * 9.5f, 0f);
+                ring.transform.localScale = new Vector3(14.4f, 0.60f, 14.4f);
                 ring.GetComponent<MeshRenderer>().sharedMaterial = hazardMat;
                 Object.DestroyImmediate(ring.GetComponent<Collider>());
                 ring.isStatic = true;
             }
-            // Top beacon crown
-            MakeBox(root.transform, "SiloCrownGlow", new Vector3(0f, 23.0f, 0f), new Vector3(2.4f, 0.55f, 2.4f), glowMat, false);
+            MakeBox(root.transform, "SiloCrownGlow", new Vector3(0f, 44.5f, 0f), new Vector3(4.2f, 0.90f, 4.2f), glowMat, false);
+        }
+
+        private static void BuildWestHangarStudioLights(Transform parent, Material gantryMat, Material coolGlow, Material warmGlow)
+        {
+            var lightsRoot = new GameObject("WestHangarStudioLighting");
+            lightsRoot.transform.SetParent(parent, false);
+
+            // Monumental 32m Shatterdome Launch Bay Arch Gantry framing the 3 20m–26m Jaegers!
+            MakeBox(lightsRoot.transform, "HangarGantryPillar_S", new Vector3(-48f, 16.0f, -57f), new Vector3(2.4f, 32.0f, 2.4f), gantryMat, true);
+            MakeBox(lightsRoot.transform, "HangarGantryPillar_N", new Vector3(-48f, 16.0f, 57f), new Vector3(2.4f, 32.0f, 2.4f), gantryMat, true);
+            MakeBox(lightsRoot.transform, "HangarGantryBeam", new Vector3(-48f, 31.8f, 0f), new Vector3(2.0f, 1.5f, 116f), gantryMat, false);
+
+            MakeBox(lightsRoot.transform, "BayStrip_01", new Vector3(-48f, 30.8f, -38f), new Vector3(0.85f, 0.30f, 16f), coolGlow, false);
+            MakeBox(lightsRoot.transform, "BayStrip_02", new Vector3(-48f, 30.8f, 0f), new Vector3(0.85f, 0.30f, 16f), coolGlow, false);
+            MakeBox(lightsRoot.transform, "BayStrip_03", new Vector3(-48f, 30.8f, 38f), new Vector3(0.85f, 0.30f, 16f), warmGlow, false);
+
+            // High-output studio key & rim lights illuminating the towering 20m–26m Jaegers!
+            AddStudioPointLight(lightsRoot.transform, "JaegerFill_01", new Vector3(-44f, 17f, -38f), Hex("#E8F4FF"), 180f, 56f);
+            AddStudioPointLight(lightsRoot.transform, "JaegerFill_02", new Vector3(-44f, 19f, 0f), Hex("#FFF3E0"), 210f, 60f);
+            AddStudioPointLight(lightsRoot.transform, "JaegerFill_03", new Vector3(-44f, 21f, 38f), Hex("#FFE6C2"), 220f, 62f);
+            AddStudioPointLight(lightsRoot.transform, "JaegerRim_W", new Vector3(-86f, 22f, 0f), Hex("#9CD4FF"), 160f, 75f);
+        }
+
+        private static void AddStudioPointLight(Transform parent, string name, Vector3 pos, Color color, float intensity, float range)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = color;
+            l.intensity = intensity;
+            l.range = range;
+            l.shadows = LightShadows.None;
+            l.lightmapBakeType = LightmapBakeType.Realtime;
         }
 
         private static void BuildArmoredBunkerTower(Transform parent, string name, Vector3 pos, Material hazardMat, Material steelMat, Material gratingMat, Material glowMat)
@@ -463,11 +527,8 @@ namespace IronfallAltspace.Editor
             root.transform.SetParent(parent, false);
             root.transform.localPosition = pos;
 
-            // Tier 1: Wide armored hazard-concrete bunker base
             MakeBox(root.transform, "BunkerBase", new Vector3(0f, 1.5f, 0f), new Vector3(5.2f, 3.0f, 5.2f), hazardMat, true);
-            // Tier 2: Tapered steel watchtower core
             MakeBox(root.transform, "WatchtowerCore", new Vector3(0f, 5.4f, 0f), new Vector3(4.0f, 5.0f, 4.0f), steelMat, true);
-            // Overhanging observation deck collar + beacon band + roof turret cap
             MakeBox(root.transform, "ObservationCollar", new Vector3(0f, 8.1f, 0f), new Vector3(5.4f, 0.55f, 5.4f), gratingMat, true);
             MakeBox(root.transform, "BeaconBand", new Vector3(0f, 8.55f, 0f), new Vector3(5.55f, 0.35f, 5.55f), glowMat, false);
             MakeBox(root.transform, "RoofCap", new Vector3(0f, 9.6f, 0f), new Vector3(3.4f, 1.8f, 3.4f), steelMat, false);
@@ -485,21 +546,10 @@ namespace IronfallAltspace.Editor
                 float hx = size.x * 0.5f - 0.08f;
                 MakeBox(root.transform, "RailL", new Vector3(-hx, 0.85f, 0f), new Vector3(0.10f, 0.10f, size.z), steelMat, false);
                 MakeBox(root.transform, "RailR", new Vector3(hx, 0.85f, 0f), new Vector3(0.10f, 0.10f, size.z), steelMat, false);
-                for (float z = -size.z * 0.45f; z <= size.z * 0.45f; z += 4.5f)
+                for (float z = -size.z * 0.45f; z <= size.z * 0.45f; z += 5.0f)
                 {
                     MakeBox(root.transform, $"PostL_{z}", new Vector3(-hx, 0.45f, z), new Vector3(0.10f, 0.90f, 0.10f), steelMat, false);
                     MakeBox(root.transform, $"PostR_{z}", new Vector3(hx, 0.45f, z), new Vector3(0.10f, 0.90f, 0.10f), steelMat, false);
-                }
-            }
-            else
-            {
-                float hz = size.z * 0.5f - 0.08f;
-                MakeBox(root.transform, "RailF", new Vector3(0f, 0.85f, hz), new Vector3(size.x, 0.10f, 0.10f), steelMat, false);
-                MakeBox(root.transform, "RailB", new Vector3(0f, 0.85f, -hz), new Vector3(size.x, 0.10f, 0.10f), steelMat, false);
-                for (float x = -size.x * 0.45f; x <= size.x * 0.45f; x += 5.0f)
-                {
-                    MakeBox(root.transform, $"PostF_{x}", new Vector3(x, 0.45f, hz), new Vector3(0.10f, 0.90f, 0.10f), steelMat, false);
-                    MakeBox(root.transform, $"PostB_{x}", new Vector3(x, 0.45f, -hz), new Vector3(0.10f, 0.90f, 0.10f), steelMat, false);
                 }
             }
         }
@@ -511,224 +561,67 @@ namespace IronfallAltspace.Editor
 
             var barriers = new (Vector3 pos, float yaw)[]
             {
-                (new Vector3(-12.5f, 0f, -12f), 20f),
-                (new Vector3(12.5f, 0f, -12f), -20f),
-                (new Vector3(-13.5f, 0f, 2f), 12f),
-                (new Vector3(13.5f, 0f, 2f), -12f),
-                (new Vector3(-12.0f, 0f, 18f), -18f),
-                (new Vector3(12.0f, 0f, 18f), 18f),
-                (new Vector3(-7.5f, 0f, 6f), 8f),
-                (new Vector3(7.5f, 0f, 12f), -8f),
+                (new Vector3(24f, 0f, -48f), 78f),
+                (new Vector3(24f, 0f, -18f), 96f),
+                (new Vector3(24f, 0f, 18f), 84f),
+                (new Vector3(24f, 0f, 48f), 102f),
+                (new Vector3(48f, 0f, -42f), 82f),
+                (new Vector3(48f, 0f, 42f), 95f),
             };
             for (int i = 0; i < barriers.Length; i++)
             {
                 var b = new GameObject($"JerseyBarrier_{i}");
                 b.transform.SetParent(cover.transform, false);
                 b.transform.SetPositionAndRotation(barriers[i].pos, Quaternion.Euler(0f, barriers[i].yaw, 0f));
-                MakeBox(b.transform, "Base", new Vector3(0f, 0.42f, 0f), new Vector3(3.6f, 0.84f, 0.95f), hazardMat, true);
-                MakeBox(b.transform, "Cap", new Vector3(0f, 1.05f, 0f), new Vector3(3.4f, 0.48f, 0.52f), steelMat, true);
+                MakeBox(b.transform, "Base", new Vector3(0f, 0.55f, 0f), new Vector3(5.2f, 1.1f, 1.3f), hazardMat, true);
+                MakeBox(b.transform, "Cap", new Vector3(0f, 1.35f, 0f), new Vector3(4.8f, 0.65f, 0.72f), steelMat, true);
             }
 
-            // Armored Munitions Supply Crates
-            Vector3[] crates = { new Vector3(-14.5f, 0f, -6f), new Vector3(14.5f, 0f, -6f) };
+            Vector3[] crates = { new Vector3(28f, 0f, -56f), new Vector3(28f, 0f, 56f) };
             for (int i = 0; i < crates.Length; i++)
             {
                 var c = new GameObject($"MunitionsCrate_{i}");
                 c.transform.SetParent(cover.transform, false);
                 c.transform.localPosition = crates[i];
-                MakeBox(c.transform, "Body", new Vector3(0f, 0.75f, 0f), new Vector3(2.2f, 1.5f, 1.4f), steelMat, true);
-                MakeBox(c.transform, "LidTrim", new Vector3(0f, 1.56f, 0f), new Vector3(2.3f, 0.14f, 1.5f), hazardMat, false);
-                MakeBox(c.transform, "StatusLed", new Vector3(0f, 1.15f, -0.73f), new Vector3(0.45f, 0.12f, 0.06f), glowMat, false);
+                MakeBox(c.transform, "Body", new Vector3(0f, 0.90f, 0f), new Vector3(2.8f, 1.8f, 1.8f), steelMat, true);
+                MakeBox(c.transform, "LidTrim", new Vector3(0f, 1.88f, 0f), new Vector3(2.9f, 0.18f, 1.9f), hazardMat, false);
+                MakeBox(c.transform, "StatusLed", new Vector3(0f, 1.35f, -0.94f), new Vector3(0.55f, 0.15f, 0.08f), glowMat, false);
             }
         }
 
-        private static void PlaceRideStructureLod(Transform parent, string name, string fbxFileName, string lodToken, Vector3 pos, Vector3 rot, Vector3 targetSize, Material mat)
-        {
-            string path = $"{EquipmentFolder}/{fbxFileName}";
-            var assets = AssetDatabase.LoadAllAssetsAtPath(path);
-            if (assets == null || assets.Length == 0) return;
-
-            Mesh chosen = null;
-            foreach (var obj in assets)
-            {
-                if (!(obj is Mesh m)) continue;
-                if (chosen == null) chosen = m;
-                if (m.name.IndexOf(lodToken, StringComparison.OrdinalIgnoreCase) >= 0) { chosen = m; break; }
-            }
-            if (chosen == null) return;
-
-            var holder = new GameObject(name);
-            holder.transform.SetParent(parent, false);
-            holder.transform.localPosition = pos;
-            holder.transform.localRotation = Quaternion.Euler(rot);
-
-            var child = new GameObject(name + "_Mesh");
-            child.transform.SetParent(holder.transform, false);
-            var mf = child.AddComponent<MeshFilter>();
-            mf.sharedMesh = chosen;
-            var mr = child.AddComponent<MeshRenderer>();
-            int subCount = Mathf.Max(1, chosen.subMeshCount);
-            var mats = new Material[subCount];
-            for (int i = 0; i < subCount; i++) mats[i] = mat;
-            mr.sharedMaterials = mats;
-
-            var sz = chosen.bounds.size;
-            float sx = sz.x > 0.001f ? targetSize.x / sz.x : 1f;
-            float sy = sz.y > 0.001f ? targetSize.y / sz.y : 1f;
-            float szScale = sz.z > 0.001f ? targetSize.z / sz.z : 1f;
-            child.transform.localScale = new Vector3(sx, sy, szScale);
-            child.transform.localPosition = -Vector3.Scale(chosen.bounds.center, child.transform.localScale);
-
-            holder.isStatic = true;
-            child.isStatic = true;
-        }
-
-        private static void PlaceSkyRideAccessGantry(Transform parent, Vector3 pos, Vector3 rot, float targetMaxDim, Material primaryMat, Material accentMat)
-        {
-            string path = $"{EquipmentFolder}/SkyRide-Access.glb";
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            if (prefab == null) return;
-
-            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
-            if (inst == null) inst = Object.Instantiate(prefab, parent);
-            inst.name = "FoundryStructure_SkyRideGantry";
-
-            foreach (var cam in inst.GetComponentsInChildren<Camera>(true)) Object.DestroyImmediate(cam);
-            foreach (var al in inst.GetComponentsInChildren<AudioListener>(true)) Object.DestroyImmediate(al);
-            foreach (var l in inst.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
-
-            Bounds bounds = new Bounds(Vector3.zero, Vector3.zero);
-            bool hasBounds = false;
-            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
-            {
-                int cnt = Mathf.Max(1, r.sharedMaterials.Length);
-                var mats = new Material[cnt];
-                for (int i = 0; i < cnt; i++) mats[i] = i % 2 == 0 ? primaryMat : accentMat;
-                r.sharedMaterials = mats;
-                if (!hasBounds) { bounds = r.bounds; hasBounds = true; }
-                else bounds.Encapsulate(r.bounds);
-            }
-            if (hasBounds)
-            {
-                float maxDim = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
-                if (maxDim > 0.01f) inst.transform.localScale = Vector3.one * (targetMaxDim / maxDim);
-            }
-            inst.transform.localRotation = Quaternion.Euler(rot);
-            float minY = 0f;
-            bool recalc = false;
-            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
-            {
-                if (!recalc) { minY = r.bounds.min.y; recalc = true; }
-                else minY = Mathf.Min(minY, r.bounds.min.y);
-            }
-            inst.transform.position = new Vector3(pos.x, pos.y - minY, pos.z);
-            foreach (var tr in inst.GetComponentsInChildren<Transform>(true)) tr.gameObject.isStatic = true;
-        }
-
-        // =========================================================================
-        // MECH BAY, BRAND MATERIALS, WEAPONS, ZONES, LIGHTING & VERIFICATION
-        // =========================================================================
-        private static MechBrandPalette LoadBrandPalette(string brandHint, int chassisNum, Material fallbackArmor, Material fallbackFrame, Material chromeMat, Material fallbackGlow)
-        {
-            var p = new MechBrandPalette
-            {
-                Armor = fallbackArmor,
-                Secondary = fallbackArmor,
-                Frame = fallbackFrame,
-                HydraulicChrome = chromeMat,
-                Emissive = fallbackGlow,
-                Decal = fallbackArmor
-            };
-
-            try
-            {
-                var set = IronfallBrandMaterials.LoadBrandSet(brandHint);
-                if (set.Armor != null && set.Armor.shader != null && set.Armor.shader.name != "Hidden/InternalErrorShader")
-                {
-                    set.Armor.mainTextureScale = new Vector2(1f, 1f);
-                    p.Armor = set.Armor;
-                }
-                if (set.Secondary != null && set.Secondary.shader != null && set.Secondary.shader.name != "Hidden/InternalErrorShader")
-                {
-                    set.Secondary.mainTextureScale = new Vector2(1f, 1f);
-                    p.Secondary = set.Secondary;
-                }
-                if (set.Frame != null && set.Frame.shader != null && set.Frame.shader.name != "Hidden/InternalErrorShader") p.Frame = set.Frame;
-                p.Emissive = fallbackGlow;
-                var decal = set.GetDecal(chassisNum);
-                if (decal != null && decal.shader != null && decal.shader.name != "Hidden/InternalErrorShader") p.Decal = decal;
-                return p;
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[IronfallAltspaceSceneBuilder] LoadBrandSet('{brandHint}') fallback: {ex.Message}");
-                return p;
-            }
-        }
-
-        private static void BuildGroundedConsoleBoard(Transform parent, string name, Vector3 basePos, Vector3 screenSize, Material screenMat, Material frameMat, Material trimMat)
+        private static void BuildGroundedConsoleBoard(Transform parent, string name, Vector3 basePos, Quaternion rot, Vector3 screenSize, Material screenMat, Material frameMat, Material trimMat)
         {
             var stand = new GameObject(name + "_Pedestal");
             stand.transform.SetParent(parent, false);
-            stand.transform.localPosition = basePos;
+            stand.transform.SetPositionAndRotation(basePos, rot);
             MakeBox(stand.transform, "BasePlinth", new Vector3(0f, 0.16f, 0f), new Vector3(screenSize.x * 0.72f, 0.32f, 0.95f), frameMat, true);
             MakeBox(stand.transform, "PillarL", new Vector3(-screenSize.x * 0.28f, 0.95f, 0f), new Vector3(0.24f, 1.55f, 0.28f), frameMat, true);
             MakeBox(stand.transform, "PillarR", new Vector3(screenSize.x * 0.28f, 0.95f, 0f), new Vector3(0.24f, 1.55f, 0.28f), frameMat, true);
             MakeBox(stand.transform, "TopBezel", new Vector3(0f, 2.3f + screenSize.y * 0.5f + 0.08f, 0f), new Vector3(screenSize.x + 0.16f, 0.12f, 0.22f), trimMat, false);
 
             var board = MakeBox(parent, name, basePos + new Vector3(0f, 2.3f, 0f), screenSize, screenMat, true);
+            board.transform.rotation = rot;
             board.AddComponent<BSObjectId>();
         }
 
-        private static void BuildMechBayStudioLights(Transform parent, Material gantryMat, Material coolGlow, Material warmGlow)
+        private static void BuildRangeTarget(Transform parent, string name, Vector3 pos, Quaternion rot, Material frameMat, Material armorMat, Material bullseyeMat)
         {
-            var lightsRoot = new GameObject("MechBayStudioLighting");
-            lightsRoot.transform.SetParent(parent, false);
-
-            MakeBox(lightsRoot.transform, "BayGantryPillar_L", new Vector3(-15f, 4.5f, -22.5f), new Vector3(0.95f, 9.0f, 0.95f), gantryMat, true);
-            MakeBox(lightsRoot.transform, "BayGantryPillar_R", new Vector3(15f, 4.5f, -22.5f), new Vector3(0.95f, 9.0f, 0.95f), gantryMat, true);
-            MakeBox(lightsRoot.transform, "BayLightGantryBar", new Vector3(0f, 8.8f, -22.5f), new Vector3(31f, 0.55f, 0.75f), gantryMat, false);
-            MakeBox(lightsRoot.transform, "BayLightStrip_L", new Vector3(-9f, 8.48f, -22.5f), new Vector3(4.8f, 0.14f, 0.35f), coolGlow, false);
-            MakeBox(lightsRoot.transform, "BayLightStrip_M", new Vector3(0f, 8.48f, -22.5f), new Vector3(4.8f, 0.14f, 0.35f), coolGlow, false);
-            MakeBox(lightsRoot.transform, "BayLightStrip_H", new Vector3(9f, 8.48f, -22.5f), new Vector3(4.8f, 0.14f, 0.35f), warmGlow, false);
-
-            AddStudioPointLight(lightsRoot.transform, "MechBayKeyFill_L", new Vector3(-9f, 6.2f, -20.5f), Hex("#E8F2FF"), 42f, 20f);
-            AddStudioPointLight(lightsRoot.transform, "MechBayKeyFill_M", new Vector3(0f, 6.2f, -20.5f), Hex("#FFF3E0"), 46f, 20f);
-            AddStudioPointLight(lightsRoot.transform, "MechBayKeyFill_H", new Vector3(9f, 6.2f, -20.5f), Hex("#FFE8C8"), 46f, 20f);
-            AddStudioPointLight(lightsRoot.transform, "MechBayRimBack", new Vector3(0f, 7.2f, -38.0f), Hex("#9CD4FF"), 55f, 34f);
-        }
-
-        private static void AddStudioPointLight(Transform parent, string name, Vector3 pos, Color color, float intensity, float range)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = pos;
-            var l = go.AddComponent<Light>();
-            l.type = LightType.Point;
-            l.color = color;
-            l.intensity = intensity;
-            l.range = range;
-            l.shadows = LightShadows.None;
-            l.lightmapBakeType = LightmapBakeType.Realtime;
-        }
-
-        private static void BuildRangeTarget(Transform parent, string name, Vector3 pos, Material frameMat, Material armorMat, Material bullseyeMat)
-        {
+            // Scaled-up 10m Armored Siege Target for 20–26m Jaeger cannon practice!
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
-            root.transform.localPosition = pos;
+            root.transform.SetPositionAndRotation(pos, rot);
             root.AddComponent<BSObjectId>();
 
             var col = root.AddComponent<BoxCollider>();
-            col.center = new Vector3(0f, 1.85f, 0f);
-            col.size = new Vector3(2.2f, 2.8f, 0.7f);
+            col.center = new Vector3(0f, 5.2f, 0f);
+            col.size = new Vector3(6.2f, 9.6f, 2.0f);
             col.isTrigger = false;
 
-            var baseBox = MakeBox(root.transform, "StandBase", new Vector3(0f, 0.25f, 0f), new Vector3(2.4f, 0.5f, 1.2f), frameMat, false);
+            var baseBox = MakeBox(root.transform, "StandBase", new Vector3(0f, 0.75f, 0f), new Vector3(6.8f, 1.5f, 3.2f), frameMat, false);
             baseBox.isStatic = false;
-            var plate = MakeBox(root.transform, "ArmorPlate", new Vector3(0f, 1.85f, 0f), new Vector3(2.1f, 2.6f, 0.28f), armorMat, false);
+            var plate = MakeBox(root.transform, "ArmorPlate", new Vector3(0f, 5.5f, 0f), new Vector3(5.8f, 8.8f, 0.75f), armorMat, false);
             plate.isStatic = false;
-            var core = MakeBox(root.transform, "BullseyeCore", new Vector3(0f, 1.95f, -0.18f), new Vector3(0.95f, 0.95f, 0.12f), bullseyeMat, false);
+            var core = MakeBox(root.transform, "BullseyeCore", new Vector3(0f, 5.8f, 0.45f), new Vector3(2.8f, 2.8f, 0.25f), bullseyeMat, false);
             core.isStatic = false;
         }
 
@@ -742,13 +635,14 @@ namespace IronfallAltspace.Editor
             rack.transform.SetPositionAndRotation(pos, rot);
             rack.AddComponent<BSObjectId>();
 
-            MakeBox(rack.transform, "RackBase", new Vector3(0f, 0.5f, 0f), new Vector3(3.4f, 1.0f, 0.9f), rackMat, true);
-            MakeBox(rack.transform, "RackBackboard", new Vector3(0f, 1.45f, -0.35f), new Vector3(3.4f, 1.1f, 0.16f), rackMat, true);
-            MakeBox(rack.transform, "RackHeaderTrim", new Vector3(0f, 2.02f, -0.35f), new Vector3(3.4f, 0.1f, 0.2f), accentMat, false);
+            MakeBox(rack.transform, "RackBase", new Vector3(0f, 0.42f, 0f), new Vector3(3.4f, 0.84f, 0.9f), rackMat, true);
+            MakeBox(rack.transform, "RackBackboard", new Vector3(0f, 1.35f, -0.35f), new Vector3(3.4f, 1.1f, 0.16f), rackMat, true);
+            MakeBox(rack.transform, "RackHeaderTrim", new Vector3(0f, 1.92f, -0.35f), new Vector3(3.4f, 0.1f, 0.2f), accentMat, false);
 
-            BuildWeaponSpawner(rack.transform, $"{rackName}_Carbine", new Vector3(-0.85f, 1.32f, 0.05f),
+            // Waist-height (Y=0.95m) ergonomic VR grab placement!
+            BuildWeaponSpawner(rack.transform, $"{rackName}_Carbine", new Vector3(-0.85f, 0.95f, 0.05f),
                 "Weapon_R201_Carbine.asset", new Vector3(0.08f, 0.22f, 0.68f), weaponMat, accentMat, "carbine", "false", 0.12f, weaponGraph, carbineClip);
-            BuildWeaponSpawner(rack.transform, $"{rackName}_Launcher", new Vector3(0.85f, 1.32f, 0.05f),
+            BuildWeaponSpawner(rack.transform, $"{rackName}_Launcher", new Vector3(0.85f, 0.95f, 0.05f),
                 "Weapon_MGL4_Launcher.asset", new Vector3(0.14f, 0.26f, 0.78f), weaponMat, launcherAccentMat, "launcher", "true", 0.55f, weaponGraph, launcherClip);
         }
 
@@ -858,17 +752,18 @@ namespace IronfallAltspace.Editor
 
         private static void BuildTargetDrones(Transform parent, Material droneMat, Material glowMat)
         {
+            // 6 Giant Attack Gunship Drones hovering 14m–24m high right in Conn-Pod cannon sights!
             var dronesRoot = new GameObject("TargetDrones");
             dronesRoot.transform.SetParent(parent, false);
 
             Vector3[] positions =
             {
-                new Vector3(-11f, 3.4f, -8f),
-                new Vector3(0f, 4.0f, 4f),
-                new Vector3(11f, 3.4f, -8f),
-                new Vector3(-16f, 4.8f, 18f),
-                new Vector3(16f, 4.8f, 18f),
-                new Vector3(0f, 5.2f, 41f),
+                new Vector3(34f, 15.0f, -44f),
+                new Vector3(48f, 18.5f, -14f),
+                new Vector3(40f, 16.5f, 22f),
+                new Vector3(58f, 21.0f, 44f),
+                new Vector3(68f, 23.5f, 0f),
+                new Vector3(0f, 14.5f, 84f),
             };
 
             var droneMesh = LoadMesh("TargetDrone.asset");
@@ -877,10 +772,11 @@ namespace IronfallAltspace.Editor
                 var go = new GameObject($"TargetDrone_{i + 1}");
                 go.transform.SetParent(dronesRoot.transform, false);
                 go.transform.localPosition = positions[i];
+                go.transform.localScale = Vector3.one * 2.5f;
                 go.AddComponent<BSObjectId>();
 
                 var col = go.AddComponent<SphereCollider>();
-                col.radius = 0.85f;
+                col.radius = 1.0f;
                 col.isTrigger = false;
 
                 var mf = go.AddComponent<MeshFilter>();
@@ -894,7 +790,7 @@ namespace IronfallAltspace.Editor
                 }
                 mr.sharedMaterial = droneMat;
 
-                var ring = MakeBox(go.transform, "CoreBeacon", Vector3.zero, new Vector3(0.45f, 0.45f, 0.45f), glowMat, false);
+                var ring = MakeBox(go.transform, "CoreBeacon", Vector3.zero, new Vector3(0.55f, 0.55f, 0.55f), glowMat, false);
                 ring.isStatic = false;
             }
         }
@@ -907,12 +803,12 @@ namespace IronfallAltspace.Editor
 
             for (int i = 0; i < 8; i++)
             {
-                var go = CreatePooledVfx(poolRoot.transform, $"TracerPool_{i}", new Vector3(-20f + i * 2f, -12f, 0f), new Vector3(0.12f, 0.12f, 1.4f), shardMesh, tracerMat);
+                var go = CreatePooledVfx(poolRoot.transform, $"TracerPool_{i}", new Vector3(-20f + i * 2f, -12f, 0f), new Vector3(0.18f, 0.18f, 2.2f), shardMesh, tracerMat);
                 go.AddComponent<BSObjectId>();
             }
             for (int i = 0; i < 6; i++)
             {
-                var go = CreatePooledVfx(poolRoot.transform, $"BlastPool_{i}", new Vector3(-20f + i * 2f, -14f, 0f), new Vector3(0.9f, 0.9f, 0.9f), shardMesh, blastMat);
+                var go = CreatePooledVfx(poolRoot.transform, $"BlastPool_{i}", new Vector3(-20f + i * 2f, -14f, 0f), new Vector3(1.4f, 1.4f, 1.4f), shardMesh, blastMat);
                 go.AddComponent<BSObjectId>();
             }
         }
@@ -958,6 +854,126 @@ namespace IronfallAltspace.Editor
             }
         }
 
+        private static void PlaceRideStructureLod(Transform parent, string name, string fbxFileName, string lodToken, Vector3 pos, Vector3 rot, Vector3 targetSize, Material mat)
+        {
+            string path = $"{EquipmentFolder}/{fbxFileName}";
+            var assets = AssetDatabase.LoadAllAssetsAtPath(path);
+            if (assets == null || assets.Length == 0) return;
+
+            Mesh chosen = null;
+            foreach (var obj in assets)
+            {
+                if (!(obj is Mesh m)) continue;
+                if (chosen == null) chosen = m;
+                if (m.name.IndexOf(lodToken, StringComparison.OrdinalIgnoreCase) >= 0) { chosen = m; break; }
+            }
+            if (chosen == null) return;
+
+            var holder = new GameObject(name);
+            holder.transform.SetParent(parent, false);
+            holder.transform.localPosition = pos;
+            holder.transform.localRotation = Quaternion.Euler(rot);
+
+            var child = new GameObject(name + "_Mesh");
+            child.transform.SetParent(holder.transform, false);
+            child.AddComponent<MeshFilter>().sharedMesh = chosen;
+            var mr = child.AddComponent<MeshRenderer>();
+            int subCount = Mathf.Max(1, chosen.subMeshCount);
+            var mats = new Material[subCount];
+            for (int i = 0; i < subCount; i++) mats[i] = mat;
+            mr.sharedMaterials = mats;
+
+            var sz = chosen.bounds.size;
+            float sx = sz.x > 0.001f ? targetSize.x / sz.x : 1f;
+            float sy = sz.y > 0.001f ? targetSize.y / sz.y : 1f;
+            float szScale = sz.z > 0.001f ? targetSize.z / sz.z : 1f;
+            child.transform.localScale = new Vector3(sx, sy, szScale);
+            child.transform.localPosition = -Vector3.Scale(chosen.bounds.center, child.transform.localScale);
+
+            holder.isStatic = true;
+            child.isStatic = true;
+        }
+
+        private static void PlaceSkyRideAccessGantry(Transform parent, Vector3 pos, Vector3 rot, float targetMaxDim, Material primaryMat, Material accentMat)
+        {
+            string path = $"{EquipmentFolder}/SkyRide-Access.glb";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) return;
+
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            if (inst == null) inst = Object.Instantiate(prefab, parent);
+            inst.name = "FoundryStructure_SkyRideGantry";
+
+            foreach (var cam in inst.GetComponentsInChildren<Camera>(true)) Object.DestroyImmediate(cam);
+            foreach (var al in inst.GetComponentsInChildren<AudioListener>(true)) Object.DestroyImmediate(al);
+            foreach (var l in inst.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
+
+            Bounds bounds = new Bounds(Vector3.zero, Vector3.zero);
+            bool hasBounds = false;
+            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                int cnt = Mathf.Max(1, r.sharedMaterials.Length);
+                var mats = new Material[cnt];
+                for (int i = 0; i < cnt; i++) mats[i] = i % 2 == 0 ? primaryMat : accentMat;
+                r.sharedMaterials = mats;
+                if (!hasBounds) { bounds = r.bounds; hasBounds = true; }
+                else bounds.Encapsulate(r.bounds);
+            }
+            if (hasBounds)
+            {
+                float maxDim = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+                if (maxDim > 0.01f) inst.transform.localScale = Vector3.one * (targetMaxDim / maxDim);
+            }
+            inst.transform.localRotation = Quaternion.Euler(rot);
+            float minY = 0f;
+            bool recalc = false;
+            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!recalc) { minY = r.bounds.min.y; recalc = true; }
+                else minY = Mathf.Min(minY, r.bounds.min.y);
+            }
+            inst.transform.position = new Vector3(pos.x, pos.y - minY, pos.z);
+            foreach (var tr in inst.GetComponentsInChildren<Transform>(true)) tr.gameObject.isStatic = true;
+        }
+
+        private static MechBrandPalette LoadBrandPalette(string brandHint, int chassisNum, Material fallbackArmor, Material fallbackFrame, Material chromeMat, Material fallbackGlow)
+        {
+            var p = new MechBrandPalette
+            {
+                Armor = fallbackArmor,
+                Secondary = fallbackArmor,
+                Frame = fallbackFrame,
+                HydraulicChrome = chromeMat,
+                Emissive = fallbackGlow,
+                Decal = fallbackArmor
+            };
+
+            try
+            {
+                var set = IronfallBrandMaterials.LoadBrandSet(brandHint);
+                if (set.Armor != null && set.Armor.shader != null && set.Armor.shader.name != "Hidden/InternalErrorShader")
+                {
+                    set.Armor.mainTextureScale = new Vector2(1f, 1f);
+                    p.Armor = set.Armor;
+                }
+                if (set.Secondary != null && set.Secondary.shader != null && set.Secondary.shader.name != "Hidden/InternalErrorShader")
+                {
+                    set.Secondary.mainTextureScale = new Vector2(1f, 1f);
+                    p.Secondary = set.Secondary;
+                }
+                if (set.Frame != null && set.Frame.shader != null && set.Frame.shader.name != "Hidden/InternalErrorShader") p.Frame = set.Frame;
+                p.Emissive = fallbackGlow;
+                var decal = set.GetDecal(chassisNum);
+                if (decal != null && decal.shader != null && decal.shader.name != "Hidden/InternalErrorShader") p.Decal = decal;
+                return p;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[IronfallAltspaceSceneBuilder] LoadBrandSet('{brandHint}') fallback: {ex.Message}");
+                return p;
+            }
+        }
+
         private static void BakeArenaLighting()
         {
             var settings = AssetDatabase.LoadAssetAtPath<LightingSettings>(LightingSettingsPath);
@@ -967,11 +983,11 @@ namespace IronfallAltspace.Editor
                 AssetDatabase.CreateAsset(settings, LightingSettingsPath);
             }
             settings.lightmapper = LightingSettings.Lightmapper.ProgressiveCPU;
-            settings.lightmapResolution = 4f;
+            settings.lightmapResolution = 2.0f;
             settings.lightmapMaxSize = 1024;
             settings.directSampleCount = 12;
-            settings.indirectSampleCount = 32;
-            settings.environmentSampleCount = 32;
+            settings.indirectSampleCount = 24;
+            settings.environmentSampleCount = 24;
             settings.bounces = 2;
             settings.compressLightmaps = true;
             EditorUtility.SetDirty(settings);
@@ -1031,33 +1047,40 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1: 3/4 hero close-up of all 3 Pacific Rim Jaegers in the lit Mech Bay
+            // Shot 1: Exact Pilot Spawn Eye-Level POV (Y=1.65m, Z=-84) showing the monumental 220m Shatterdome & 20m–26m Jaegers!
             CaptureOffscreenShot(
-                new Vector3(-14.5f, 4.4f, -13.8f),
-                new Vector3(0.5f, 3.4f, -27.0f),
-                48f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\mech_bay_jaeger_v9.png");
+                new Vector3(0f, 1.65f, -84f),
+                new Vector3(-16f, 12.5f, 0f),
+                66f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\grand_spawn_pov_v12.png");
 
-            // Shot 2: Tight hero 3/4 portrait showing Conn-Pod helmets, glowing visors, nuclear chest turbines, and curved metallic Jaeger armor
+            // Shot 2: Player eye-level (Y=1.65m) standing right next to VANGUARD (23m) & COLOSSUS (26m) ankles & glowing EMBARK kiosk, looking WAY UP!
             CaptureOffscreenShot(
-                new Vector3(-4.2f, 4.6f, -17.8f),
-                new Vector3(2.8f, 3.8f, -27.0f),
-                44f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\mech_detail_jaeger_v9.png");
+                new Vector3(-38f, 1.65f, -14f),
+                new Vector3(-66f, 13.5f, 12f),
+                68f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\grand_scale_ankle_v12.png");
 
-            // Shot 3: Wide Battle Space view showing the new Pacific Rim Jaegers + Jaeger Armored Dummies downrange
-            CaptureOffscreenShot(
-                new Vector3(-34f, 18f, -40f),
-                new Vector3(2f, 4f, 8f),
-                56f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\battlespace_jaeger_v9.png");
+            // Shot 3: EXACT FIRST-PERSON CONN-POD COCKPIT POV from ~19m high inside VANGUARD (23m)
+            // looking over the 1:1 human-scale glowing Pilot Console + joysticks across the grand 220m war arena at the 22m Crimson Enemy Jaeger Dummies!
+            var vanguardSeat = GameObject.Find("FrontierFoundryArena/WestJaegerHangar/Mech_Medium_Vanguard/CockpitSeat");
+            if (vanguardSeat != null)
+            {
+                Vector3 eyePos = vanguardSeat.transform.position + vanguardSeat.transform.TransformDirection(new Vector3(0f, 0.08f, -0.05f));
+                Vector3 lookTarget = eyePos + vanguardSeat.transform.forward * 60f + new Vector3(0f, -4.5f, 0f);
+                CaptureOffscreenShot(
+                    eyePos,
+                    lookTarget,
+                    74f,
+                    @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\grand_cockpit_pov_v12.png");
+            }
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] Battle Space Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] v12 Grand Shatterdome Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)
@@ -1068,7 +1091,7 @@ namespace IronfallAltspace.Editor
                 var cam = camGo.AddComponent<Camera>();
                 cam.clearFlags = CameraClearFlags.Skybox;
                 cam.fieldOfView = fov;
-                cam.farClipPlane = 300f;
+                cam.farClipPlane = 500f;
                 cam.transform.position = camPos;
                 cam.transform.LookAt(lookAt);
 
@@ -1106,7 +1129,6 @@ namespace IronfallAltspace.Editor
 
         private static void SetupGoldenHourAtmosphere()
         {
-            // Dramatic Golden-Hour Frontier Dusk directional sun (28° low-angle casting long crisp shadows!)
             var lightGo = new GameObject("FrontierSunKey");
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
@@ -1123,7 +1145,7 @@ namespace IronfallAltspace.Editor
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Hex("#3B4454");
-            RenderSettings.fogDensity = 0.0044f;
+            RenderSettings.fogDensity = 0.0022f;
 
             Shader skyShader = Shader.Find("Skybox/Procedural");
             if (skyShader != null)

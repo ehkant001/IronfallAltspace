@@ -3,6 +3,8 @@ import { SCENE_IDS } from "./sceneIds.ts";
 export type GameMode = "tdm" | "attrition" | "titanBrawl" | "gauntlet";
 export type TitanClass = "vanguard" | "striker" | "heavy";
 export type MechClass = "strider" | "vanguard" | "colossus";
+export type MechWeightKey = "light" | "medium" | "heavy";
+export type ConsoleAction = "fire" | "boost" | "eject";
 export type BrandId = "valkyrie" | "aegis" | "ironforge" | "apex" | "hyperion";
 export type Team = "militia" | "apex";
 export type CombatantKind = "pilot" | "titan" | "grunt";
@@ -285,6 +287,53 @@ export const MECH_SPECS: Record<MechClass, MechSpec> = {
     coreName: "Smart Core",
   },
 };
+
+export interface ConsoleCommandSpec {
+  weight: MechWeightKey;
+  mechClass: MechClass;
+  weaponKind: WeaponId;
+  sceneId: string;
+  dashImpulse: number;
+}
+
+export const MECH_CONSOLE_SPECS: Record<MechWeightKey, ConsoleCommandSpec> = {
+  light: {
+    weight: "light",
+    mechClass: "strider",
+    weaponKind: "mech_light",
+    sceneId: SCENE_IDS.mechs.strider,
+    dashImpulse: MECH_SPECS.strider.dashImpulse,
+  },
+  medium: {
+    weight: "medium",
+    mechClass: "vanguard",
+    weaponKind: "mech_medium",
+    sceneId: SCENE_IDS.mechs.vanguard,
+    dashImpulse: MECH_SPECS.vanguard.dashImpulse,
+  },
+  heavy: {
+    weight: "heavy",
+    mechClass: "colossus",
+    weaponKind: "mech_heavy",
+    sceneId: SCENE_IDS.mechs.colossus,
+    dashImpulse: MECH_SPECS.colossus.dashImpulse,
+  },
+};
+
+export function selectNextLiveRangeTarget(state: MatchState): string | null {
+  const priorityOrder = [
+    "ArmoredMechDummy_1",
+    "ArmoredMechDummy_2",
+    "RangeTarget_25m",
+    "RangeTarget_50m",
+    "RangeTarget_75m",
+    ...SCENE_IDS.targetDrones,
+  ];
+  for (const id of priorityOrder) {
+    if (state.drones?.[id]?.alive) return id;
+  }
+  return null;
+}
 
 export const WEAPON_DAMAGE: Record<WeaponId, number> = {
   carbine: 35,
