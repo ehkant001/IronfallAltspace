@@ -1,8 +1,11 @@
+import { SCENE_IDS } from "./sceneIds.ts";
+
 export type GameMode = "tdm" | "attrition" | "titanBrawl" | "gauntlet";
 export type TitanClass = "vanguard" | "striker" | "heavy";
 export type Team = "militia" | "apex";
 export type CombatantKind = "pilot" | "titan" | "grunt";
 export type WeaponId = "carbine" | "smg" | "launcher";
+export type GauntletGate = "start" | "finish";
 
 export interface TitanSpec {
   id: TitanClass;
@@ -13,6 +16,14 @@ export interface TitanSpec {
   primaryWeapon: string;
   ordnance: string;
   coreName: string;
+}
+
+export interface DroneState {
+  id: string;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  respawnAtMs: number;
 }
 
 export interface PlayerState {
@@ -41,12 +52,44 @@ export interface MatchState {
   scoreLimit: number;
   militiaScore: number;
   apexScore: number;
+  gauntletStartedAtMs: number | null;
   gauntletTargetsLeft: number;
   bestGauntletSec: number | null;
   winner: Team | "draw" | null;
   players: Record<string, PlayerState>;
+  drones: Record<string, DroneState>;
   killFeed: string[];
 }
+
+export interface ShotPayload {
+  weaponKind: WeaponId;
+  hitName: string;
+  point: { x: number; y: number; z: number };
+  isAntiTitan: boolean;
+  damage: number;
+}
+
+export interface DroneHitResult {
+  hit: boolean;
+  destroyed: boolean;
+  pointsAwarded: number;
+  respawnAtMs: number;
+}
+
+export interface GauntletGateResult {
+  action: "started" | "finished" | "ignored";
+  elapsedSec: number;
+  finalSec: number | null;
+}
+
+export const DRONE_MAX_HP = 60;
+export const DRONE_RESPAWN_MS = 8000;
+
+export const WEAPON_DAMAGE: Record<WeaponId, number> = {
+  carbine: 35,
+  smg: 25,
+  launcher: 120,
+};
 
 export const TITAN_SPECS: Record<TitanClass, TitanSpec> = {
   vanguard: {
@@ -88,6 +131,20 @@ export const MODE_CONFIG: Record<GameMode, { label: string; scoreLimit: number; 
   gauntlet: { label: "GAUNTLET TIME-TRIAL", scoreLimit: 1, durationSec: 120 },
 };
 
+export function createInitialDrones(): Record<string, DroneState> {
+  const drones: Record<string, DroneState> = {};
+  for (const id of SCENE_IDS.targetDrones) {
+    drones[id] = {
+      id,
+      hp: DRONE_MAX_HP,
+      maxHp: DRONE_MAX_HP,
+      alive: true,
+      respawnAtMs: 0,
+    };
+  }
+  return drones;
+}
+
 export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): MatchState {
   const cfg = MODE_CONFIG[mode];
   return {
@@ -99,10 +156,12 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     scoreLimit: cfg.scoreLimit,
     militiaScore: 0,
     apexScore: 0,
-    gauntletTargetsLeft: mode === "gauntlet" ? 6 : 0,
+    gauntletStartedAtMs: null,
+    gauntletTargetsLeft: mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0,
     bestGauntletSec: null,
     winner: null,
     players: {},
+    drones: createInitialDrones(),
     killFeed: [],
   };
 }
@@ -156,8 +215,10 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   state.scoreLimit = cfg.scoreLimit;
   state.militiaScore = 0;
   state.apexScore = 0;
-  state.gauntletTargetsLeft = mode === "gauntlet" ? 6 : 0;
+  state.gauntletStartedAtMs = mode === "gauntlet" ? nowMs : null;
+  state.gauntletTargetsLeft = mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0;
   state.winner = null;
+  state.drones = createInitialDrones();
   state.killFeed = [];
 
   for (const p of Object.values(state.players)) {
@@ -214,6 +275,130 @@ export function pointsForElimination(mode: GameMode, victimKind: CombatantKind):
     return 1;
   }
   return 1;
+}
+
+export function parseShotPayload(
+  weaponKind: unknown,
+  hitName: unknown,
+  xCm: unknown,
+  yCm: unknown,
+  zCm: unknown,
+  isAntiTitan?: unknown,
+): ShotPayload | null {
+  const x = Number(xCm);
+  const y = Number(yCm);
+  const z = Number(zCm);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+    return null;
+  }
+
+  const rawWeapon = typeof weaponKind === "string" ? weaponKind.trim().toLowerCase() : "";
+  let weapon: WeaponId = "carbine";
+  if (rawWeapon === "smg") weapon = "smg";
+  else if (rawWeapon === "launcher" || rawWeapon === "antititan") weapon = "launcher";
+
+  const cleanHit = typeof hitName === "string" ? hitName.trim() : "";
+  const antiTitanFlag =
+    typeof isAntiTitan === "boolean"
+      ? isAntiTitan
+      : typeof isAntiTitan === "number"
+        ? isAntiTitan !== 0
+        : typeof isAntiTitan === "string"
+          ? isAntiTitan.trim().toLowerCase() === "true" || isAntiTitan.trim() === "1"
+          : false;
+
+  const antiTitan = antiTitanFlag || weapon === "launcher";
+  return {
+    weaponKind: weapon,
+    hitName: cleanHit,
+    point: {
+      x: Math.round(x) / 100,
+      y: Math.round(y) / 100,
+      z: Math.round(z) / 100,
+    },
+    isAntiTitan: antiTitan,
+    damage: WEAPON_DAMAGE[weapon],
+  };
+}
+
+export function tickDroneRespawns(state: MatchState, nowMs: number): string[] {
+  if (!state.drones) {
+    state.drones = createInitialDrones();
+  }
+  const respawned: string[] = [];
+  for (const drone of Object.values(state.drones)) {
+    if (!drone.alive && drone.respawnAtMs > 0 && nowMs >= drone.respawnAtMs) {
+      drone.alive = true;
+      drone.hp = drone.maxHp;
+      drone.respawnAtMs = 0;
+      respawned.push(drone.id);
+    }
+  }
+  return respawned;
+}
+
+export function applyDroneHit(
+  state: MatchState,
+  attackerUid: string,
+  droneId: string,
+  damage: number,
+  nowMs: number,
+): DroneHitResult {
+  if (state.phase === "ended" || damage <= 0) {
+    return { hit: false, destroyed: false, pointsAwarded: 0, respawnAtMs: 0 };
+  }
+
+  tickDroneRespawns(state, nowMs);
+
+  const attacker = state.players[attackerUid];
+  const drone = state.drones?.[droneId];
+  if (!attacker || !drone || !drone.alive) {
+    return { hit: false, destroyed: false, pointsAwarded: 0, respawnAtMs: 0 };
+  }
+
+  drone.hp = Math.max(0, drone.hp - damage);
+  if (drone.hp > 0) {
+    if (attacker.inTitan) {
+      attacker.coreMeter = Math.min(100, attacker.coreMeter + 4);
+    } else {
+      attacker.titanMeter = Math.min(100, attacker.titanMeter + 5);
+    }
+    return { hit: true, destroyed: false, pointsAwarded: 0, respawnAtMs: 0 };
+  }
+
+  drone.alive = false;
+  drone.respawnAtMs = nowMs + DRONE_RESPAWN_MS;
+
+  if (attacker.inTitan) {
+    attacker.coreMeter = Math.min(100, attacker.coreMeter + 15);
+  } else {
+    attacker.titanMeter = Math.min(100, attacker.titanMeter + 20);
+  }
+
+  let pointsAwarded = 0;
+  if (state.phase === "playing") {
+    attacker.kills += 1;
+    if (state.mode === "gauntlet") {
+      state.gauntletTargetsLeft = Math.max(0, state.gauntletTargetsLeft - 1);
+      pointsAwarded = 1;
+      pushKillFeed(state, `${attacker.name} -> ${droneId} (${state.gauntletTargetsLeft} left)`);
+    } else {
+      pointsAwarded = state.mode === "attrition" ? 5 : 1;
+      if (attacker.team === "militia") state.militiaScore += pointsAwarded;
+      else state.apexScore += pointsAwarded;
+      pushKillFeed(state, `${attacker.name} -> ${droneId} (+${pointsAwarded})`);
+      evaluateWin(state);
+    }
+  } else {
+    pushKillFeed(state, `${attacker.name} -> ${droneId} [PRACTICE]`);
+  }
+
+  return {
+    hit: true,
+    destroyed: true,
+    pointsAwarded,
+    respawnAtMs: drone.respawnAtMs,
+  };
 }
 
 export function applyCombatHit(
@@ -296,6 +481,31 @@ export function applyCombatHit(
   }
 
   return { killed, doomedTriggered, pointsAwarded };
+}
+
+export function handleGauntletGate(
+  state: MatchState,
+  gate: GauntletGate,
+  nowMs: number,
+): GauntletGateResult {
+  if (gate === "start") {
+    startRound(state, "gauntlet", nowMs);
+    state.gauntletStartedAtMs = nowMs;
+    pushKillFeed(state, "GAUNTLET RUN STARTED");
+    return { action: "started", elapsedSec: 0, finalSec: null };
+  }
+
+  if (
+    state.mode !== "gauntlet" ||
+    state.phase !== "playing" ||
+    state.gauntletStartedAtMs === null
+  ) {
+    return { action: "ignored", elapsedSec: 0, finalSec: null };
+  }
+
+  const elapsedSec = Math.max(0, Math.round(((nowMs - state.gauntletStartedAtMs) / 1000) * 100) / 100);
+  const finalSec = completeGauntlet(state, elapsedSec);
+  return { action: "finished", elapsedSec, finalSec };
 }
 
 export function completeGauntlet(state: MatchState, elapsedSec: number): number {

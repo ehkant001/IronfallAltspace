@@ -6,6 +6,41 @@ export const SCENE_IDS = {
   arenaRoot: "FrontierFoundryArena",
   commandBoard: "Board_CommandConsole",
   scoreBoard: "Board_Scoreboard",
+  titanModels: {
+    vanguard: "Titan_Vanguard",
+    striker: "Titan_Striker",
+    heavy: "Titan_Heavy",
+  },
+  racks: {
+    militia: "Rack_Militia",
+    apex: "Rack_Apex",
+  },
+  targetDrones: [
+    "TargetDrone_1",
+    "TargetDrone_2",
+    "TargetDrone_3",
+    "TargetDrone_4",
+    "TargetDrone_5",
+    "TargetDrone_6",
+  ],
+  tracerPool: [
+    "TracerPool_0",
+    "TracerPool_1",
+    "TracerPool_2",
+    "TracerPool_3",
+    "TracerPool_4",
+    "TracerPool_5",
+    "TracerPool_6",
+    "TracerPool_7",
+  ],
+  blastPool: [
+    "BlastPool_0",
+    "BlastPool_1",
+    "BlastPool_2",
+    "BlastPool_3",
+    "BlastPool_4",
+    "BlastPool_5",
+  ],
   militiaSpawns: [
     "Spawn_Militia_1",
     "Spawn_Militia_2",
@@ -20,9 +55,26 @@ export const SCENE_IDS = {
   ],
   gauntletStart: "GauntletStart",
   gauntletFinish: "GauntletFinish",
-  titanModels: {
-    vanguard: "Titan_Vanguard_Display",
-    striker: "Titan_Striker_Display",
-    heavy: "Titan_Heavy_Display",
-  },
 } as const;
+
+export type TargetDroneId = (typeof SCENE_IDS.targetDrones)[number];
+
+export function listRegisteredSceneIds(): string[] {
+  return [
+    SCENE_IDS.arenaRoot,
+    SCENE_IDS.commandBoard,
+    SCENE_IDS.scoreBoard,
+    SCENE_IDS.titanModels.vanguard,
+    SCENE_IDS.titanModels.striker,
+    SCENE_IDS.titanModels.heavy,
+    SCENE_IDS.racks.militia,
+    SCENE_IDS.racks.apex,
+    ...SCENE_IDS.targetDrones,
+    ...SCENE_IDS.tracerPool,
+    ...SCENE_IDS.blastPool,
+    ...SCENE_IDS.militiaSpawns,
+    ...SCENE_IDS.apexSpawns,
+    SCENE_IDS.gauntletStart,
+    SCENE_IDS.gauntletFinish,
+  ];
+}

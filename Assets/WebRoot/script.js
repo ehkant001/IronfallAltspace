@@ -1,8 +1,12 @@
 /*! Built with AltspaceVR-Kit v0.80.0 - github.com/Guappa/AltspaceVR-Kit */
+/*! Built against com.sidequest.creator-sdk 4.0.50 */
 "use strict";
 (() => {
   var __defProp = Object.defineProperty;
   var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+
+  // node_modules/altspacevr-kit/dist/src/sdk/bsValues.js
+  var toVector3 = /* @__PURE__ */ __name((value) => new BS.Vector3(value.x, value.y, value.z), "toVector3");
 
   // node_modules/altspacevr-kit/dist/src/text.js
   var TEXT = {
@@ -558,11 +562,95 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   }
   __name(waitForLocalSession, "waitForLocalSession");
 
+  // node_modules/altspacevr-kit/dist/src/sdk/objects.js
+  var indexes = /* @__PURE__ */ new WeakMap();
+  function buildIndex(scene) {
+    const byName = /* @__PURE__ */ new Map();
+    const objects = Object.values(scene.objects ?? {});
+    for (const object of objects) {
+      if (!object?.name)
+        continue;
+      byName.set(object.name, byName.has(object.name) ? null : object);
+    }
+    const index = { byName, size: objects.length };
+    indexes.set(scene, index);
+    return index;
+  }
+  __name(buildIndex, "buildIndex");
+  async function lookUp(scene, name) {
+    const cached = indexes.get(scene);
+    let index = cached ?? buildIndex(scene);
+    if (!index.byName.has(name) && cached && Object.keys(scene.objects ?? {}).length !== cached.size)
+      index = buildIndex(scene);
+    const known = index.byName.get(name);
+    return known ?? scene.Find(name);
+  }
+  __name(lookUp, "lookUp");
+  async function findObject(scene, name, purpose) {
+    const found = await lookUp(scene, name);
+    if (!found)
+      console.warn(TEXT.scene.missingObject(name, purpose));
+    return found;
+  }
+  __name(findObject, "findObject");
+
   // node_modules/altspacevr-kit/dist/src/math/plainData.js
   function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
   __name(isPlainObject, "isPlainObject");
+
+  // node_modules/altspacevr-kit/dist/src/sdk/scenePools.js
+  function poolSlots(count, clock) {
+    const freeAt = new Array(count).fill(0);
+    return {
+      take(lastsMs) {
+        let index = 0;
+        for (let candidate = 1; candidate < count; candidate++)
+          if (freeAt[candidate] < freeAt[index])
+            index = candidate;
+        freeAt[index] = clock() + lastsMs;
+        return index;
+      }
+    };
+  }
+  __name(poolSlots, "poolSlots");
+  function effectPool(effects, lastsMs, clock = Date.now) {
+    const slots = poolSlots(effects.length, clock);
+    const endings = new Array(effects.length);
+    const on = new Array(effects.length).fill(false);
+    const failed = /* @__PURE__ */ __name((effect) => (error) => console.warn(TEXT.pools.effectFailed(effect.name ?? "", errorCode(error))), "failed");
+    const switchOff = /* @__PURE__ */ __name((index) => {
+      on[index] = false;
+      effects[index].SetActive(false).catch(failed(effects[index]));
+    }, "switchOff");
+    const restart = /* @__PURE__ */ __name(async (effect, point, wasOn) => {
+      if (wasOn)
+        await effect.SetActive(false);
+      await effect.SetPosition(toVector3(point));
+      await effect.SetActive(true);
+    }, "restart");
+    return {
+      burstAt(point) {
+        if (effects.length === 0)
+          return;
+        const index = slots.take(lastsMs);
+        const effect = effects[index];
+        clearTimeout(endings[index]);
+        restart(effect, point, on[index]).catch(failed(effect));
+        on[index] = true;
+        endings[index] = setTimeout(() => switchOff(index), lastsMs);
+      },
+      dispose() {
+        for (let index = 0; index < effects.length; index++) {
+          clearTimeout(endings[index]);
+          if (on[index])
+            switchOff(index);
+        }
+      }
+    };
+  }
+  __name(effectPool, "effectPool");
 
   // node_modules/altspacevr-kit/dist/src/math/hash.js
   var FNV_OFFSET = 2166136261;
@@ -578,10 +666,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return hash;
   }
   __name(hashInts, "hashInts");
-  function hashText(text) {
+  function hashText(text2) {
     let hash = FNV_OFFSET;
-    for (let index = 0; index < text.length; index++)
-      hash = Math.imul(hash ^ text.charCodeAt(index), FNV_PRIME) >>> 0;
+    for (let index = 0; index < text2.length; index++)
+      hash = Math.imul(hash ^ text2.charCodeAt(index), FNV_PRIME) >>> 0;
     return hash;
   }
   __name(hashText, "hashText");
@@ -593,7 +681,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   var HASHED_PART = /^h[0-9a-f]{16}$/;
   var PROTOTYPE_PARTS = /* @__PURE__ */ new Set(["__proto__", "prototype", "constructor"]);
   var reachesPrototype = /* @__PURE__ */ __name((parts) => parts.some((part) => PROTOTYPE_PARTS.has(part)), "reachesPrototype");
-  var utf8Bytes = /* @__PURE__ */ __name((text) => new TextEncoder().encode(text).length, "utf8Bytes");
+  var utf8Bytes = /* @__PURE__ */ __name((text2) => new TextEncoder().encode(text2).length, "utf8Bytes");
   var encodedPartLength = /* @__PURE__ */ __name((part) => PLAIN_PART.test(part) ? part.length : 1 + Math.ceil(utf8Bytes(part) * 4 / 3), "encodedPartLength");
   function partProblem(part) {
     if (part === "")
@@ -641,10 +729,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   __name(stateWriteProblem, "stateWriteProblem");
   var TWO_TO_322 = 4294967296;
   var hex = /* @__PURE__ */ __name((hash) => (TWO_TO_322 + hash).toString(16).slice(1), "hex");
-  function keyPart(text) {
-    if (!text.includes(".") && !HASHED_PART.test(text) && partProblem(text) === null)
-      return text;
-    return `h${hex(hashText(text))}${hex(hashInts(Array.from(text, (character) => character.codePointAt(0) ?? 0)))}`;
+  function keyPart(text2) {
+    if (!text2.includes(".") && !HASHED_PART.test(text2) && partProblem(text2) === null)
+      return text2;
+    return `h${hex(hashText(text2))}${hex(hashInts(Array.from(text2, (character) => character.codePointAt(0) ?? 0)))}`;
   }
   __name(keyPart, "keyPart");
 
@@ -935,7 +1023,70 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   }
   __name(roomJoined, "roomJoined");
 
+  // src/sceneIds.ts
+  var SCENE_IDS = {
+    arenaRoot: "FrontierFoundryArena",
+    commandBoard: "Board_CommandConsole",
+    scoreBoard: "Board_Scoreboard",
+    titanModels: {
+      vanguard: "Titan_Vanguard",
+      striker: "Titan_Striker",
+      heavy: "Titan_Heavy"
+    },
+    racks: {
+      militia: "Rack_Militia",
+      apex: "Rack_Apex"
+    },
+    targetDrones: [
+      "TargetDrone_1",
+      "TargetDrone_2",
+      "TargetDrone_3",
+      "TargetDrone_4",
+      "TargetDrone_5",
+      "TargetDrone_6"
+    ],
+    tracerPool: [
+      "TracerPool_0",
+      "TracerPool_1",
+      "TracerPool_2",
+      "TracerPool_3",
+      "TracerPool_4",
+      "TracerPool_5",
+      "TracerPool_6",
+      "TracerPool_7"
+    ],
+    blastPool: [
+      "BlastPool_0",
+      "BlastPool_1",
+      "BlastPool_2",
+      "BlastPool_3",
+      "BlastPool_4",
+      "BlastPool_5"
+    ],
+    militiaSpawns: [
+      "Spawn_Militia_1",
+      "Spawn_Militia_2",
+      "Spawn_Militia_3",
+      "Spawn_Militia_4"
+    ],
+    apexSpawns: [
+      "Spawn_Apex_1",
+      "Spawn_Apex_2",
+      "Spawn_Apex_3",
+      "Spawn_Apex_4"
+    ],
+    gauntletStart: "GauntletStart",
+    gauntletFinish: "GauntletFinish"
+  };
+
   // src/rules.ts
+  var DRONE_MAX_HP = 60;
+  var DRONE_RESPAWN_MS = 8e3;
+  var WEAPON_DAMAGE = {
+    carbine: 35,
+    smg: 25,
+    launcher: 120
+  };
   var TITAN_SPECS = {
     vanguard: {
       id: "vanguard",
@@ -974,6 +1125,20 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     titanBrawl: { label: "TITAN BRAWL", scoreLimit: 12, durationSec: 300 },
     gauntlet: { label: "GAUNTLET TIME-TRIAL", scoreLimit: 1, durationSec: 120 }
   };
+  function createInitialDrones() {
+    const drones = {};
+    for (const id of SCENE_IDS.targetDrones) {
+      drones[id] = {
+        id,
+        hp: DRONE_MAX_HP,
+        maxHp: DRONE_MAX_HP,
+        alive: true,
+        respawnAtMs: 0
+      };
+    }
+    return drones;
+  }
+  __name(createInitialDrones, "createInitialDrones");
   function createInitialMatch(mode = "attrition", nowMs = 0) {
     const cfg = MODE_CONFIG[mode];
     return {
@@ -985,10 +1150,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       scoreLimit: cfg.scoreLimit,
       militiaScore: 0,
       apexScore: 0,
-      gauntletTargetsLeft: mode === "gauntlet" ? 6 : 0,
+      gauntletStartedAtMs: null,
+      gauntletTargetsLeft: mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0,
       bestGauntletSec: null,
       winner: null,
       players: {},
+      drones: createInitialDrones(),
       killFeed: []
     };
   }
@@ -1036,8 +1203,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     state.scoreLimit = cfg.scoreLimit;
     state.militiaScore = 0;
     state.apexScore = 0;
-    state.gauntletTargetsLeft = mode === "gauntlet" ? 6 : 0;
+    state.gauntletStartedAtMs = mode === "gauntlet" ? nowMs : null;
+    state.gauntletTargetsLeft = mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0;
     state.winner = null;
+    state.drones = createInitialDrones();
     state.killFeed = [];
     for (const p of Object.values(state.players)) {
       p.kills = 0;
@@ -1095,6 +1264,100 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return 1;
   }
   __name(pointsForElimination, "pointsForElimination");
+  function parseShotPayload(weaponKind, hitName, xCm, yCm, zCm, isAntiTitan) {
+    const x = Number(xCm);
+    const y = Number(yCm);
+    const z = Number(zCm);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+      return null;
+    }
+    const rawWeapon = typeof weaponKind === "string" ? weaponKind.trim().toLowerCase() : "";
+    let weapon = "carbine";
+    if (rawWeapon === "smg") weapon = "smg";
+    else if (rawWeapon === "launcher" || rawWeapon === "antititan") weapon = "launcher";
+    const cleanHit = typeof hitName === "string" ? hitName.trim() : "";
+    const antiTitanFlag = typeof isAntiTitan === "boolean" ? isAntiTitan : typeof isAntiTitan === "number" ? isAntiTitan !== 0 : typeof isAntiTitan === "string" ? isAntiTitan.trim().toLowerCase() === "true" || isAntiTitan.trim() === "1" : false;
+    const antiTitan = antiTitanFlag || weapon === "launcher";
+    return {
+      weaponKind: weapon,
+      hitName: cleanHit,
+      point: {
+        x: Math.round(x) / 100,
+        y: Math.round(y) / 100,
+        z: Math.round(z) / 100
+      },
+      isAntiTitan: antiTitan,
+      damage: WEAPON_DAMAGE[weapon]
+    };
+  }
+  __name(parseShotPayload, "parseShotPayload");
+  function tickDroneRespawns(state, nowMs) {
+    if (!state.drones) {
+      state.drones = createInitialDrones();
+    }
+    const respawned = [];
+    for (const drone of Object.values(state.drones)) {
+      if (!drone.alive && drone.respawnAtMs > 0 && nowMs >= drone.respawnAtMs) {
+        drone.alive = true;
+        drone.hp = drone.maxHp;
+        drone.respawnAtMs = 0;
+        respawned.push(drone.id);
+      }
+    }
+    return respawned;
+  }
+  __name(tickDroneRespawns, "tickDroneRespawns");
+  function applyDroneHit(state, attackerUid, droneId, damage, nowMs) {
+    if (state.phase === "ended" || damage <= 0) {
+      return { hit: false, destroyed: false, pointsAwarded: 0, respawnAtMs: 0 };
+    }
+    tickDroneRespawns(state, nowMs);
+    const attacker = state.players[attackerUid];
+    const drone = state.drones?.[droneId];
+    if (!attacker || !drone || !drone.alive) {
+      return { hit: false, destroyed: false, pointsAwarded: 0, respawnAtMs: 0 };
+    }
+    drone.hp = Math.max(0, drone.hp - damage);
+    if (drone.hp > 0) {
+      if (attacker.inTitan) {
+        attacker.coreMeter = Math.min(100, attacker.coreMeter + 4);
+      } else {
+        attacker.titanMeter = Math.min(100, attacker.titanMeter + 5);
+      }
+      return { hit: true, destroyed: false, pointsAwarded: 0, respawnAtMs: 0 };
+    }
+    drone.alive = false;
+    drone.respawnAtMs = nowMs + DRONE_RESPAWN_MS;
+    if (attacker.inTitan) {
+      attacker.coreMeter = Math.min(100, attacker.coreMeter + 15);
+    } else {
+      attacker.titanMeter = Math.min(100, attacker.titanMeter + 20);
+    }
+    let pointsAwarded = 0;
+    if (state.phase === "playing") {
+      attacker.kills += 1;
+      if (state.mode === "gauntlet") {
+        state.gauntletTargetsLeft = Math.max(0, state.gauntletTargetsLeft - 1);
+        pointsAwarded = 1;
+        pushKillFeed(state, `${attacker.name} -> ${droneId} (${state.gauntletTargetsLeft} left)`);
+      } else {
+        pointsAwarded = state.mode === "attrition" ? 5 : 1;
+        if (attacker.team === "militia") state.militiaScore += pointsAwarded;
+        else state.apexScore += pointsAwarded;
+        pushKillFeed(state, `${attacker.name} -> ${droneId} (+${pointsAwarded})`);
+        evaluateWin(state);
+      }
+    } else {
+      pushKillFeed(state, `${attacker.name} -> ${droneId} [PRACTICE]`);
+    }
+    return {
+      hit: true,
+      destroyed: true,
+      pointsAwarded,
+      respawnAtMs: drone.respawnAtMs
+    };
+  }
+  __name(applyDroneHit, "applyDroneHit");
   function applyCombatHit(state, attackerUid, victimUid, rawDamage, isAntiTitan) {
     if (state.phase !== "playing" || rawDamage <= 0) {
       return { killed: false, doomedTriggered: false, pointsAwarded: 0 };
@@ -1160,6 +1423,21 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return { killed, doomedTriggered, pointsAwarded };
   }
   __name(applyCombatHit, "applyCombatHit");
+  function handleGauntletGate(state, gate, nowMs) {
+    if (gate === "start") {
+      startRound(state, "gauntlet", nowMs);
+      state.gauntletStartedAtMs = nowMs;
+      pushKillFeed(state, "GAUNTLET RUN STARTED");
+      return { action: "started", elapsedSec: 0, finalSec: null };
+    }
+    if (state.mode !== "gauntlet" || state.phase !== "playing" || state.gauntletStartedAtMs === null) {
+      return { action: "ignored", elapsedSec: 0, finalSec: null };
+    }
+    const elapsedSec = Math.max(0, Math.round((nowMs - state.gauntletStartedAtMs) / 1e3 * 100) / 100);
+    const finalSec = completeGauntlet(state, elapsedSec);
+    return { action: "finished", elapsedSec, finalSec };
+  }
+  __name(handleGauntletGate, "handleGauntletGate");
   function completeGauntlet(state, elapsedSec) {
     const penalty = state.gauntletTargetsLeft * 2;
     const finalSec = Math.round((elapsedSec + penalty) * 100) / 100;
@@ -1191,36 +1469,1022 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   }
   __name(pushKillFeed, "pushKillFeed");
 
-  // src/sceneIds.ts
-  var SCENE_IDS = {
-    arenaRoot: "FrontierFoundryArena",
-    commandBoard: "Board_CommandConsole",
-    scoreBoard: "Board_Scoreboard",
-    militiaSpawns: [
-      "Spawn_Militia_1",
-      "Spawn_Militia_2",
-      "Spawn_Militia_3",
-      "Spawn_Militia_4"
-    ],
-    apexSpawns: [
-      "Spawn_Apex_1",
-      "Spawn_Apex_2",
-      "Spawn_Apex_3",
-      "Spawn_Apex_4"
-    ],
-    gauntletStart: "GauntletStart",
-    gauntletFinish: "GauntletFinish",
-    titanModels: {
-      vanguard: "Titan_Vanguard_Display",
-      striker: "Titan_Striker_Display",
-      heavy: "Titan_Heavy_Display"
-    }
+  // node_modules/altspacevr-kit/dist/src/ui/boardLayout.js
+  function boardCanvas(pixels2, face, theme) {
+    const [width, height] = pixels2;
+    const drawn = theme.sizes.frame + theme.cards.notice.padding;
+    const top = face === "paper" ? drawn : height * theme.faceInset.top;
+    const side = face === "paper" ? drawn : width * theme.faceInset.side;
+    return { width: width - 2 * side, height: height - 2 * top, top, side };
+  }
+  __name(boardCanvas, "boardCanvas");
+  var composed = /* @__PURE__ */ __name((words) => typeof words === "string" ? words : words.compose(words.names), "composed");
+
+  // node_modules/altspacevr-kit/dist/src/ui/textMetrics.js
+  var ADVANCES = {
+    " ": 0.281,
+    "!": 0.278,
+    '"': 0.403,
+    "#": 0.631,
+    $: 0.638,
+    "%": 0.812,
+    "&": 0.639,
+    "'": 0.222,
+    "(": 0.362,
+    ")": 0.362,
+    "*": 0.5,
+    "+": 0.659,
+    ",": 0.28,
+    "-": 0.46,
+    ".": 0.276,
+    "/": 0.357,
+    "0": 0.625,
+    "1": 0.464,
+    "2": 0.605,
+    "3": 0.636,
+    "4": 0.642,
+    "5": 0.608,
+    "6": 0.624,
+    "7": 0.571,
+    "8": 0.616,
+    "9": 0.624,
+    ":": 0.276,
+    ";": 0.28,
+    "<": 0.659,
+    "=": 0.659,
+    ">": 0.659,
+    "?": 0.507,
+    "@": 0.936,
+    A: 0.676,
+    B: 0.651,
+    C: 0.727,
+    D: 0.719,
+    E: 0.598,
+    F: 0.587,
+    G: 0.743,
+    H: 0.74,
+    I: 0.264,
+    J: 0.543,
+    K: 0.652,
+    L: 0.562,
+    M: 0.889,
+    N: 0.753,
+    O: 0.761,
+    P: 0.635,
+    Q: 0.761,
+    R: 0.639,
+    S: 0.638,
+    T: 0.642,
+    U: 0.741,
+    V: 0.676,
+    W: 0.949,
+    X: 0.642,
+    Y: 0.665,
+    Z: 0.625,
+    "[": 0.362,
+    "\\": 0.357,
+    "]": 0.362,
+    "^": 0.469,
+    _: 0.452,
+    "`": 0.497,
+    a: 0.564,
+    b: 0.621,
+    c: 0.558,
+    d: 0.621,
+    e: 0.582,
+    f: 0.361,
+    g: 0.609,
+    h: 0.591,
+    i: 0.237,
+    j: 0.237,
+    k: 0.544,
+    l: 0.237,
+    m: 0.869,
+    n: 0.585,
+    o: 0.597,
+    p: 0.609,
+    q: 0.609,
+    r: 0.372,
+    s: 0.523,
+    t: 0.364,
+    u: 0.581,
+    v: 0.557,
+    w: 0.812,
+    x: 0.54,
+    y: 0.557,
+    z: 0.541,
+    "{": 0.362,
+    "|": 0.327,
+    "}": 0.362,
+    "~": 0.659,
+    "·": 0.276,
+    "…": 0.821,
+    "•": 0.562,
+    "–": 0.5,
+    "—": 1,
+    "’": 0.185
   };
+  var OTHER_LETTER = 0.78;
+  var WIDE_GLYPH = 1;
+  var WIDE_FROM = 11904;
+  var LINE_HEIGHT = 1.21;
+  var BOLD_SPACING = 0.07;
+  var ELLIPSIS = "…";
+  var KIT_TEXT = {
+    caption: { size: 12, bold: false },
+    eyebrow: { size: 13, bold: true },
+    small: { size: 14, bold: false },
+    body: { size: 16, bold: false },
+    "body-large": { size: 18, bold: false },
+    label: { size: 20, bold: false },
+    heading: { size: 22, bold: true },
+    tab: { size: 24, bold: false },
+    title: { size: 30, bold: true },
+    display: { size: 34, bold: false },
+    hero: { size: 40, bold: false }
+  };
+  var KIT_BUTTONS = {
+    xs: { size: 15, bold: true, height: 32, padding: 14 },
+    sm: { size: 15, bold: true, height: 36, padding: 16 },
+    md: { size: 16, bold: true, height: 40, padding: 18 },
+    lg: { size: 17, bold: true, height: 46, padding: 20 },
+    xl: { size: 20, bold: false, height: 52, padding: 22 },
+    xxl: { size: 22, bold: false, height: 60, padding: 24 }
+  };
+  var advanceOf = /* @__PURE__ */ __name((glyph) => ADVANCES[glyph] ?? ((glyph.codePointAt(0) ?? 0) >= WIDE_FROM ? WIDE_GLYPH : OTHER_LETTER), "advanceOf");
+  function textWidth(words, look) {
+    let ems = 0;
+    for (const glyph of words)
+      ems += advanceOf(glyph) + (look.bold ? BOLD_SPACING : 0);
+    return ems * look.size;
+  }
+  __name(textWidth, "textWidth");
+  function wrappedRows(words, look, width) {
+    if (words === "")
+      return 0;
+    const space = textWidth(" ", look);
+    let rows = 1;
+    let used = 0;
+    for (const word of words.split(" ")) {
+      const wordWidth = textWidth(word, look);
+      const needed = used === 0 ? wordWidth : used + space + wordWidth;
+      if (needed <= width) {
+        used = needed;
+        continue;
+      }
+      if (used > 0)
+        rows += 1;
+      if (wordWidth <= width) {
+        used = wordWidth;
+        continue;
+      }
+      used = 0;
+      for (const glyph of word) {
+        const glyphWidth = textWidth(glyph, look);
+        if (used + glyphWidth > width && used > 0) {
+          rows += 1;
+          used = 0;
+        }
+        used += glyphWidth;
+      }
+    }
+    return rows;
+  }
+  __name(wrappedRows, "wrappedRows");
+
+  // node_modules/altspacevr-kit/dist/src/ui/boardFit.js
+  var METER_HEIGHT = 12;
+  var BADGE_TEXT = KIT_TEXT.label;
+  var WIDTH_MARGIN = 0.97;
+  var HEIGHT_MARGIN = 0.97;
+  var scaledLook = /* @__PURE__ */ __name((look, scale, theme) => ({
+    bold: look.bold,
+    size: look.size <= theme.fit.readable ? look.size : Math.max(theme.fit.readable, Math.round(look.size * scale))
+  }), "scaledLook");
+  var rowHeight = /* @__PURE__ */ __name((look) => look.size * LINE_HEIGHT, "rowHeight");
+  function shortened(words, nameLimit) {
+    if (typeof words === "string" || nameLimit === null)
+      return composed(words);
+    const cut = /* @__PURE__ */ __name((name) => {
+      const glyphs = Array.from(name);
+      return glyphs.length <= nameLimit ? name : glyphs.slice(0, nameLimit).join("") + ELLIPSIS;
+    }, "cut");
+    return words.compose(words.names.map(cut));
+  }
+  __name(shortened, "shortened");
+  function measure(layout, values, canvas, theme, scale, nameLimit) {
+    const width = canvas.width * WIDTH_MARGIN;
+    let height = 0;
+    let tooWide = false;
+    const lines = {};
+    for (const part of layout) {
+      if (part.kind === "line") {
+        const words = values.lines[part.key];
+        if (words === null || words === void 0)
+          continue;
+        const text2 = shortened(words, nameLimit);
+        lines[part.key] = text2;
+        const look = scaledLook(KIT_TEXT[part.variant], scale, theme);
+        const badge = part.badge ? values.badges?.[part.key] : null;
+        const badgeLook = scaledLook(BADGE_TEXT, scale, theme);
+        const pillWidth = badge ? textWidth(badge.words, badgeLook) + 2 * theme.sizes.badgePadding + theme.spacing.badgeGap : 0;
+        if (pillWidth > width)
+          tooWide = true;
+        const textHeight = wrappedRows(text2, look, width - pillWidth) * rowHeight(look);
+        height += (part.gapAbove ?? 0) + Math.max(textHeight, badge ? rowHeight(badgeLook) : 0);
+        continue;
+      }
+      if (part.kind === "choices") {
+        if (!values.choices?.[part.key]?.shown)
+          continue;
+        const button2 = KIT_BUTTONS.md;
+        const look = scaledLook(button2, scale, theme);
+        const each = width / part.options.length - 2 * theme.spacing.choiceGap;
+        if (part.options.some((option) => textWidth(option.name, look) > each))
+          tooWide = true;
+        height += theme.spacing.choiceRowGap + button2.height;
+        continue;
+      }
+      if (part.kind === "meter") {
+        height += (part.gapAbove ?? theme.spacing.meterGap) + METER_HEIGHT;
+        continue;
+      }
+      if (part.kind === "button") {
+        const label = values.buttons?.[part.key];
+        if (label === null || label === void 0)
+          continue;
+        const button2 = KIT_BUTTONS[part.size];
+        if (textWidth(label, scaledLook(button2, scale, theme)) + 2 * button2.padding > width)
+          tooWide = true;
+        height += button2.height;
+      }
+    }
+    return { height, tooWide, lines };
+  }
+  __name(measure, "measure");
+  function scales(layout, theme) {
+    const largest = Math.max(BADGE_TEXT.size, ...layout.map((part) => part.kind === "line" ? KIT_TEXT[part.variant].size : part.kind === "button" ? KIT_BUTTONS[part.size].size : 0));
+    const steps = [1];
+    while (largest * steps.at(-1) > theme.fit.readable && steps.at(-1) - theme.fit.step > 0)
+      steps.push(Math.round((steps.at(-1) - theme.fit.step) * 100) / 100);
+    return steps;
+  }
+  __name(scales, "scales");
+  var longestName = /* @__PURE__ */ __name((values) => Math.max(0, ...Object.values(values.lines).flatMap((words) => words && typeof words !== "string" ? words.names.map((name) => Array.from(name).length) : [])), "longestName");
+  function fitBoard(layout, values, canvas, theme) {
+    const fitsIn = /* @__PURE__ */ __name((measured) => !measured.tooWide && measured.height <= canvas.height * HEIGHT_MARGIN, "fitsIn");
+    const steps = scales(layout, theme);
+    for (const scale of steps) {
+      const measured = measure(layout, values, canvas, theme, scale, null);
+      if (fitsIn(measured))
+        return { fits: true, scale, nameLimit: null, height: measured.height, lines: measured.lines };
+    }
+    const smallest = steps.at(-1);
+    let last = measure(layout, values, canvas, theme, smallest, null);
+    for (let nameLimit = longestName(values) - 1; nameLimit >= 1; nameLimit -= 1) {
+      last = measure(layout, values, canvas, theme, smallest, nameLimit);
+      if (fitsIn(last))
+        return { fits: true, scale: smallest, nameLimit, height: last.height, lines: last.lines };
+    }
+    return { fits: false, scale: smallest, nameLimit: longestName(values) > 1 ? 1 : null, height: last.height, lines: last.lines };
+  }
+  __name(fitBoard, "fitBoard");
+
+  // node_modules/altspacevr-kit/dist/src/ui/elements.js
+  var pixels = /* @__PURE__ */ __name((amount) => `${amount}px`, "pixels");
+  function element(panel, parent, classes, styles) {
+    const made = new BS.UIVisualElement(panel, parent);
+    for (const name of classes)
+      made.AddClass(name);
+    if (styles)
+      made.SetStyles(styles);
+    return made;
+  }
+  __name(element, "element");
+  function text(panel, parent, words, variant, styles) {
+    const made = new BS.UIKitText(panel, parent);
+    made.text = words;
+    made.variant = variant;
+    if (styles)
+      made.SetStyles(styles);
+    return made;
+  }
+  __name(text, "text");
+  var VISIT = Date.now().toString(36);
+
+  // node_modules/altspacevr-kit/dist/src/ui/transitions.js
+  function fader(target, fade, shownAtStart) {
+    let opacity = shownAtStart ? 1 : 0;
+    let aim = shownAtStart ? "shown" : "hidden";
+    let timers = [];
+    let pendingChange = null;
+    const run = /* @__PURE__ */ __name((goal, finish) => {
+      for (const timer of timers)
+        clearTimeout(timer);
+      const from = opacity;
+      const share = Math.abs(goal - from);
+      const steps = Math.max(1, Math.round(fade.steps * share));
+      const stepMs = fade.ms * share / steps;
+      timers = Array.from({ length: steps }, (_unused, index) => setTimeout(() => {
+        const stepNumber = index + 1;
+        opacity = from + (goal - from) * stepNumber / steps;
+        target.SetStyles({ opacity });
+        if (stepNumber < steps)
+          return;
+        timers = [];
+        finish();
+      }, stepMs * (index + 1)));
+    }, "run");
+    const landPending = /* @__PURE__ */ __name(() => {
+      const change = pendingChange;
+      pendingChange = null;
+      change?.();
+    }, "landPending");
+    const fadeIn = /* @__PURE__ */ __name((done) => {
+      aim = "shown";
+      target.SetStyles({ display: "flex" });
+      run(1, () => done?.());
+    }, "fadeIn");
+    const dipAndReturn = /* @__PURE__ */ __name(() => {
+      aim = "swapping";
+      run(0, () => {
+        landPending();
+        fadeIn();
+      });
+    }, "dipAndReturn");
+    return {
+      show(shown, done) {
+        const fading = timers.length > 0;
+        if (shown) {
+          if (aim === "swapping")
+            return;
+          if (aim === "shown") {
+            if (!fading)
+              done?.();
+            return;
+          }
+          if (pendingChange && fading)
+            dipAndReturn();
+          else
+            fadeIn(done);
+          return;
+        }
+        if (aim === "hidden") {
+          if (!fading)
+            done?.();
+          return;
+        }
+        aim = "hidden";
+        run(0, () => {
+          target.SetStyles({ display: "none" });
+          landPending();
+          done?.();
+        });
+      },
+      swap(change) {
+        pendingChange = change;
+        if (aim === "swapping")
+          return;
+        if (aim === "hidden") {
+          if (timers.length === 0)
+            landPending();
+          return;
+        }
+        dipAndReturn();
+      }
+    };
+  }
+  __name(fader, "fader");
+
+  // node_modules/altspacevr-kit/dist/src/ui/button.js
+  var sameStyles = /* @__PURE__ */ __name((left, right) => Object.keys({ ...left, ...right }).every((property) => left[property] === right[property]), "sameStyles");
+  function button(panel, parent, theme, spec) {
+    const made = new BS.UIKitButton(panel, parent);
+    if (spec.variant)
+      made.variant = spec.variant;
+    if (spec.size)
+      made.size = spec.size;
+    const shownAtStart = spec.shownAtStart ?? true;
+    const margin = pixels(theme.spacing.buttonGap / 2);
+    let styles = { marginTop: margin, marginBottom: margin, marginLeft: margin, marginRight: margin, ...spec.styles };
+    const opening = { ...styles, ...shownAtStart ? {} : { display: "none", opacity: 0 } };
+    if (Object.keys(opening).length > 0)
+      made.SetStyles(opening);
+    let open = true;
+    let shownText = null;
+    let shownSize = null;
+    made.OnClick(() => {
+      if (open)
+        spec.press();
+    });
+    const fading = fader(made, theme.fades.quick, shownAtStart);
+    return {
+      label(label) {
+        open = label.open;
+        if (label.text === shownText)
+          return;
+        shownText = label.text;
+        made.text = label.text;
+      },
+      // a new look fades through, sending whatever look is latest once the button is out of sight
+      restyle(next) {
+        const merged = { ...styles, ...next };
+        if (sameStyles(merged, styles))
+          return;
+        styles = merged;
+        fading.swap(() => made.SetStyles(styles));
+      },
+      textSize(size) {
+        if (size === shownSize)
+          return;
+        shownSize = size;
+        made.SetStyles({ fontSize: size });
+      },
+      show: /* @__PURE__ */ __name((shown) => fading.show(shown), "show")
+    };
+  }
+  __name(button, "button");
+
+  // node_modules/altspacevr-kit/dist/src/ui/card.js
+  function card(panel, theme, layout) {
+    const { padding, radius } = theme.cards[layout.role];
+    const anchor = layout.fit ? element(panel, void 0, [], {
+      position: "absolute",
+      width: "100%",
+      height: "100%",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: layout.fit === "bottom" ? "flex-end" : layout.fit === "top" ? "flex-start" : "center"
+    }) : void 0;
+    const root = element(panel, anchor, theme.surface, {
+      ...anchor ? { maxWidth: "100%", maxHeight: "100%", flexShrink: 0 } : { width: "100%", height: "100%" },
+      padding: pixels(padding),
+      borderRadius: pixels(radius),
+      flexDirection: "column",
+      ...layout.shownAtStart ? {} : { display: "none", opacity: 0 },
+      ...layout.styles
+    });
+    const fading = fader(root, layout.fade ?? theme.fades.quick, layout.shownAtStart);
+    return { root, show: fading.show };
+  }
+  __name(card, "card");
+
+  // node_modules/altspacevr-kit/dist/src/ui/board.js
+  var hiddenAtStart = { display: "none", opacity: 0 };
+  function choiceLook(theme, option, picked) {
+    return picked ? {
+      backgroundColor: option.colour,
+      color: theme.colours.onPicked,
+      borderWidth: pixels(theme.sizes.pickedRing),
+      borderColor: theme.colours.ink
+    } : { backgroundColor: option.pale, color: theme.colours.ink, borderWidth: "0px" };
+  }
+  __name(choiceLook, "choiceLook");
+  function sized(made, look, theme) {
+    return (scale) => made.SetStyles({ fontSize: scaledLook(look, scale, theme).size });
+  }
+  __name(sized, "sized");
+  function drawBadge(panel, row, theme) {
+    const padding = pixels(theme.sizes.badgePadding);
+    const pill = text(panel, row, "", "label", {
+      color: theme.colours.onPicked,
+      marginLeft: pixels(theme.spacing.badgeGap),
+      paddingLeft: padding,
+      paddingRight: padding,
+      borderRadius: pixels(theme.sizes.badgeRadius),
+      flexShrink: 0,
+      ...hiddenAtStart
+    });
+    const fading = fader(pill, theme.fades.slow, false);
+    let shown = { words: "", colour: "" };
+    return {
+      show(value) {
+        if (value && (value.words !== shown.words || value.colour !== shown.colour)) {
+          shown = value;
+          pill.text = value.words;
+          pill.SetStyles({ backgroundColor: value.colour });
+        }
+        fading.show(value !== null);
+      },
+      resize: sized(pill, KIT_TEXT.label, theme)
+    };
+  }
+  __name(drawBadge, "drawBadge");
+  function drawLine(panel, canvas, theme, part) {
+    const gap = { marginTop: pixels(part.gapAbove ?? 0), flexShrink: 0 };
+    const row = part.badge ? element(panel, canvas, [], { flexDirection: "row", alignItems: "center", ...gap }) : null;
+    const words = text(panel, row ?? canvas, "", part.variant, {
+      color: theme.colours.ink,
+      ...row ? { flexShrink: 1 } : gap,
+      ...row ? {} : hiddenAtStart
+    });
+    words.wrap = true;
+    const holder = row ?? words;
+    if (row)
+      row.SetStyles(hiddenAtStart);
+    const fading = fader(holder, theme.fades.quick, false);
+    const badge = row ? drawBadge(panel, row, theme) : null;
+    const resizeWords = sized(words, KIT_TEXT[part.variant], theme);
+    let shownWords = null;
+    return {
+      apply(values, fit) {
+        badge?.show(values.badges?.[part.key] ?? null);
+        const next = fit.lines[part.key];
+        if (next === void 0) {
+          fading.show(false);
+          return;
+        }
+        if (next !== shownWords) {
+          const landsInPlace = !part.fadeChanges || shownWords === null;
+          shownWords = next;
+          if (landsInPlace)
+            words.text = next;
+          else
+            fading.swap(() => {
+              words.text = next;
+            });
+        }
+        fading.show(true);
+      },
+      resize(scale) {
+        resizeWords(scale);
+        badge?.resize(scale);
+      }
+    };
+  }
+  __name(drawLine, "drawLine");
+  function drawChoices(panel, canvas, theme, part) {
+    const gap = pixels(theme.spacing.choiceGap);
+    const row = element(panel, canvas, [], { flexDirection: "row", marginTop: pixels(theme.spacing.choiceRowGap), flexShrink: 0 });
+    const buttons = part.options.map((option) => {
+      const styles = { flexGrow: 1, marginLeft: gap, marginRight: gap, ...choiceLook(theme, option, false) };
+      const made = button(panel, row, theme, { styles, press: /* @__PURE__ */ __name(() => part.choose(option.name), "press") });
+      made.label({ text: option.name, open: true });
+      return made;
+    });
+    const fading = fader(row, theme.fades.quick, true);
+    return {
+      apply(values) {
+        const choice = values.choices?.[part.key];
+        fading.show(choice?.shown ?? false);
+        if (!choice)
+          return;
+        for (const [index, option] of part.options.entries())
+          buttons[index].restyle(choiceLook(theme, option, option.name === choice.picked));
+      },
+      resize(scale) {
+        for (const made of buttons)
+          made.textSize(scaledLook(KIT_BUTTONS.md, scale, theme).size);
+      }
+    };
+  }
+  __name(drawChoices, "drawChoices");
+  function drawMeter(panel, canvas, theme, part) {
+    const bar = new BS.UIKitProgressBar(panel, canvas);
+    bar.size = "lg";
+    bar.SetStyles({ marginTop: pixels(part.gapAbove ?? theme.spacing.meterGap), flexShrink: 0 });
+    let shown = null;
+    return {
+      apply(values) {
+        const meter = values.meters?.[part.key];
+        if (!meter)
+          return;
+        if (shown?.value !== meter.value)
+          bar.value = meter.value;
+        if (shown?.tone !== meter.tone)
+          bar.tone = meter.tone;
+        shown = meter;
+      },
+      resize() {
+      }
+    };
+  }
+  __name(drawMeter, "drawMeter");
+  function drawButton(panel, canvas, theme, part) {
+    const made = button(panel, canvas, theme, { size: part.size, press: part.press, shownAtStart: false });
+    return {
+      apply(values) {
+        const label = values.buttons?.[part.key] ?? null;
+        made.show(label !== null);
+        if (label !== null)
+          made.label({ text: label, open: true });
+      },
+      resize: /* @__PURE__ */ __name((scale) => made.textSize(scaledLook(KIT_BUTTONS[part.size], scale, theme).size), "resize")
+    };
+  }
+  __name(drawButton, "drawButton");
+  function drawPart(panel, canvas, theme, part) {
+    switch (part.kind) {
+      case "line":
+        return drawLine(panel, canvas, theme, part);
+      case "choices":
+        return drawChoices(panel, canvas, theme, part);
+      case "meter":
+        return drawMeter(panel, canvas, theme, part);
+      case "button":
+        return drawButton(panel, canvas, theme, part);
+      case "spacer":
+        element(panel, canvas, [], { flexGrow: 1 });
+        return { apply() {
+        }, resize() {
+        } };
+    }
+  }
+  __name(drawPart, "drawPart");
+  var fitKey = /* @__PURE__ */ __name((values) => JSON.stringify([
+    Object.entries(values.lines).map(([key, words]) => [key, words === null ? null : composed(words)]),
+    Object.values(values.badges ?? {}).map((badge) => badge?.words ?? null),
+    Object.values(values.choices ?? {}).map((choice) => choice.shown),
+    values.buttons ?? {}
+  ]), "fitKey");
+  function board({ panel, pixels: facePixels }, theme, setup) {
+    const canvas = boardCanvas(facePixels, setup.face, theme);
+    const paper = setup.face === "paper";
+    const drawnFrame = paper ? {
+      backgroundColor: theme.colours.paper,
+      borderColor: theme.colours.frame,
+      borderWidth: pixels(theme.sizes.frame),
+      borderRadius: pixels(theme.cards.notice.radius)
+    } : {};
+    const frame = paper ? theme.sizes.frame : 0;
+    const shownAtStart = setup.shownAtStart ?? true;
+    const styles = {
+      ...drawnFrame,
+      paddingTop: pixels(canvas.top - frame),
+      paddingBottom: pixels(canvas.top - frame),
+      paddingLeft: pixels(canvas.side - frame),
+      paddingRight: pixels(canvas.side - frame),
+      flexDirection: "column"
+    };
+    const fittedCard = setup.fit ? card(panel, theme, { role: "notice", shownAtStart, fit: setup.fit, fade: setup.fade, styles }) : null;
+    const root = fittedCard?.root ?? element(panel, void 0, ["alt"], {
+      ...styles,
+      width: "100%",
+      height: "100%",
+      ...shownAtStart ? {} : hiddenAtStart
+    });
+    const area = element(panel, root, [], {
+      flexDirection: "column",
+      ...setup.fit ? { flexShrink: 0 } : { flexGrow: 1, overflow: "hidden" }
+    });
+    const parts = setup.layout.map((part) => drawPart(panel, area, theme, part));
+    const fading = fittedCard ?? fader(root, setup.fade ?? theme.fades.quick, shownAtStart);
+    let fitted = null;
+    let appliedScale = 1;
+    return {
+      set(values) {
+        const key = fitKey(values);
+        if (fitted?.key !== key)
+          fitted = { key, fit: fitBoard(setup.layout, values, canvas, theme) };
+        const { fit } = fitted;
+        if (fit.scale !== appliedScale) {
+          appliedScale = fit.scale;
+          for (const part of parts)
+            part.resize(fit.scale);
+        }
+        for (const part of parts)
+          part.apply(values, fit);
+      },
+      show: fading.show
+    };
+  }
+  __name(board, "board");
+
+  // node_modules/altspacevr-kit/dist/src/ui/panel.js
+  async function addPanel(holder, pixels2) {
+    const panel = await holder.AddComponent(new BS.UIPanel({ resolution: new BS.Vector2(...pixels2) }));
+    panel.SetBackgroundColor(new BS.Vector4(0, 0, 0, 0));
+    return panel;
+  }
+  __name(addPanel, "addPanel");
+  var LOADING_SUFFIX = "_Loading";
+  async function hideLoadingCover(scene, panelName) {
+    const cover = await lookUp(scene, panelName + LOADING_SUFFIX);
+    if (cover)
+      await cover.SetActive(false);
+  }
+  __name(hideLoadingCover, "hideLoadingCover");
+  async function openPanel(scene, objectName, purpose, pixels2) {
+    const holder = await findObject(scene, objectName, purpose);
+    if (!holder)
+      return null;
+    const panel = await addPanel(holder, pixels2);
+    await hideLoadingCover(scene, objectName);
+    return { holder, panel, pixels: pixels2 };
+  }
+  __name(openPanel, "openPanel");
+
+  // node_modules/altspacevr-kit/dist/src/ui/theme.js
+  var DEFAULT_THEME = {
+    surface: ["alt", "alt-surface", "alt-surface--raised"],
+    colours: {
+      ink: "rgb(58, 38, 20)",
+      onPicked: "rgb(255, 255, 255)",
+      paper: "rgb(236, 229, 210)",
+      frame: "rgb(110, 65, 38)",
+      heldBorder: "rgb(158, 126, 68)",
+      heldBackground: "rgba(158, 126, 68, 0.12)",
+      divider: "rgba(158, 126, 68, 0.3)"
+    },
+    type: { title: "heading", readout: "heading", note: "body", notice: "heading" },
+    cards: { menu: { padding: 18, radius: 28 }, notice: { padding: 20, radius: 24 } },
+    spacing: {
+      section: 12,
+      offerGap: 8,
+      heldPadding: 8,
+      heldGap: 4,
+      iconGap: 8,
+      choiceGap: 3,
+      choiceRowGap: 10,
+      meterGap: 4,
+      badgeGap: 10,
+      buttonGap: 10
+    },
+    sizes: {
+      offerWidth: 210,
+      heldBorder: 2,
+      heldRadius: 12,
+      heldImage: 96,
+      // a 256 by 160 shop picture at the panel's picture height
+      heldImageWidth: 154,
+      divider: 1,
+      offerWordRows: 4,
+      readoutIcon: 40,
+      pickedRing: 3,
+      frame: 24,
+      badgePadding: 8,
+      badgeRadius: 12
+    },
+    faceInset: { top: 40 / 475, side: 45 / 400 },
+    fit: { step: 0.1, readable: 14 },
+    fades: { quick: { ms: 250, steps: 5 }, slow: { ms: 600, steps: 6 } }
+  };
+  var LEAST_FIT_STEP = 0.01;
+  function themeWith(overrides, base = DEFAULT_THEME) {
+    const fit = { ...base.fit, ...overrides.fit };
+    if (!(fit.step >= LEAST_FIT_STEP))
+      throw new Error(TEXT.ui.fitStepTooSmall(fit.step));
+    return {
+      surface: overrides.surface ?? base.surface,
+      colours: { ...base.colours, ...overrides.colours },
+      type: { ...base.type, ...overrides.type },
+      cards: { ...base.cards, ...overrides.cards },
+      spacing: { ...base.spacing, ...overrides.spacing },
+      sizes: { ...base.sizes, ...overrides.sizes },
+      faceInset: { ...base.faceInset, ...overrides.faceInset },
+      fit,
+      fades: { ...base.fades, ...overrides.fades }
+    };
+  }
+  __name(themeWith, "themeWith");
+
+  // src/ui.ts
+  var FOUNDRY_PALETTE = {
+    surface: "#171B22",
+    unpicked: "#252C38",
+    divider: "#2E3747",
+    ink: "#EEF5FF",
+    cyan: "#1CD6FF",
+    orange: "#FF5A26",
+    gold: "#FFB82E"
+  };
+  var FOUNDRY_THEME = themeWith({
+    surface: [FOUNDRY_PALETTE.surface],
+    colours: {
+      paper: FOUNDRY_PALETTE.surface,
+      frame: FOUNDRY_PALETTE.cyan,
+      ink: FOUNDRY_PALETTE.ink,
+      onPicked: FOUNDRY_PALETTE.surface,
+      divider: FOUNDRY_PALETTE.divider,
+      heldBorder: FOUNDRY_PALETTE.gold,
+      heldBackground: FOUNDRY_PALETTE.unpicked
+    }
+  });
+  var MODE_LABELS = {
+    attrition: "ATTRITION",
+    tdm: "TDM",
+    titanBrawl: "TITAN BRAWL",
+    gauntlet: "GAUNTLET"
+  };
+  var LABEL_TO_MODE = {
+    ATTRITION: "attrition",
+    TDM: "tdm",
+    "TITAN BRAWL": "titanBrawl",
+    GAUNTLET: "gauntlet"
+  };
+  var TEAM_LABELS = {
+    militia: "MILITIA",
+    apex: "APEX"
+  };
+  var LABEL_TO_TEAM = {
+    MILITIA: "militia",
+    APEX: "apex"
+  };
+  var TITAN_LABELS = {
+    vanguard: "VANGUARD",
+    striker: "STRIKER",
+    heavy: "HEAVY"
+  };
+  var LABEL_TO_TITAN = {
+    VANGUARD: "vanguard",
+    STRIKER: "striker",
+    HEAVY: "heavy"
+  };
+  var MODE_CHOICES = [
+    { name: "ATTRITION", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "TDM", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "TITAN BRAWL", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "GAUNTLET", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked }
+  ];
+  var TEAM_CHOICES = [
+    { name: "MILITIA", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "APEX", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked }
+  ];
+  var TITAN_CHOICES = [
+    { name: "VANGUARD", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "STRIKER", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "HEAVY", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked }
+  ];
+  function formatTimer(totalSec) {
+    const clamped = Math.max(0, Math.floor(totalSec));
+    const mins = Math.floor(clamped / 60);
+    const secs = clamped % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+  __name(formatTimer, "formatTimer");
+  function buildCommandValues(match2, player) {
+    const team = player?.team ?? "militia";
+    const titan = player?.titanClass ?? "vanguard";
+    const spec = TITAN_SPECS[titan];
+    const meter = player ? player.inTitan ? player.coreMeter : player.titanMeter : 0;
+    const phaseLabel = match2.phase === "playing" ? "LIVE" : match2.phase === "ended" ? "COMPLETE" : "STANDBY";
+    const titanButtonLabel = player?.inTitan ? `EJECT ${spec.label}` : meter >= 100 ? `CALL TITANFALL (${spec.label})` : `TITANFALL ${Math.round(meter)}%`;
+    return {
+      lines: {
+        title: "IRONFALL // COMMAND CONSOLE",
+        modeHeader: `MODE: ${MODE_CONFIG[match2.mode].label}`,
+        teamHeader: `FACTION: ${TEAM_LABELS[team]}`,
+        titanHeader: `CHASSIS: ${spec.label} (${spec.primaryWeapon})`,
+        meterLabel: player?.inTitan ? `${spec.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%` : `TITANFALL METER: ${Math.round(meter)}%`
+      },
+      badges: {
+        modeHeader: {
+          words: phaseLabel,
+          colour: match2.phase === "playing" ? FOUNDRY_PALETTE.cyan : match2.phase === "ended" ? FOUNDRY_PALETTE.gold : FOUNDRY_PALETTE.orange
+        }
+      },
+      choices: {
+        mode: { picked: MODE_LABELS[match2.mode], shown: true },
+        team: { picked: TEAM_LABELS[team], shown: true },
+        titan: { picked: TITAN_LABELS[titan], shown: true }
+      },
+      meters: {
+        titanMeter: {
+          value: Math.max(0, Math.min(100, meter)),
+          tone: player?.inTitan ? "warning" : meter >= 100 ? "gold" : "accent"
+        }
+      },
+      buttons: {
+        startMatch: match2.phase === "playing" ? "RESTART MATCH" : "START MATCH",
+        titanAction: titanButtonLabel
+      }
+    };
+  }
+  __name(buildCommandValues, "buildCommandValues");
+  function buildScoreboardValues(match2, nowMs) {
+    const elapsedSec = match2.phase === "playing" ? Math.max(0, (nowMs - match2.startedAtMs) / 1e3) : 0;
+    const remainingSec = Math.max(0, match2.durationSec - elapsedSec);
+    const drones = Object.values(match2.drones ?? {});
+    const aliveDrones = drones.filter((d) => d.alive).length;
+    const totalDrones = drones.length || SCENE_IDS.targetDrones.length;
+    let timerText;
+    if (match2.mode === "gauntlet") {
+      const runSec = match2.phase === "playing" && match2.gauntletStartedAtMs !== null ? Math.max(0, (nowMs - match2.gauntletStartedAtMs) / 1e3) : 0;
+      timerText = `GAUNTLET: ${runSec.toFixed(1)}s  |  TARGETS LEFT: ${match2.gauntletTargetsLeft}`;
+    } else {
+      timerText = `TIME: ${formatTimer(remainingSec)}  |  LIMIT: ${match2.scoreLimit}  |  DRONES: ${aliveDrones}/${totalDrones}`;
+    }
+    const bestText = match2.bestGauntletSec !== null ? `GAUNTLET RECORD: ${match2.bestGauntletSec.toFixed(2)}s` : "GAUNTLET RECORD: --";
+    const statusBadge = match2.winner === "militia" ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan } : match2.winner === "apex" ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange } : match2.phase === "playing" ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold } : { words: "LOBBY", colour: FOUNDRY_PALETTE.unpicked };
+    const feed = match2.killFeed.slice(0, 4);
+    return {
+      lines: {
+        title: `IRONFALL // ${MODE_CONFIG[match2.mode].label}`,
+        scores: `MILITIA ${match2.militiaScore}  —  ${match2.apexScore} APEX`,
+        timer: timerText,
+        gauntlet: bestText,
+        feedHeader: "COMBAT FEED",
+        feed0: feed[0] ?? "Shoot Target Drones or press START MATCH",
+        feed1: feed[1] ?? null,
+        feed2: feed[2] ?? null,
+        feed3: feed[3] ?? null
+      },
+      badges: {
+        title: statusBadge
+      },
+      meters: {
+        militiaProgress: {
+          value: match2.scoreLimit > 0 ? Math.min(100, Math.round(match2.militiaScore / match2.scoreLimit * 100)) : 0,
+          tone: "accent"
+        },
+        apexProgress: {
+          value: match2.scoreLimit > 0 ? Math.min(100, Math.round(match2.apexScore / match2.scoreLimit * 100)) : 0,
+          tone: "danger"
+        }
+      }
+    };
+  }
+  __name(buildScoreboardValues, "buildScoreboardValues");
+  async function createArenaBoards(scene, handlers) {
+    const [commandOpened, scoreOpened] = await Promise.all([
+      openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 960]),
+      openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Live Scoreboard", [1200, 900])
+    ]);
+    let commandBoard = null;
+    if (commandOpened) {
+      const commandLayout = [
+        { kind: "line", key: "title", variant: "title" },
+        { kind: "line", key: "modeHeader", variant: "heading", gapAbove: 14, badge: true },
+        {
+          kind: "choices",
+          key: "mode",
+          options: MODE_CHOICES,
+          choose: /* @__PURE__ */ __name((name) => {
+            const picked = LABEL_TO_MODE[name];
+            if (picked) handlers.onSelectMode(picked);
+          }, "choose")
+        },
+        { kind: "line", key: "teamHeader", variant: "heading", gapAbove: 16 },
+        {
+          kind: "choices",
+          key: "team",
+          options: TEAM_CHOICES,
+          choose: /* @__PURE__ */ __name((name) => {
+            const picked = LABEL_TO_TEAM[name];
+            if (picked) handlers.onSelectTeam(picked);
+          }, "choose")
+        },
+        { kind: "line", key: "titanHeader", variant: "heading", gapAbove: 16 },
+        {
+          kind: "choices",
+          key: "titan",
+          options: TITAN_CHOICES,
+          choose: /* @__PURE__ */ __name((name) => {
+            const picked = LABEL_TO_TITAN[name];
+            if (picked) handlers.onSelectTitan(picked);
+          }, "choose")
+        },
+        { kind: "line", key: "meterLabel", variant: "label", gapAbove: 16 },
+        { kind: "meter", key: "titanMeter", gapAbove: 6 },
+        { kind: "spacer" },
+        { kind: "button", key: "startMatch", size: "lg", press: /* @__PURE__ */ __name(() => handlers.onStartMatch(), "press") },
+        { kind: "button", key: "titanAction", size: "lg", press: /* @__PURE__ */ __name(() => handlers.onTitanAction(), "press") }
+      ];
+      commandBoard = board(commandOpened, FOUNDRY_THEME, {
+        face: "paper",
+        layout: commandLayout,
+        shownAtStart: true
+      });
+    }
+    let scoreBoard = null;
+    if (scoreOpened) {
+      const scoreLayout = [
+        { kind: "line", key: "title", variant: "title", badge: true },
+        { kind: "line", key: "scores", variant: "display", gapAbove: 12 },
+        { kind: "meter", key: "militiaProgress", gapAbove: 8 },
+        { kind: "meter", key: "apexProgress", gapAbove: 8 },
+        { kind: "line", key: "timer", variant: "heading", gapAbove: 16 },
+        { kind: "line", key: "gauntlet", variant: "body-large", gapAbove: 8 },
+        { kind: "line", key: "feedHeader", variant: "eyebrow", gapAbove: 20 },
+        { kind: "line", key: "feed0", variant: "body", gapAbove: 6 },
+        { kind: "line", key: "feed1", variant: "body", gapAbove: 4 },
+        { kind: "line", key: "feed2", variant: "body", gapAbove: 4 },
+        { kind: "line", key: "feed3", variant: "body", gapAbove: 4 }
+      ];
+      scoreBoard = board(scoreOpened, FOUNDRY_THEME, {
+        face: "paper",
+        layout: scoreLayout,
+        shownAtStart: true
+      });
+    }
+    return {
+      commandReady: commandBoard !== null,
+      scoreboardReady: scoreBoard !== null,
+      update(match2, localPlayer2, nowMs) {
+        commandBoard?.set(buildCommandValues(match2, localPlayer2));
+        scoreBoard?.set(buildScoreboardValues(match2, nowMs));
+      }
+    };
+  }
+  __name(createArenaBoards, "createArenaBoards");
 
   // src/main.ts
   var STATE_PATH = "ironfall.match";
   var MODES = ["attrition", "tdm", "titanBrawl", "gauntlet"];
   var TITANS = ["vanguard", "striker", "heavy"];
+  var TRACER_DURATION_MS = 250;
+  var BLAST_DURATION_MS = 600;
+  var DRONE_TICK_MS = 500;
   var match = createInitialMatch("attrition", Date.now());
   var work = Promise.resolve();
   function queueSceneWork(fn) {
@@ -1237,6 +2501,33 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return localPlayer(scene)?.name ?? "Pilot";
   }
   __name(getLocalName, "getLocalName");
+  function isQaMode() {
+    if (typeof location === "undefined") return false;
+    return new URLSearchParams(location.search).get("qa") === "1";
+  }
+  __name(isQaMode, "isQaMode");
+  async function findPoolObjects(scene, names) {
+    const found = await Promise.all(names.map((name) => scene.Find(name)));
+    const objects = found.filter((obj) => obj !== null && obj !== void 0);
+    await Promise.all(objects.map((obj) => obj.SetActive(false)));
+    return objects;
+  }
+  __name(findPoolObjects, "findPoolObjects");
+  function hydrateMatch(raw) {
+    if (!raw || typeof raw !== "object" || !("mode" in raw)) return null;
+    const parsed = raw;
+    if (!parsed.drones || Object.keys(parsed.drones).length === 0) {
+      parsed.drones = createInitialDrones();
+    }
+    if (!Array.isArray(parsed.killFeed)) {
+      parsed.killFeed = [];
+    }
+    if (parsed.gauntletStartedAtMs === void 0) {
+      parsed.gauntletStartedAtMs = null;
+    }
+    return parsed;
+  }
+  __name(hydrateMatch, "hydrateMatch");
   async function bootWorld() {
     if (typeof BS === "undefined" || !BS?.Scene) {
       console.warn("[Ironfall] BS global unavailable; skipping runtime boot.");
@@ -1246,31 +2537,115 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     const store = createStore(scene);
     const joined2 = await roomJoined(scene);
     store.shared = joined2 && await sharedStateAvailable(scene, STATE_PATH, "Ironfall match state");
-    const existing = await store.read(STATE_PATH, "MatchState");
-    if (existing && typeof existing === "object" && "mode" in existing) {
+    const existing = hydrateMatch(await store.read(STATE_PATH, "MatchState"));
+    if (existing) {
       match = existing;
     }
     await scene.WaitForUnityLoaded();
     const meUid = getLocalUid(scene);
     const meName = getLocalName(scene);
     ensurePlayer(match, meUid, meName);
-    store.watch(STATE_PATH, (value) => {
-      if (value && typeof value === "object" && "mode" in value) {
-        match = value;
-        queueSceneWork(() => syncSceneDisplays(scene));
+    const [tracerObjects, blastObjects, droneEntries] = await Promise.all([
+      findPoolObjects(scene, SCENE_IDS.tracerPool),
+      findPoolObjects(scene, SCENE_IDS.blastPool),
+      Promise.all(
+        SCENE_IDS.targetDrones.map(async (id) => [id, await scene.Find(id)])
+      )
+    ]);
+    const tracers = effectPool(tracerObjects, TRACER_DURATION_MS);
+    const blasts = effectPool(blastObjects, BLAST_DURATION_MS);
+    const droneObjects = /* @__PURE__ */ new Map();
+    for (const [id, obj] of droneEntries) {
+      if (obj) droneObjects.set(id, obj);
+    }
+    const droneActiveMemo = /* @__PURE__ */ new Map();
+    let boards = null;
+    async function syncSceneVisuals() {
+      const p = match.players[meUid];
+      boards?.update(match, p, Date.now());
+      const droneUpdates = [];
+      for (const [id, obj] of droneObjects.entries()) {
+        const alive = match.drones[id]?.alive ?? true;
+        if (droneActiveMemo.get(id) !== alive) {
+          droneActiveMemo.set(id, alive);
+          droneUpdates.push(
+            obj.SetActive(alive).catch(() => {
+              droneActiveMemo.delete(id);
+            })
+          );
+        }
       }
-    });
+      if (droneUpdates.length > 0) {
+        await Promise.all(droneUpdates);
+      }
+      const chosen = p?.titanClass ?? "vanguard";
+      const [vanguard, striker, heavy] = await Promise.all([
+        scene.Find(SCENE_IDS.titanModels.vanguard),
+        scene.Find(SCENE_IDS.titanModels.striker),
+        scene.Find(SCENE_IDS.titanModels.heavy)
+      ]);
+      if (vanguard && striker && heavy) {
+        console.debug(`[Ironfall] Synced hangar Titan selection: ${chosen}`);
+      }
+    }
+    __name(syncSceneVisuals, "syncSceneVisuals");
     async function persistMatch() {
       await store.write(STATE_PATH, match, "Ironfall Match");
-      queueSceneWork(() => syncSceneDisplays(scene));
+      queueSceneWork(syncSceneVisuals);
     }
     __name(persistMatch, "persistMatch");
+    boards = await createArenaBoards(scene, {
+      onSelectMode: /* @__PURE__ */ __name((mode) => {
+        match.mode = mode;
+        match.scoreLimit = MODE_CONFIG[mode].scoreLimit;
+        match.durationSec = MODE_CONFIG[mode].durationSec;
+        void persistMatch();
+      }, "onSelectMode"),
+      onSelectTeam: /* @__PURE__ */ __name((team) => {
+        const p = ensurePlayer(match, meUid, meName, team);
+        p.team = team;
+        void persistMatch();
+      }, "onSelectTeam"),
+      onSelectTitan: /* @__PURE__ */ __name((titan) => {
+        const p = ensurePlayer(match, meUid, meName);
+        p.titanClass = titan;
+        void persistMatch();
+      }, "onSelectTitan"),
+      onStartMatch: /* @__PURE__ */ __name(() => {
+        startRound(match, match.mode, Date.now());
+        void persistMatch();
+      }, "onStartMatch"),
+      onTitanAction: /* @__PURE__ */ __name(() => {
+        const p = ensurePlayer(match, meUid, meName);
+        const changed = p.inTitan ? ejectFromTitan(p) : callTitanfall(p);
+        if (changed) void persistMatch();
+      }, "onTitanAction")
+    });
+    store.watch(STATE_PATH, (value) => {
+      const next = hydrateMatch(value);
+      if (next) {
+        match = next;
+        queueSceneWork(syncSceneVisuals);
+      }
+    });
+    setInterval(() => {
+      const now = Date.now();
+      const respawned = tickDroneRespawns(match, now);
+      if (respawned.length > 0) {
+        void persistMatch();
+      } else if (match.phase === "playing") {
+        queueSceneWork(() => {
+          boards?.update(match, match.players[meUid], now);
+        });
+      }
+    }, DRONE_TICK_MS);
     const api = {
       getState: /* @__PURE__ */ __name(() => match, "getState"),
       cycleMode: /* @__PURE__ */ __name(async () => {
         const idx = (MODES.indexOf(match.mode) + 1) % MODES.length;
         match.mode = MODES[idx];
         match.scoreLimit = MODE_CONFIG[match.mode].scoreLimit;
+        match.durationSec = MODE_CONFIG[match.mode].durationSec;
         await persistMatch();
         return match.mode;
       }, "cycleMode"),
@@ -1309,33 +2684,99 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         await persistMatch();
         return res;
       }, "reportHit"),
+      onShot: /* @__PURE__ */ __name(async (weaponKind, hitName, xCm, yCm, zCm, isAntiTitan) => {
+        const payload = parseShotPayload(weaponKind, hitName, xCm, yCm, zCm, isAntiTitan);
+        if (!payload) return null;
+        tracers.burstAt(payload.point);
+        if (payload.isAntiTitan) {
+          blasts.burstAt(payload.point);
+        }
+        const now = Date.now();
+        if (payload.hitName && match.drones[payload.hitName]) {
+          const res = applyDroneHit(match, meUid, payload.hitName, payload.damage, now);
+          if (res.destroyed) {
+            blasts.burstAt(payload.point);
+          }
+          if (res.hit) {
+            await persistMatch();
+          }
+          return { kind: "drone", payload, result: res };
+        }
+        if (payload.hitName && match.players[payload.hitName]) {
+          const res = applyCombatHit(
+            match,
+            meUid,
+            payload.hitName,
+            payload.damage,
+            payload.isAntiTitan
+          );
+          if (res.killed || res.doomedTriggered) {
+            blasts.burstAt(payload.point);
+          }
+          await persistMatch();
+          return { kind: "player", payload, result: res };
+        }
+        return { kind: "world", payload, result: null };
+      }, "onShot"),
+      onGauntletGate: /* @__PURE__ */ __name(async (gate) => {
+        const res = handleGauntletGate(match, gate, Date.now());
+        if (res.action === "finished" && res.finalSec !== null) {
+          await store.write(
+            `ironfall.gauntlet.${keyPart(meUid)}`,
+            { uid: meUid, best: res.finalSec },
+            "GauntletBest"
+          );
+        }
+        if (res.action !== "ignored") {
+          await persistMatch();
+        }
+        return res;
+      }, "onGauntletGate"),
       finishGauntlet: /* @__PURE__ */ __name(async (elapsedSec) => {
         const score = completeGauntlet(match, elapsedSec);
-        await store.write(`ironfall.gauntlet.${keyPart(meUid)}`, { uid: meUid, best: score }, "GauntletBest");
+        await store.write(
+          `ironfall.gauntlet.${keyPart(meUid)}`,
+          { uid: meUid, best: score },
+          "GauntletBest"
+        );
         await persistMatch();
         return score;
-      }, "finishGauntlet")
+      }, "finishGauntlet"),
+      runQa: /* @__PURE__ */ __name(async () => {
+        const checks = [];
+        const check = /* @__PURE__ */ __name((name, ok) => {
+          if (ok) {
+            console.log(`[QA] PASS ${name}`);
+            checks.push(`PASS ${name}`);
+          } else {
+            console.error(`[QA] FAIL ${name}`);
+            checks.push(`FAIL ${name}`);
+          }
+        }, "check");
+        check("boards-mounted", Boolean(boards?.commandReady && boards?.scoreboardReady));
+        check("drones-registered", Object.keys(match.drones).length === SCENE_IDS.targetDrones.length);
+        await api.startMatch("attrition");
+        const shot1 = await api.onShot("launcher", "TargetDrone_1", 100, 200, 300, true);
+        check("drone-shot-destroys", Boolean(shot1 && shot1.kind === "drone" && shot1.result?.destroyed));
+        check("attrition-score-awarded", match.militiaScore >= 5 || match.apexScore >= 5);
+        const gateStart = await api.onGauntletGate("start");
+        check("gauntlet-start", gateStart.action === "started");
+        const gateFinish = await api.onGauntletGate("finish");
+        check("gauntlet-finish", gateFinish.action === "finished" && gateFinish.finalSec !== null);
+        console.log("[QA] DONE");
+        return checks;
+      }, "runQa")
     };
     globalThis.__IRONFALL__ = api;
-    queueSceneWork(() => syncSceneDisplays(scene));
+    queueSceneWork(syncSceneVisuals);
     console.info(
       `[Ironfall] Ready | Mode: ${MODE_CONFIG[match.mode].label} | Titan: ${TITAN_SPECS[ensurePlayer(match, meUid, meName).titanClass].label}`
     );
-  }
-  __name(bootWorld, "bootWorld");
-  async function syncSceneDisplays(scene) {
-    const p = match.players[getLocalUid(scene)];
-    const chosen = p?.titanClass ?? "vanguard";
-    const [vanguard, striker, heavy] = await Promise.all([
-      scene.Find(SCENE_IDS.titanModels.vanguard),
-      scene.Find(SCENE_IDS.titanModels.striker),
-      scene.Find(SCENE_IDS.titanModels.heavy)
-    ]);
-    if (vanguard && striker && heavy) {
-      console.debug(`[Ironfall] Synced hangar Titan selection: ${chosen}`);
+    if (isQaMode()) {
+      void api.runQa();
     }
   }
-  __name(syncSceneDisplays, "syncSceneDisplays");
+  __name(bootWorld, "bootWorld");
   if (typeof window !== "undefined") {
     window.addEventListener("bs-loaded", () => {
       void bootWorld();

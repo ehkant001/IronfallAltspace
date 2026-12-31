@@ -6,8 +6,10 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/IronfallAltspace.unity
+    path: Assets/Scenes/5876241b88bb43c9b3fe3533cee5ca5220261230.unity
     guid: fbca68647aa613a40958c45d24486dd7
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: c5038651948614b47858d817e2ae4357, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 1c0ebe81bc42a304691090d8b21ca060, type: 2}
   m_UseUCBPForAssetBundles: 0
