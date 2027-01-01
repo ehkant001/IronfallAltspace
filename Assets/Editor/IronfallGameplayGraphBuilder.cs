@@ -26,6 +26,7 @@ namespace IronfallAltspace.Editor
         public const string MechConsoleCorePath = "Assets/Graphs/MechConsoleCore.asset";
         public const string MechConsoleBoostPath = "Assets/Graphs/MechConsoleBoost.asset";
         public const string MechConsoleEjectPath = "Assets/Graphs/MechConsoleEject.asset";
+        public const string PilotJumpPadPath = "Assets/Graphs/PilotJumpPad.asset";
         public const string GauntletGateTriggerPath = "Assets/Graphs/GauntletGateTrigger.asset";
 
         [MenuItem("Ironfall Altspace/Build Gameplay Visual Scripting Graphs")]
@@ -43,11 +44,12 @@ namespace IronfallAltspace.Editor
             BuildMechConsoleCoreGraph();
             BuildMechConsoleBoostGraph();
             BuildMechConsoleEjectGraph();
+            BuildPilotJumpPadGraph();
             BuildGauntletGateTriggerGraph();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallGameplayGraphBuilder] Built PilotWeaponFire, MechDrive_Light/Medium/Heavy, MechConsoleFire/Ordnance/Core/Boost/Eject, TitanDriveAndFire, and GauntletGateTrigger graphs in Assets/Graphs/.");
+            Debug.Log("[IronfallGameplayGraphBuilder] Built all 12 allow-listed Visual Scripting graphs in Assets/Graphs/.");
         }
 
         public static ScriptGraphAsset LoadGraph(string assetPath)
@@ -684,6 +686,57 @@ namespace IronfallAltspace.Editor
             ConnectValue(g, selfUnit.self, getParentSeat.target);
             ConnectValue(g, seatTypeLit.output, getParentSeat.inputParameters[0]);
             ConnectValue(g, getParentSeat.result, standSeat.target);
+
+            SaveGraphAsset(asset);
+        }
+
+        // ---------------------------------------------------------------------
+        // 5b. PilotJumpPad.asset (OnBanterTriggerEnter on PilotJumpPad_1..4)
+        //     Plays jump_pad.wav + InjectJS(window.__IRONFALL__.onJumpPad(padName))
+        // ---------------------------------------------------------------------
+        private static void BuildPilotJumpPadGraph()
+        {
+            var asset = CreateOrResetGraph(PilotJumpPadPath, "PilotJumpPad");
+            var g = asset.graph;
+
+            var onTrigger = Add(g, new OnBanterTriggerEnter(), new Vector2(0, 0));
+            var ifUser = Add(g, new If(), new Vector2(260, 0));
+            var getIsLocal = Add(g, new GetMember(new Member(typeof(BSUser), "isLocal")), new Vector2(260, 180));
+            var ifLocal = Add(g, new If(), new Vector2(500, 0));
+
+            var selfUnit = Add(g, new This(), new Vector2(260, 320));
+            var audioTypeLit = Add(g, new Literal(typeof(Type), typeof(AudioSource)), new Vector2(500, 220));
+            var getAudio = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponent", new[] { typeof(Type) })), new Vector2(720, 0));
+            var playAudio = Add(g, new InvokeMember(new Member(typeof(AudioSource), "Play", Type.EmptyTypes)), new Vector2(960, 0));
+
+            var litPadVarName = Add(g, new Literal(typeof(string), "padName"), new Vector2(720, 320));
+            var getPadName = Add(g, new GetVariable { kind = VariableKind.Object }, new Vector2(960, 320));
+            var litFmt = Add(g, new Literal(typeof(string), "window.__IRONFALL__&&window.__IRONFALL__.onJumpPad('{0}')"), new Vector2(960, 200));
+            var fmtJs = Add(g, new InvokeMember(new Member(typeof(string), "Format", new[] { typeof(string), typeof(object) })), new Vector2(1200, 0));
+            var inject = Add(g, new InjectJS(), new Vector2(1460, 0));
+            var emptyRet = Add(g, new Literal(typeof(string), ""), new Vector2(1240, 140));
+
+            ConnectControl(g, onTrigger.trigger, ifUser.enter);
+            ConnectControl(g, ifUser.ifTrue, ifLocal.enter);
+            ConnectControl(g, ifLocal.ifTrue, getAudio.enter);
+            ConnectControl(g, getAudio.exit, playAudio.enter);
+            ConnectControl(g, playAudio.exit, fmtJs.enter);
+            ConnectControl(g, fmtJs.exit, inject.inputTrigger);
+
+            ConnectValue(g, onTrigger.isUser, ifUser.condition);
+            ConnectValue(g, onTrigger.user, getIsLocal.target);
+            ConnectValue(g, getIsLocal.value, ifLocal.condition);
+
+            ConnectValue(g, selfUnit.self, getAudio.target);
+            ConnectValue(g, audioTypeLit.output, getAudio.inputParameters[0]);
+            ConnectValue(g, getAudio.result, playAudio.target);
+
+            ConnectValue(g, litPadVarName.output, getPadName.name);
+            ConnectValue(g, selfUnit.self, getPadName.@object);
+            ConnectValue(g, litFmt.output, fmtJs.inputParameters[0]);
+            ConnectValue(g, getPadName.value, fmtJs.inputParameters[1]);
+            ConnectValue(g, fmtJs.result, inject.jsCode);
+            ConnectValue(g, emptyRet.output, inject.returnId);
 
             SaveGraphAsset(asset);
         }

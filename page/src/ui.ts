@@ -53,14 +53,19 @@ export const FOUNDRY_THEME = themeWith({
 const MODE_LABELS: Record<GameMode, string> = {
   attrition: "ATTRITION",
   tdm: "TDM",
-  titanBrawl: "TITAN BRAWL",
+  titanBrawl: "JAEGER BRAWL",
   gauntlet: "GAUNTLET",
+  jaeger_brawl: "JAEGER BRAWL",
+  king_of_shatterdome: "SHATTERDOME",
+  proving_grounds: "PROVING",
 };
 
 const LABEL_TO_MODE: Record<string, GameMode> = {
   ATTRITION: "attrition",
   TDM: "tdm",
-  "TITAN BRAWL": "titanBrawl",
+  "JAEGER BRAWL": "jaeger_brawl",
+  SHATTERDOME: "king_of_shatterdome",
+  PROVING: "proving_grounds",
   GAUNTLET: "gauntlet",
 };
 
@@ -87,10 +92,10 @@ const LABEL_TO_TITAN: Record<string, TitanClass> = {
 };
 
 const MODE_CHOICES: readonly BoardChoice[] = [
+  { name: "JAEGER BRAWL", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked },
   { name: "ATTRITION", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
-  { name: "TDM", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
-  { name: "TITAN BRAWL", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked },
-  { name: "GAUNTLET", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
+  { name: "SHATTERDOME", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
+  { name: "PROVING", colour: "#28E5C0", pale: FOUNDRY_PALETTE.unpicked },
 ];
 
 const TEAM_CHOICES: readonly BoardChoice[] = [
@@ -110,6 +115,7 @@ export interface CommandHandlers {
   onSelectTitan(titan: TitanClass): void;
   onCycleBrand(): void;
   onResetTargets(): void;
+  onSkyDrop(): void;
   onStartMatch(): void;
   onTitanAction(): void;
 }
@@ -150,6 +156,12 @@ export function buildCommandValues(
       ? `CALL TITANFALL (${mech.label})`
       : `CALL TITANFALL (${Math.round(meter)}%)`;
 
+  const dropPct = Math.round(player?.dropMeter ?? 0);
+  const skyDropLabel =
+    dropPct >= 100
+      ? `CALL JAEGER SKY-DROP (${mech.label} READY!)`
+      : `JAEGER SKY-DROP METER (${dropPct}%)`;
+
   return {
     lines: {
       title: "IRONFALL // MECH PROVING GROUNDS",
@@ -158,7 +170,7 @@ export function buildCommandValues(
       titanHeader: `CHASSIS: ${mech.callsign} [${mech.weightClass}] — ${mech.primaryWeapon}`,
       meterLabel: player?.inTitan
         ? `${mech.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%`
-        : `TITANFALL METER: ${Math.round(meter)}%`,
+        : `TITANFALL: ${Math.round(meter)}%  |  SKY-DROP: ${dropPct}%`,
     },
     badges: {
       modeHeader: {
@@ -185,7 +197,8 @@ export function buildCommandValues(
     buttons: {
       cycleBrand: `CYCLE BRAND LIVERY (${brand.label} [${brand.code}])`,
       resetTargets: "RESET RANGE TARGETS",
-      startMatch: match.phase === "playing" ? "RESTART MATCH" : "START MATCH",
+      skyDrop: skyDropLabel,
+      startMatch: match.phase === "playing" ? "RESTART MATCH" : match.roundPhase === "postmatch" ? "REMATCH" : "START MATCH",
       titanAction: titanButtonLabel,
     },
   };
@@ -242,10 +255,22 @@ export function buildScoreboardValues(
     `SHOTS: ${tel?.shotsFired ?? 0}  |  HITS: ${tel?.hitsLanded ?? 0} (${(tel?.accuracyPct ?? 0).toFixed(1)}%)  |  ` +
     `CRITS: ${tel?.critsLanded ?? 0}  |  DMG: ${tel?.totalDamage ?? 0} (${(tel?.dps ?? 0).toFixed(1)} DPS)  |  KILLS: ${tel?.targetsDestroyed ?? 0}`;
 
+  const hpSummary = match.hardpoints
+    ? (["Hardpoint_Alpha", "Hardpoint_Bravo", "Hardpoint_Charlie"] as const)
+        .map((id) => {
+          const hp = match.hardpoints[id];
+          const tag = hp.owner === "militia" ? "MIL" : hp.owner === "apex" ? "APX" : "-";
+          return `${hp.label}:${tag}`;
+        })
+        .join(" ")
+    : "A:- B:- C:-";
+
   const bestText =
-    match.bestGauntletSec !== null
-      ? `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: ${match.bestGauntletSec.toFixed(2)}s`
-      : `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: --`;
+    match.roundPhase === "postmatch" && match.mvpSummary
+      ? `BRAND: ${brand.label} (${brand.code})  |  ${match.mvpSummary}`
+      : match.bestGauntletSec !== null
+        ? `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  BEST: ${match.bestGauntletSec.toFixed(2)}s`
+        : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]`;
 
   const statusBadge =
     match.winner === "militia"
@@ -342,6 +367,7 @@ export async function createArenaBoards(
       { kind: "spacer" },
       { kind: "button", key: "cycleBrand", size: "md", press: () => handlers.onCycleBrand() },
       { kind: "button", key: "resetTargets", size: "md", press: () => handlers.onResetTargets() },
+      { kind: "button", key: "skyDrop", size: "md", press: () => handlers.onSkyDrop() },
       { kind: "button", key: "startMatch", size: "lg", press: () => handlers.onStartMatch() },
       { kind: "button", key: "titanAction", size: "lg", press: () => handlers.onTitanAction() },
     ];

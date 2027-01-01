@@ -9,6 +9,7 @@ import {
 } from "altspacevr-kit/sdk";
 import {
   activateReactorCore,
+  addDropMeter,
   addWeaponHeat,
   applyCombatHit,
   applyOrdnanceStrike,
@@ -20,6 +21,7 @@ import {
   type ConsoleAction,
   consumeDashCharge,
   createInitialDrones,
+  createInitialHardpoints,
   createInitialMatch,
   createInitialMechDash,
   createInitialMechVitals,
@@ -30,6 +32,7 @@ import {
   type GameMode,
   type GauntletGate,
   handleGauntletGate,
+  type HardpointId,
   isValidBrandId,
   isWeakpointHit,
   MECH_CONSOLE_SPECS,
@@ -39,6 +42,7 @@ import {
   type MatchState,
   parseShotPayload,
   recordRangeShot,
+  rematchRound,
   resetRangeTargets,
   selectNextLiveRangeTarget,
   setBrand,
@@ -48,14 +52,16 @@ import {
   type TitanClass,
   tickDashRecharge,
   tickDroneRespawns,
+  tickHardpoints,
   tickShieldRegen,
   tickWeaponHeat,
+  triggerJaegerDrop,
 } from "./rules.ts";
 import { SCENE_IDS } from "./sceneIds.ts";
 import { type ArenaBoards, createArenaBoards } from "./ui.ts";
 
 const STATE_PATH = "ironfall.match";
-const MODES: GameMode[] = ["attrition", "tdm", "titanBrawl", "gauntlet"];
+const MODES: GameMode[] = ["jaeger_brawl", "attrition", "king_of_shatterdome", "proving_grounds"];
 const TITANS: TitanClass[] = ["striker", "vanguard", "heavy"];
 const TRACER_DURATION_MS = 250;
 const BLAST_DURATION_MS = 600;
@@ -114,6 +120,12 @@ function hydrateMatch(raw: unknown): MatchState | null {
   }
   if (!parsed.mechVitals) {
     parsed.mechVitals = createInitialMechVitals();
+  }
+  if (!parsed.hardpoints) {
+    parsed.hardpoints = createInitialHardpoints();
+  }
+  if (!parsed.roundPhase) {
+    parsed.roundPhase = parsed.phase === "playing" ? "active" : parsed.phase === "ended" ? "postmatch" : "lobby";
   }
   if (!isValidBrandId(parsed.activeBrand)) {
     parsed.activeBrand = "valkyrie";
@@ -210,6 +222,8 @@ async function bootWorld(): Promise<void> {
     queueSceneWork(syncSceneVisuals);
   }
 
+  const activeHardpoints = new Set<HardpointId>();
+
   // Build in-world BS.UI panels on Board_CommandConsole and Board_Scoreboard
   boards = await createArenaBoards(scene, {
     onSelectMode: (mode) => {
@@ -236,8 +250,18 @@ async function bootWorld(): Promise<void> {
       resetRangeTargets(match);
       void persistMatch();
     },
+    onSkyDrop: () => {
+      const p = ensurePlayer(match, meUid, meName);
+      const weight: MechWeightKey =
+        p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+      void api.triggerJaegerDrop(weight);
+    },
     onStartMatch: () => {
-      startRound(match, match.mode, Date.now());
+      if (match.roundPhase === "postmatch") {
+        rematchRound(match, Date.now());
+      } else {
+        startRound(match, match.mode, Date.now());
+      }
       void persistMatch();
     },
     onTitanAction: () => {
@@ -256,14 +280,29 @@ async function bootWorld(): Promise<void> {
     }
   });
 
-  // Periodic tick for target respawns, dash recharge, shield regen, weapon cooling, and live scoreboard timer
+  // Periodic tick for target respawns, dash recharge, shield regen, weapon cooling, hardpoints, and scoreboard
   setInterval(() => {
     const now = Date.now();
     tickDashRecharge(match, now);
     tickShieldRegen(match, now, DRONE_TICK_MS);
     tickWeaponHeat(match, now, DRONE_TICK_MS);
+
+    let hardpointChanged = false;
+    if (activeHardpoints.size > 0) {
+      const p = ensurePlayer(match, meUid, meName);
+      const occupants: Partial<Record<HardpointId, Team>> = {};
+      for (const hpId of activeHardpoints) {
+        occupants[hpId] = p.team;
+      }
+      const captured = tickHardpoints(match, occupants, DRONE_TICK_MS);
+      if (captured.length > 0) {
+        addDropMeter(p, 25 * captured.length);
+        hardpointChanged = true;
+      }
+    }
+
     const respawned = tickDroneRespawns(match, now);
-    if (respawned.length > 0) {
+    if (respawned.length > 0 || hardpointChanged) {
       void persistMatch();
     } else if (match.phase === "playing") {
       queueSceneWork(() => {
@@ -357,6 +396,7 @@ async function bootWorld(): Promise<void> {
           payload.hitName,
           payload.damage,
           now,
+          payload.weaponKind,
         );
         recordRangeShot(
           match,
@@ -395,8 +435,46 @@ async function bootWorld(): Promise<void> {
       }
 
       recordRangeShot(match, false, 0, false, now);
+      const shooter = ensurePlayer(match, meUid, meName);
+      if (!shooter.inTitan) addDropMeter(shooter, 4);
       await persistMatch();
       return { kind: "world" as const, payload, result: null };
+    },
+    triggerJaegerDrop: async (weight: MechWeightKey = "medium") => {
+      const res = triggerJaegerDrop(match, weight, meUid, Date.now());
+      if (!res.dropped) {
+        await scene
+          .ShowToast?.(`JAEGER SKY-DROP CHARGING (${Math.round(res.dropMeter)}% / 100%)`)
+          .catch(() => undefined);
+        return res;
+      }
+      // Spawn orbital sky-drop shockwave VFX burst at JaegerDropBeacon
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const pt = { x: Math.cos(angle) * 9, y: 1.5 + i * 2.5, z: -48 + Math.sin(angle) * 9 };
+        tracers.burstAt(pt);
+        blasts.burstAt(pt);
+      }
+      await persistMatch();
+      await scene.ShowToast?.(`[JAEGER DROP INBOUND!] ${res.callsign} READY`).catch(() => undefined);
+      return res;
+    },
+    onJumpPad: async (padId: string) => {
+      await scene
+        .AddPlayerForce?.(new BS.Vector3(0, 22, 0), BS.ForceMode.VelocityChange)
+        .catch(() => undefined);
+      await scene.ShowToast?.(`JUMP-PAD LAUNCH (${padId})`).catch(() => undefined);
+      return { padId, launched: true };
+    },
+    onHardpointEvent: async (hpId: HardpointId, eventKind: "enter" | "exit") => {
+      if (eventKind === "enter") activeHardpoints.add(hpId);
+      else activeHardpoints.delete(hpId);
+      return { hpId, eventKind, activeCount: activeHardpoints.size };
+    },
+    rematch: async () => {
+      rematchRound(match, Date.now());
+      await persistMatch();
+      return match;
     },
     onGauntletGate: async (gate: GauntletGate) => {
       const res = handleGauntletGate(match, gate, Date.now());
@@ -621,6 +699,43 @@ async function bootWorld(): Promise<void> {
       }),
     ),
   );
+
+  // Bind optional Wave 1 objects: JaegerDropBeacon, PilotJumpPad_1..4, Hardpoint_Alpha/Bravo/Charlie
+  const dropBeacon = await scene.Find(SCENE_IDS.jaegerDropBeacon);
+  if (dropBeacon) {
+    dropBeacon.On("click", () => {
+      const p = ensurePlayer(match, meUid, meName);
+      const weight: MechWeightKey =
+        p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+      void api.triggerJaegerDrop(weight);
+    });
+  }
+
+  await Promise.all([
+    ...SCENE_IDS.pilotJumpPads.map(async (padId) => {
+      const pad = await scene.Find(padId);
+      if (!pad) return;
+      pad.On("trigger-enter", (ev) => {
+        if (ev.detail?.user && !ev.detail.user.isLocal) return;
+        void api.onJumpPad(padId);
+      });
+      pad.On("click", () => {
+        void api.onJumpPad(padId);
+      });
+    }),
+    ...SCENE_IDS.hardpoints.map(async (hpId) => {
+      const hpObj = await scene.Find(hpId);
+      if (!hpObj) return;
+      hpObj.On("trigger-enter", (ev) => {
+        if (ev.detail?.user && !ev.detail.user.isLocal) return;
+        void api.onHardpointEvent(hpId, "enter");
+      });
+      hpObj.On("trigger-exit", (ev) => {
+        if (ev.detail?.user && !ev.detail.user.isLocal) return;
+        void api.onHardpointEvent(hpId, "exit");
+      });
+    }),
+  ]);
 
   (globalThis as unknown as { __IRONFALL__?: typeof api }).__IRONFALL__ = api;
   queueSceneWork(syncSceneVisuals);

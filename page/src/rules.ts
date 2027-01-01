@@ -1,6 +1,15 @@
 import { SCENE_IDS } from "./sceneIds.ts";
 
-export type GameMode = "tdm" | "attrition" | "titanBrawl" | "gauntlet";
+export type GameMode =
+  | "tdm"
+  | "attrition"
+  | "titanBrawl"
+  | "gauntlet"
+  | "jaeger_brawl"
+  | "king_of_shatterdome"
+  | "proving_grounds";
+export type RoundLifecyclePhase = "lobby" | "active" | "postmatch";
+export type HardpointId = "Hardpoint_Alpha" | "Hardpoint_Bravo" | "Hardpoint_Charlie";
 export type TitanClass = "vanguard" | "striker" | "heavy";
 export type MechClass = "strider" | "vanguard" | "colossus";
 export type MechWeightKey = "light" | "medium" | "heavy";
@@ -14,6 +23,8 @@ export type WeaponId =
   | "carbine"
   | "smg"
   | "launcher"
+  | "charge_rifle"
+  | "archer_rocket"
   | "mech_light"
   | "mech_medium"
   | "mech_heavy";
@@ -125,6 +136,14 @@ export interface RangeTelemetry {
   dps: number;
 }
 
+export interface HardpointState {
+  id: HardpointId;
+  label: "A" | "B" | "C";
+  owner: Team | null;
+  captureProgress: number;
+  contested: boolean;
+}
+
 export interface PlayerState {
   uid: string;
   name: string;
@@ -136,6 +155,7 @@ export interface PlayerState {
   inTitan: boolean;
   doomed: boolean;
   titanMeter: number;
+  dropMeter: number;
   coreMeter: number;
   kills: number;
   deaths: number;
@@ -146,18 +166,23 @@ export interface MatchState {
   roundId: number;
   mode: GameMode;
   phase: "lobby" | "playing" | "ended";
+  roundPhase: RoundLifecyclePhase;
   activeBrand: BrandId;
   startedAtMs: number;
   durationSec: number;
   scoreLimit: number;
   militiaScore: number;
   apexScore: number;
+  mvpUid: string | null;
+  mvpSummary: string | null;
+  lastDropCall: { weight: MechWeightKey; playerId: string; calledAtMs: number } | null;
   gauntletStartedAtMs: number | null;
   gauntletTargetsLeft: number;
   bestGauntletSec: number | null;
   winner: Team | "draw" | null;
   players: Record<string, PlayerState>;
   drones: Record<string, DroneState>;
+  hardpoints: Record<HardpointId, HardpointState>;
   mechDash: Record<MechWeightKey, DashChargeState>;
   mechVitals: Record<MechWeightKey, MechVitalsState>;
   rangeTelemetry: RangeTelemetry;
@@ -190,6 +215,7 @@ export const DRONE_RESPAWN_MS = 8000;
 export const SHIELD_REGEN_DELAY_MS = 5000;
 export const WEAKPOINT_CRIT_MULTIPLIER = 1.75;
 export const WEAKPOINT_CORE_BONUS = 15;
+export const ANTI_TITAN_BONUS_MULTIPLIER = 1.5;
 
 export const MECH_COMBAT_POOLS: Record<
   MechWeightKey,
@@ -642,10 +668,16 @@ export const WEAPON_DAMAGE: Record<WeaponId, number> = {
   carbine: 35,
   smg: 25,
   launcher: 120,
+  charge_rifle: 90,
+  archer_rocket: 140,
   mech_light: MECH_SPECS.strider.damagePerShot,
   mech_medium: MECH_SPECS.vanguard.damagePerShot,
   mech_heavy: MECH_SPECS.colossus.damagePerShot,
 };
+
+export function isPilotAntiTitanWeapon(weapon: WeaponId): boolean {
+  return weapon === "charge_rifle" || weapon === "archer_rocket" || weapon === "launcher";
+}
 
 export const TITAN_SPECS: Record<TitanClass, TitanSpec> = {
   vanguard: {
@@ -709,7 +741,152 @@ export const MODE_CONFIG: Record<GameMode, { label: string; scoreLimit: number; 
   attrition: { label: "ATTRITION", scoreLimit: 150, durationSec: 360 },
   titanBrawl: { label: "TITAN BRAWL", scoreLimit: 12, durationSec: 300 },
   gauntlet: { label: "GAUNTLET TIME-TRIAL", scoreLimit: 1, durationSec: 120 },
+  jaeger_brawl: { label: "JAEGER BRAWL", scoreLimit: 15, durationSec: 300 },
+  king_of_shatterdome: { label: "KING OF SHATTERDOME", scoreLimit: 200, durationSec: 360 },
+  proving_grounds: { label: "PROVING GROUNDS", scoreLimit: 999, durationSec: 600 },
 };
+
+export function createInitialHardpoints(): Record<HardpointId, HardpointState> {
+  return {
+    Hardpoint_Alpha: {
+      id: "Hardpoint_Alpha",
+      label: "A",
+      owner: null,
+      captureProgress: 0,
+      contested: false,
+    },
+    Hardpoint_Bravo: {
+      id: "Hardpoint_Bravo",
+      label: "B",
+      owner: null,
+      captureProgress: 0,
+      contested: false,
+    },
+    Hardpoint_Charlie: {
+      id: "Hardpoint_Charlie",
+      label: "C",
+      owner: null,
+      captureProgress: 0,
+      contested: false,
+    },
+  };
+}
+
+export function addDropMeter(player: PlayerState, amount: number): number {
+  player.dropMeter = Math.min(100, Math.max(0, Math.round((player.dropMeter + amount) * 10) / 10));
+  return player.dropMeter;
+}
+
+export interface JaegerDropResult {
+  dropped: boolean;
+  weight: MechWeightKey;
+  callsign: string;
+  dropMeter: number;
+}
+
+export function triggerJaegerDrop(
+  state: MatchState,
+  weight: MechWeightKey,
+  playerId: string,
+  nowMs = 0,
+): JaegerDropResult {
+  const spec = MECH_SPECS[MECH_CONSOLE_SPECS[weight].mechClass];
+  const player = state.players[playerId];
+  if (!player || player.dropMeter < 100) {
+    return {
+      dropped: false,
+      weight,
+      callsign: spec.callsign,
+      dropMeter: player?.dropMeter ?? 0,
+    };
+  }
+
+  player.dropMeter = 0;
+  player.titanClass = spec.titanClass;
+  player.inTitan = false;
+  embarkTitan(player);
+  state.lastDropCall = { weight, playerId, calledAtMs: nowMs };
+  pushKillFeed(state, `[JAEGER DROP INBOUND!] ${player.name} -> ${spec.callsign}`);
+  return {
+    dropped: true,
+    weight,
+    callsign: spec.callsign,
+    dropMeter: 0,
+  };
+}
+
+export function tickHardpoints(
+  state: MatchState,
+  occupants: Partial<Record<HardpointId, Team | "contested" | null>>,
+  dtMs: number,
+): HardpointId[] {
+  if (dtMs <= 0) return [];
+  if (!state.hardpoints) {
+    state.hardpoints = createInitialHardpoints();
+  }
+  const dtSec = dtMs / 1000;
+  const newlyCaptured: HardpointId[] = [];
+
+  for (const hpId of ["Hardpoint_Alpha", "Hardpoint_Bravo", "Hardpoint_Charlie"] as const) {
+    const hp = state.hardpoints[hpId];
+    const occ = occupants[hpId] ?? null;
+    if (occ === "contested") {
+      hp.contested = true;
+    } else {
+      hp.contested = false;
+      if (occ === "militia") {
+        hp.captureProgress = Math.min(100, hp.captureProgress + 25 * dtSec);
+        if (hp.captureProgress >= 100 && hp.owner !== "militia") {
+          hp.owner = "militia";
+          newlyCaptured.push(hpId);
+          pushKillFeed(state, `[HARDPOINT ${hp.label}] CAPTURED BY MILITIA`);
+        }
+      } else if (occ === "apex") {
+        hp.captureProgress = Math.max(-100, hp.captureProgress - 25 * dtSec);
+        if (hp.captureProgress <= -100 && hp.owner !== "apex") {
+          hp.owner = "apex";
+          newlyCaptured.push(hpId);
+          pushKillFeed(state, `[HARDPOINT ${hp.label}] CAPTURED BY APEX`);
+        }
+      }
+    }
+
+    if (
+      state.mode === "king_of_shatterdome" &&
+      (state.phase === "playing" || state.roundPhase === "active") &&
+      hp.owner
+    ) {
+      const pts = Math.round(2 * dtSec * 10) / 10;
+      if (hp.owner === "militia") state.militiaScore = Math.round((state.militiaScore + pts) * 10) / 10;
+      else state.apexScore = Math.round((state.apexScore + pts) * 10) / 10;
+    }
+  }
+
+  evaluateWin(state);
+  return newlyCaptured;
+}
+
+export function endRoundToPostmatch(state: MatchState): { winner: Team | "draw"; mvpSummary: string } {
+  state.phase = "ended";
+  state.roundPhase = "postmatch";
+  if (state.militiaScore > state.apexScore) state.winner = "militia";
+  else if (state.apexScore > state.militiaScore) state.winner = "apex";
+  else state.winner = "draw";
+
+  const players = Object.values(state.players);
+  players.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  const mvp = players[0] ?? null;
+  state.mvpUid = mvp?.uid ?? null;
+  state.mvpSummary = mvp
+    ? `MVP: ${mvp.name} (${mvp.kills} KILLS | ${state.rangeTelemetry.totalDamage} DMG)`
+    : `MATCH COMPLETE (${state.militiaScore} - ${state.apexScore})`;
+  pushKillFeed(state, `[POSTMATCH] ${state.mvpSummary}`);
+  return { winner: state.winner, mvpSummary: state.mvpSummary };
+}
+
+export function rematchRound(state: MatchState, nowMs: number): MatchState {
+  return startRound(state, state.mode, nowMs);
+}
 
 export function createInitialRangeTelemetry(): RangeTelemetry {
   return {
@@ -901,24 +1078,37 @@ export function applyWeakpointOrTargetHit(
   hitName: string,
   baseDamage: number,
   nowMs: number,
+  weaponKind?: WeaponId,
 ): WeakpointHitOutcome {
   const isCrit = isWeakpointHit(hitName);
   const targetId = resolveWeakpointTargetId(hitName);
-  const finalDamage = isCrit ? Math.round(baseDamage * WEAKPOINT_CRIT_MULTIPLIER) : baseDamage;
+  const isHeavyTarget =
+    targetId.startsWith("ArmoredMechDummy_") || targetId.startsWith("KaijuBoss_");
+  const antiTitanMult =
+    weaponKind && isPilotAntiTitanWeapon(weaponKind) && isHeavyTarget
+      ? ANTI_TITAN_BONUS_MULTIPLIER
+      : 1;
+  const critMult = isCrit ? WEAKPOINT_CRIT_MULTIPLIER : 1;
+  const finalDamage = Math.round(baseDamage * critMult * antiTitanMult);
   const result = applyDroneHit(state, attackerUid, targetId, finalDamage, nowMs);
 
   let coreBonus = 0;
-  if (isCrit && result.hit) {
-    coreBonus = WEAKPOINT_CORE_BONUS;
+  if (result.hit) {
     const attacker = state.players[attackerUid];
-    if (attacker) {
-      attacker.coreMeter = Math.min(100, attacker.coreMeter + coreBonus);
-      pushKillFeed(state, `[CRIT] ${attacker.name} -> ${hitName} (${finalDamage} DMG)`);
+    if (attacker && !attacker.inTitan) {
+      addDropMeter(attacker, isCrit ? 20 : 12);
     }
-    if (!state.rangeTelemetry) {
-      state.rangeTelemetry = createInitialRangeTelemetry();
+    if (isCrit) {
+      coreBonus = WEAKPOINT_CORE_BONUS;
+      if (attacker) {
+        attacker.coreMeter = Math.min(100, attacker.coreMeter + coreBonus);
+        pushKillFeed(state, `[CRIT] ${attacker.name} -> ${hitName} (${finalDamage} DMG)`);
+      }
+      if (!state.rangeTelemetry) {
+        state.rangeTelemetry = createInitialRangeTelemetry();
+      }
+      state.rangeTelemetry.critsLanded += 1;
     }
-    state.rangeTelemetry.critsLanded += 1;
   }
 
   return { isCrit, targetId, finalDamage, coreBonus, result };
@@ -1083,18 +1273,23 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     roundId: 1,
     mode,
     phase: "lobby",
+    roundPhase: "lobby",
     activeBrand: "valkyrie",
     startedAtMs: nowMs,
     durationSec: cfg.durationSec,
     scoreLimit: cfg.scoreLimit,
     militiaScore: 0,
     apexScore: 0,
+    mvpUid: null,
+    mvpSummary: null,
+    lastDropCall: null,
     gauntletStartedAtMs: null,
     gauntletTargetsLeft: mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0,
     bestGauntletSec: null,
     winner: null,
     players: {},
     drones: createInitialDrones(),
+    hardpoints: createInitialHardpoints(),
     mechDash: createInitialMechDash(),
     mechVitals: createInitialMechVitals(),
     rangeTelemetry: createInitialRangeTelemetry(),
@@ -1189,7 +1384,8 @@ export function ensurePlayer(
     shield: 0,
     inTitan: false,
     doomed: false,
-    titanMeter: state.mode === "titanBrawl" ? 100 : 35,
+    titanMeter: state.mode === "titanBrawl" || state.mode === "jaeger_brawl" ? 100 : 35,
+    dropMeter: 0,
     coreMeter: 0,
     kills: 0,
     deaths: 0,
@@ -1204,15 +1400,19 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   state.roundId += 1;
   state.mode = mode;
   state.phase = "playing";
+  state.roundPhase = "active";
   state.startedAtMs = nowMs;
   state.durationSec = cfg.durationSec;
   state.scoreLimit = cfg.scoreLimit;
   state.militiaScore = 0;
   state.apexScore = 0;
+  state.mvpUid = null;
+  state.mvpSummary = null;
   state.gauntletStartedAtMs = mode === "gauntlet" ? nowMs : null;
   state.gauntletTargetsLeft = mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0;
   state.winner = null;
   state.drones = createInitialDrones();
+  state.hardpoints = createInitialHardpoints();
   state.mechDash = createInitialMechDash();
   state.mechVitals = createInitialMechVitals();
   state.rangeTelemetry = createInitialRangeTelemetry();
@@ -1223,7 +1423,8 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
     p.deaths = 0;
     p.doomed = false;
     p.coreMeter = 0;
-    if (mode === "titanBrawl") {
+    p.dropMeter = 0;
+    if (mode === "titanBrawl" || mode === "jaeger_brawl") {
       embarkTitan(p);
     } else {
       p.inTitan = false;
@@ -1293,6 +1494,8 @@ export function parseShotPayload(
   let weapon: WeaponId = "carbine";
   if (rawWeapon === "smg") weapon = "smg";
   else if (rawWeapon === "launcher" || rawWeapon === "antititan") weapon = "launcher";
+  else if (rawWeapon === "charge_rifle" || rawWeapon === "chargerifle") weapon = "charge_rifle";
+  else if (rawWeapon === "archer_rocket" || rawWeapon === "archer") weapon = "archer_rocket";
   else if (rawWeapon === "mech_light" || rawWeapon === "strider" || rawWeapon === "scattergun") {
     weapon = "mech_light";
   } else if (rawWeapon === "mech_medium" || rawWeapon === "vanguard" || rawWeapon === "autocannon") {
@@ -1313,7 +1516,7 @@ export function parseShotPayload(
 
   const isMechWeapon =
     weapon === "mech_light" || weapon === "mech_medium" || weapon === "mech_heavy";
-  const antiTitan = antiTitanFlag || weapon === "launcher" || isMechWeapon;
+  const antiTitan = antiTitanFlag || isPilotAntiTitanWeapon(weapon) || isMechWeapon;
 
   return {
     weaponKind: weapon,
@@ -1529,13 +1732,9 @@ export function completeGauntlet(state: MatchState, elapsedSec: number): number 
 }
 
 export function evaluateWin(state: MatchState): void {
-  if (state.phase !== "playing" || state.mode === "gauntlet") return;
-  if (state.militiaScore >= state.scoreLimit) {
-    state.phase = "ended";
-    state.winner = "militia";
-  } else if (state.apexScore >= state.scoreLimit) {
-    state.phase = "ended";
-    state.winner = "apex";
+  if (state.phase !== "playing" || state.mode === "gauntlet" || state.mode === "proving_grounds") return;
+  if (state.militiaScore >= state.scoreLimit || state.apexScore >= state.scoreLimit) {
+    endRoundToPostmatch(state);
   }
 }
 

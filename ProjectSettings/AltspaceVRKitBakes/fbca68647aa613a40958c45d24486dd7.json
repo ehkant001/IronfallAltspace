@@ -1,7 +1,7 @@
 {
     "lightmaps": [
-        "file:70d67228b5fa05b1a1a058dc1e897e90",
-        "file:1d17385993cb63d13a36021f7ae622f4"
+        "file:df5bee94e5672431d5665742d1963d6e",
+        "file:18d87935cfefd22efa2f53a1c59089a2"
     ],
     "baked": [
         {
@@ -594,15 +594,15 @@
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Militia/RackBase",
-            "state": "-19.50 0.42 -73.00 0.000 0.358 0.000 0.934 3.40 0.84 0.90 mesh Cube 24"
+            "state": "-19.50 0.42 -73.00 0.000 0.358 0.000 0.934 4.80 0.84 0.90 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Militia/RackBackboard",
-            "state": "-19.73 1.35 -73.26 0.000 0.358 0.000 0.934 3.40 1.10 0.16 mesh Cube 24"
+            "state": "-19.73 1.35 -73.26 0.000 0.358 0.000 0.934 4.80 1.10 0.16 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Militia/RackHeaderTrim",
-            "state": "-19.73 1.92 -73.26 0.000 0.358 0.000 0.934 3.40 0.10 0.20 mesh Cube 24"
+            "state": "-19.73 1.92 -73.26 0.000 0.358 0.000 0.934 4.80 0.10 0.20 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Sign_PilotArmory/SignBacking",
@@ -650,15 +650,15 @@
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Apex/RackBase",
-            "state": "24.00 0.42 74.00 0.000 -1.000 0.000 0.000 3.40 0.84 0.90 mesh Cube 24"
+            "state": "24.00 0.42 74.00 0.000 -1.000 0.000 0.000 4.80 0.84 0.90 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Apex/RackBackboard",
-            "state": "24.00 1.35 74.35 0.000 -1.000 0.000 0.000 3.40 1.10 0.16 mesh Cube 24"
+            "state": "24.00 1.35 74.35 0.000 -1.000 0.000 0.000 4.80 1.10 0.16 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Rack_Apex/RackHeaderTrim",
-            "state": "24.00 1.92 74.35 0.000 -1.000 0.000 0.000 3.40 0.10 0.20 mesh Cube 24"
+            "state": "24.00 1.92 74.35 0.000 -1.000 0.000 0.000 4.80 0.10 0.20 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayDeckPlate",
@@ -1087,6 +1087,214 @@
         {
             "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/MunitionsCrate_1/StatusLed",
             "state": "28.00 1.35 55.06 0.000 0.000 0.000 1.000 0.55 0.15 0.08 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Alpha/CaptureDeckRing",
+            "state": "-18.00 0.07 -26.00 0.000 0.000 0.000 1.000 11.50 0.05 11.50 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Alpha/ZoneTrim_0",
+            "state": "-18.00 0.12 -20.30 0.000 0.000 0.000 1.000 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Alpha/ZoneTrim_1",
+            "state": "-12.30 0.12 -26.00 0.000 0.707 0.000 0.707 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Alpha/ZoneTrim_2",
+            "state": "-18.00 0.12 -31.70 0.000 -1.000 0.000 0.000 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Alpha/ZoneTrim_3",
+            "state": "-23.70 0.12 -26.00 0.000 -0.707 0.000 0.707 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Alpha/BeaconBeam",
+            "state": "-18.00 8.50 -26.00 0.000 0.000 0.000 1.000 0.22 17.00 0.22 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Alpha/Hardpoint_Alpha_Label/SignBacking",
+            "state": "0.00 17.80 0.00 0.000 0.000 0.000 1.000 7.20 1.80 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Alpha/Hardpoint_Alpha_Label/TopGlowBar",
+            "state": "0.00 18.78 0.00 0.000 0.000 0.000 1.000 7.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Alpha/Hardpoint_Alpha_Label/BotGlowBar",
+            "state": "0.00 16.82 0.00 0.000 0.000 0.000 1.000 7.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Bravo/CaptureDeckRing",
+            "state": "12.00 0.07 0.00 0.000 0.000 0.000 1.000 11.50 0.05 11.50 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Bravo/ZoneTrim_0",
+            "state": "12.00 0.12 5.70 0.000 0.000 0.000 1.000 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Bravo/ZoneTrim_1",
+            "state": "17.70 0.12 0.00 0.000 0.707 0.000 0.707 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Bravo/ZoneTrim_2",
+            "state": "12.00 0.12 -5.70 0.000 -1.000 0.000 0.000 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Bravo/ZoneTrim_3",
+            "state": "6.30 0.12 0.00 0.000 -0.707 0.000 0.707 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Bravo/BeaconBeam",
+            "state": "12.00 8.50 0.00 0.000 0.000 0.000 1.000 0.22 17.00 0.22 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Bravo/Hardpoint_Bravo_Label/SignBacking",
+            "state": "0.00 17.80 0.00 0.000 0.000 0.000 1.000 7.20 1.80 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Bravo/Hardpoint_Bravo_Label/TopGlowBar",
+            "state": "0.00 18.78 0.00 0.000 0.000 0.000 1.000 7.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Bravo/Hardpoint_Bravo_Label/BotGlowBar",
+            "state": "0.00 16.82 0.00 0.000 0.000 0.000 1.000 7.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Charlie/CaptureDeckRing",
+            "state": "-18.00 0.07 26.00 0.000 0.000 0.000 1.000 11.50 0.05 11.50 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Charlie/ZoneTrim_0",
+            "state": "-18.00 0.12 31.70 0.000 0.000 0.000 1.000 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Charlie/ZoneTrim_1",
+            "state": "-12.30 0.12 26.00 0.000 0.707 0.000 0.707 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Charlie/ZoneTrim_2",
+            "state": "-18.00 0.12 20.30 0.000 -1.000 0.000 0.000 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Charlie/ZoneTrim_3",
+            "state": "-23.70 0.12 26.00 0.000 -0.707 0.000 0.707 4.80 0.08 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Charlie/BeaconBeam",
+            "state": "-18.00 8.50 26.00 0.000 0.000 0.000 1.000 0.22 17.00 0.22 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Charlie/Hardpoint_Charlie_Label/SignBacking",
+            "state": "0.00 17.80 0.00 0.000 0.000 0.000 1.000 7.20 1.80 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Charlie/Hardpoint_Charlie_Label/TopGlowBar",
+            "state": "0.00 18.78 0.00 0.000 0.000 0.000 1.000 7.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Hardpoint_Charlie/Hardpoint_Charlie_Label/BotGlowBar",
+            "state": "0.00 16.82 0.00 0.000 0.000 0.000 1.000 7.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/JaegerDropBeacon/OrbitalDropPad",
+            "state": "0.00 0.08 -52.00 0.000 0.000 0.000 1.000 13.50 0.06 13.50 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/JaegerDropBeacon/DropRingN",
+            "state": "0.00 0.14 -45.40 0.000 0.000 0.000 1.000 6.20 0.10 0.35 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/JaegerDropBeacon/DropRingS",
+            "state": "0.00 0.14 -58.60 0.000 0.000 0.000 1.000 6.20 0.10 0.35 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/JaegerDropBeacon/DropRingE",
+            "state": "6.60 0.14 -52.00 0.000 0.000 0.000 1.000 0.35 0.10 6.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/JaegerDropBeacon/DropRingW",
+            "state": "-6.60 0.14 -52.00 0.000 0.000 0.000 1.000 0.35 0.10 6.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/JaegerDropBeacon/OrbitalSkyBeam",
+            "state": "0.00 24.00 -52.00 0.000 0.000 0.000 1.000 0.38 48.00 0.38 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/JaegerDropBeacon/DropZoneSign/SignBacking",
+            "state": "0.00 4.20 -6.60 0.000 0.000 0.000 1.000 9.60 1.50 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/JaegerDropBeacon/DropZoneSign/TopGlowBar",
+            "state": "0.00 5.03 -6.60 0.000 0.000 0.000 1.000 9.84 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/JaegerDropBeacon/DropZoneSign/BotGlowBar",
+            "state": "0.00 3.37 -6.60 0.000 0.000 0.000 1.000 9.84 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_1/PadBase",
+            "state": "-42.00 0.18 -56.00 0.000 0.000 0.000 1.000 3.20 0.20 3.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_1/PadCoreGlow",
+            "state": "-42.00 0.30 -56.00 0.000 0.000 0.000 1.000 2.40 0.08 2.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_1/ChevronL",
+            "state": "-43.35 1.28 -56.00 0.000 0.000 0.000 1.000 0.14 2.20 0.14 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_1/ChevronR",
+            "state": "-40.65 1.28 -56.00 0.000 0.000 0.000 1.000 0.14 2.20 0.14 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_2/PadBase",
+            "state": "-42.00 0.18 56.00 0.000 0.000 0.000 1.000 3.20 0.20 3.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_2/PadCoreGlow",
+            "state": "-42.00 0.30 56.00 0.000 0.000 0.000 1.000 2.40 0.08 2.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_2/ChevronL",
+            "state": "-43.35 1.28 56.00 0.000 0.000 0.000 1.000 0.14 2.20 0.14 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_2/ChevronR",
+            "state": "-40.65 1.28 56.00 0.000 0.000 0.000 1.000 0.14 2.20 0.14 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_3/PadBase",
+            "state": "84.00 0.18 -46.00 0.000 0.000 0.000 1.000 3.20 0.20 3.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_3/PadCoreGlow",
+            "state": "84.00 0.30 -46.00 0.000 0.000 0.000 1.000 2.40 0.08 2.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_3/ChevronL",
+            "state": "82.65 1.28 -46.00 0.000 0.000 0.000 1.000 0.14 2.20 0.14 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_3/ChevronR",
+            "state": "85.35 1.28 -46.00 0.000 0.000 0.000 1.000 0.14 2.20 0.14 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_4/PadBase",
+            "state": "0.00 0.18 72.00 0.000 0.000 0.000 1.000 3.20 0.20 3.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_4/PadCoreGlow",
+            "state": "0.00 0.30 72.00 0.000 0.000 0.000 1.000 2.40 0.08 2.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_4/ChevronL",
+            "state": "-1.35 1.28 72.00 0.000 0.000 0.000 1.000 0.14 2.20 0.14 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_4/ChevronR",
+            "state": "1.35 1.28 72.00 0.000 0.000 0.000 1.000 0.14 2.20 0.14 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NE/BunkerBase",

@@ -41,8 +41,13 @@ namespace IronfallAltspace.Editor
             WriteWav("core_ultimate.wav", GenerateCoreUltimate());
             WriteWav("weakpoint_crit.wav", GenerateWeakpointCrit());
 
+            // v17 + v18 Orbital Sky-Drop, Pilot Jump-Pad & Hardpoint Capture Audio
+            WriteWav("jaeger_drop_boom.wav", GenerateJaegerDropBoom());
+            WriteWav("jump_pad.wav", GenerateJumpPad());
+            WriteWav("hardpoint_capture.wav", GenerateHardpointCapture());
+
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallAudioGenerator] Generated 16 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
+            Debug.Log("[IronfallAudioGenerator] Generated 19 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
         }
 
         private static void EnsureFolder(string path)
@@ -553,6 +558,81 @@ namespace IronfallAltspace.Editor
                     ? (Mathf.Sin(2f * Mathf.PI * 2349f * dt) + 0.35f * Mathf.Sin(2f * Mathf.PI * 4698f * dt)) * Mathf.Exp(-dt * 12f) * 0.85f
                     : 0f;
                 buf[i] = SoftClip((shatter + chime1 + chime2) * 1.25f);
+            }
+            return FinalizeClip(buf, 0.92f);
+        }
+
+        // 17. jaeger_drop_boom.wav — Orbital sonic boom + ground shockwave impact
+        private static float[] GenerateJaegerDropBoom()
+        {
+            int count = (int)(SampleRate * 1.75f);
+            float[] buf = new float[count];
+            var rng = new System.Random(1701);
+            float lp = 0f;
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.87f + white * 0.13f;
+
+                float sample = 0f;
+                if (t < 0.24f)
+                {
+                    float u = t / 0.24f;
+                    float f = Mathf.Lerp(1800f, 160f, u * u);
+                    phase += 2f * Mathf.PI * f / SampleRate;
+                    sample = Mathf.Sin(phase) * u * 0.35f + lp * u * u * 0.50f;
+                }
+                else
+                {
+                    float dt = t - 0.24f;
+                    float f = 105f * Mathf.Exp(-dt * 4.2f) + 22f;
+                    phase += 2f * Mathf.PI * f / SampleRate;
+                    sample = Mathf.Sin(phase) * Mathf.Exp(-dt * 2.0f) * 1.2f + lp * Mathf.Exp(-dt * 3.2f) * 0.92f;
+                }
+                buf[i] = SoftClip(sample * 1.35f);
+            }
+            return FinalizeClip(buf, 0.95f);
+        }
+
+        // 18. jump_pad.wav — Pneumatic vertical boost launch + ascending plasma sweep
+        private static float[] GenerateJumpPad()
+        {
+            int count = (int)(SampleRate * 0.50f);
+            float[] buf = new float[count];
+            var rng = new System.Random(1702);
+            float lp = 0f;
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.80f + white * 0.20f;
+
+                float f = Mathf.Lerp(210f, 1280f, Mathf.Clamp01(t / 0.35f));
+                phase += 2f * Mathf.PI * f / SampleRate;
+                float env = Mathf.Clamp01(t * 45f) * Mathf.Exp(-t * 5.2f);
+                float thump = Mathf.Sin(2f * Mathf.PI * 82f * t) * Mathf.Exp(-t * 16f) * 0.8f;
+                buf[i] = SoftClip((Mathf.Sin(phase) * 0.55f + lp * 0.55f) * env + thump);
+            }
+            return FinalizeClip(buf, 0.92f);
+        }
+
+        // 19. hardpoint_capture.wav — Triumphant 3-note tactical zone lock chime
+        private static float[] GenerateHardpointCapture()
+        {
+            int count = (int)(SampleRate * 0.65f);
+            float[] buf = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float s = BootTone(t, 0.00f, 523.25f, 0.50f)
+                        + BootTone(t, 0.11f, 659.25f, 0.55f)
+                        + BootTone(t, 0.22f, 1046.50f, 0.72f);
+                buf[i] = SoftClip(s * 1.2f);
             }
             return FinalizeClip(buf, 0.92f);
         }

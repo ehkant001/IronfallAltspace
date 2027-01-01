@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   activateReactorCore,
+  addDropMeter,
   addWeaponHeat,
+  ANTI_TITAN_BONUS_MULTIPLIER,
   applyCombatHit,
   applyDroneHit,
   applyMechDamage,
@@ -18,6 +20,7 @@ import {
   DRONE_MAX_HP,
   DRONE_RESPAWN_MS,
   ejectFromTitan,
+  endRoundToPostmatch,
   ensurePlayer,
   handleGauntletGate,
   MECH_COMBAT_POOLS,
@@ -25,6 +28,7 @@ import {
   MECH_SPECS,
   parseShotPayload,
   recordRangeShot,
+  rematchRound,
   resetRangeTargets,
   selectNextLiveRangeTarget,
   setBrand,
@@ -32,8 +36,10 @@ import {
   startRound,
   tickDashRecharge,
   tickDroneRespawns,
+  tickHardpoints,
   tickShieldRegen,
   tickWeaponHeat,
+  triggerJaegerDrop,
   WEAKPOINT_CORE_BONUS,
   WEAKPOINT_CRIT_MULTIPLIER,
 } from "../src/rules.ts";
@@ -93,6 +99,12 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "Weakpoint_Reactor_2",
       "Weakpoint_Visor_1",
       "Weakpoint_Visor_2",
+      "Hardpoint_Alpha",
+      "Hardpoint_Bravo",
+      "Hardpoint_Charlie",
+      "JaegerDropBeacon",
+      "PilotJumpPad_1",
+      "PilotJumpPad_4",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
@@ -526,6 +538,74 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(siege.overshieldGranted, 400);
     assert.equal(match.mechVitals.heavy.overshield, 400);
     assert.ok(siege.totalDamage > 0);
+  });
+
+  it("handles Pilot Anti-Titan 1.5x bonus, DropMeter buildup, and Sky-Drop calldown", () => {
+    const match = createInitialMatch("attrition", 0);
+    const p1 = ensurePlayer(match, "u1", "PilotJack", "militia");
+    startRound(match, "attrition", 1000);
+
+    // Parse Charge Rifle & Archer Rocket
+    const charge = parseShotPayload("charge_rifle", "ArmoredMechDummy_1", 0, 500, 2000, false);
+    assert.ok(charge);
+    assert.equal(charge.weaponKind, "charge_rifle");
+    assert.equal(charge.isAntiTitan, true);
+
+    const archer = parseShotPayload("archer_rocket", "ArmoredMechDummy_1", 0, 500, 2000, false);
+    assert.ok(archer);
+    assert.equal(archer.weaponKind, "archer_rocket");
+    assert.equal(archer.isAntiTitan, true);
+
+    // 1.5x Anti-Titan bonus against ArmoredMechDummy_1
+    const hit = applyWeakpointOrTargetHit(match, "u1", "ArmoredMechDummy_1", charge.damage, 2000, "charge_rifle");
+    assert.equal(hit.finalDamage, Math.round(charge.damage * ANTI_TITAN_BONUS_MULTIPLIER));
+    assert.ok(p1.dropMeter > 0);
+
+    // Sky-Drop blocked below 100%
+    assert.equal(triggerJaegerDrop(match, "medium", "u1", 2500).dropped, false);
+
+    // Reach 100% and call Sky-Drop
+    addDropMeter(p1, 100);
+    const drop = triggerJaegerDrop(match, "heavy", "u1", 3000);
+    assert.equal(drop.dropped, true);
+    assert.equal(drop.dropMeter, 0);
+    assert.equal(p1.inTitan, true);
+    assert.equal(p1.titanClass, "heavy");
+    assert.ok(match.killFeed[0].includes("[JAEGER DROP INBOUND!]"));
+  });
+
+  it("captures Hardpoints, scores King of Shatterdome, and runs full Round Lifecycle", () => {
+    const match = createInitialMatch("king_of_shatterdome", 0);
+    const p1 = ensurePlayer(match, "u1", "AlphaLead", "militia");
+    const p2 = ensurePlayer(match, "u2", "ApexLead", "apex");
+    assert.equal(match.roundPhase, "lobby");
+
+    startRound(match, "king_of_shatterdome", 1000);
+    assert.equal(match.roundPhase, "active");
+
+    // 4 seconds on Hardpoint_Alpha captures it for Militia (25/sec -> 100)
+    const captured = tickHardpoints(match, { Hardpoint_Alpha: "militia" }, 4000);
+    assert.deepEqual(captured, ["Hardpoint_Alpha"]);
+    assert.equal(match.hardpoints.Hardpoint_Alpha.owner, "militia");
+    assert.ok(match.militiaScore > 0);
+
+    // Contested pauses capture
+    tickHardpoints(match, { Hardpoint_Bravo: "contested" }, 2000);
+    assert.equal(match.hardpoints.Hardpoint_Bravo.contested, true);
+    assert.equal(match.hardpoints.Hardpoint_Bravo.owner, null);
+
+    // Transition to postmatch MVP summary -> rematch
+    p1.kills = 7;
+    p2.kills = 2;
+    const summary = endRoundToPostmatch(match);
+    assert.equal(match.roundPhase, "postmatch");
+    assert.equal(summary.winner, "militia");
+    assert.ok(summary.mvpSummary.includes("AlphaLead"));
+
+    rematchRound(match, 20000);
+    assert.equal(match.roundPhase, "active");
+    assert.equal(match.militiaScore, 0);
+    assert.equal(match.hardpoints.Hardpoint_Alpha.owner, null);
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

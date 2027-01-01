@@ -1072,6 +1072,18 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       "Weakpoint_Visor_1",
       "Weakpoint_Visor_2"
     ],
+    hardpoints: [
+      "Hardpoint_Alpha",
+      "Hardpoint_Bravo",
+      "Hardpoint_Charlie"
+    ],
+    jaegerDropBeacon: "JaegerDropBeacon",
+    pilotJumpPads: [
+      "PilotJumpPad_1",
+      "PilotJumpPad_2",
+      "PilotJumpPad_3",
+      "PilotJumpPad_4"
+    ],
     racks: {
       militia: "Rack_Militia",
       apex: "Rack_Apex"
@@ -1131,6 +1143,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   var SHIELD_REGEN_DELAY_MS = 5e3;
   var WEAKPOINT_CRIT_MULTIPLIER = 1.75;
   var WEAKPOINT_CORE_BONUS = 15;
+  var ANTI_TITAN_BONUS_MULTIPLIER = 1.5;
   var MECH_COMBAT_POOLS = {
     light: {
       maxHull: 750,
@@ -1527,10 +1540,16 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     carbine: 35,
     smg: 25,
     launcher: 120,
+    charge_rifle: 90,
+    archer_rocket: 140,
     mech_light: MECH_SPECS.strider.damagePerShot,
     mech_medium: MECH_SPECS.vanguard.damagePerShot,
     mech_heavy: MECH_SPECS.colossus.damagePerShot
   };
+  function isPilotAntiTitanWeapon(weapon) {
+    return weapon === "charge_rifle" || weapon === "archer_rocket" || weapon === "launcher";
+  }
+  __name(isPilotAntiTitanWeapon, "isPilotAntiTitanWeapon");
   var TITAN_SPECS = {
     vanguard: {
       id: "vanguard",
@@ -1591,8 +1610,126 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     tdm: { label: "TEAM DEATHMATCH", scoreLimit: 30, durationSec: 300 },
     attrition: { label: "ATTRITION", scoreLimit: 150, durationSec: 360 },
     titanBrawl: { label: "TITAN BRAWL", scoreLimit: 12, durationSec: 300 },
-    gauntlet: { label: "GAUNTLET TIME-TRIAL", scoreLimit: 1, durationSec: 120 }
+    gauntlet: { label: "GAUNTLET TIME-TRIAL", scoreLimit: 1, durationSec: 120 },
+    jaeger_brawl: { label: "JAEGER BRAWL", scoreLimit: 15, durationSec: 300 },
+    king_of_shatterdome: { label: "KING OF SHATTERDOME", scoreLimit: 200, durationSec: 360 },
+    proving_grounds: { label: "PROVING GROUNDS", scoreLimit: 999, durationSec: 600 }
   };
+  function createInitialHardpoints() {
+    return {
+      Hardpoint_Alpha: {
+        id: "Hardpoint_Alpha",
+        label: "A",
+        owner: null,
+        captureProgress: 0,
+        contested: false
+      },
+      Hardpoint_Bravo: {
+        id: "Hardpoint_Bravo",
+        label: "B",
+        owner: null,
+        captureProgress: 0,
+        contested: false
+      },
+      Hardpoint_Charlie: {
+        id: "Hardpoint_Charlie",
+        label: "C",
+        owner: null,
+        captureProgress: 0,
+        contested: false
+      }
+    };
+  }
+  __name(createInitialHardpoints, "createInitialHardpoints");
+  function addDropMeter(player, amount) {
+    player.dropMeter = Math.min(100, Math.max(0, Math.round((player.dropMeter + amount) * 10) / 10));
+    return player.dropMeter;
+  }
+  __name(addDropMeter, "addDropMeter");
+  function triggerJaegerDrop(state, weight, playerId, nowMs = 0) {
+    const spec = MECH_SPECS[MECH_CONSOLE_SPECS[weight].mechClass];
+    const player = state.players[playerId];
+    if (!player || player.dropMeter < 100) {
+      return {
+        dropped: false,
+        weight,
+        callsign: spec.callsign,
+        dropMeter: player?.dropMeter ?? 0
+      };
+    }
+    player.dropMeter = 0;
+    player.titanClass = spec.titanClass;
+    player.inTitan = false;
+    embarkTitan(player);
+    state.lastDropCall = { weight, playerId, calledAtMs: nowMs };
+    pushKillFeed(state, `[JAEGER DROP INBOUND!] ${player.name} -> ${spec.callsign}`);
+    return {
+      dropped: true,
+      weight,
+      callsign: spec.callsign,
+      dropMeter: 0
+    };
+  }
+  __name(triggerJaegerDrop, "triggerJaegerDrop");
+  function tickHardpoints(state, occupants, dtMs) {
+    if (dtMs <= 0) return [];
+    if (!state.hardpoints) {
+      state.hardpoints = createInitialHardpoints();
+    }
+    const dtSec = dtMs / 1e3;
+    const newlyCaptured = [];
+    for (const hpId of ["Hardpoint_Alpha", "Hardpoint_Bravo", "Hardpoint_Charlie"]) {
+      const hp = state.hardpoints[hpId];
+      const occ = occupants[hpId] ?? null;
+      if (occ === "contested") {
+        hp.contested = true;
+      } else {
+        hp.contested = false;
+        if (occ === "militia") {
+          hp.captureProgress = Math.min(100, hp.captureProgress + 25 * dtSec);
+          if (hp.captureProgress >= 100 && hp.owner !== "militia") {
+            hp.owner = "militia";
+            newlyCaptured.push(hpId);
+            pushKillFeed(state, `[HARDPOINT ${hp.label}] CAPTURED BY MILITIA`);
+          }
+        } else if (occ === "apex") {
+          hp.captureProgress = Math.max(-100, hp.captureProgress - 25 * dtSec);
+          if (hp.captureProgress <= -100 && hp.owner !== "apex") {
+            hp.owner = "apex";
+            newlyCaptured.push(hpId);
+            pushKillFeed(state, `[HARDPOINT ${hp.label}] CAPTURED BY APEX`);
+          }
+        }
+      }
+      if (state.mode === "king_of_shatterdome" && (state.phase === "playing" || state.roundPhase === "active") && hp.owner) {
+        const pts = Math.round(2 * dtSec * 10) / 10;
+        if (hp.owner === "militia") state.militiaScore = Math.round((state.militiaScore + pts) * 10) / 10;
+        else state.apexScore = Math.round((state.apexScore + pts) * 10) / 10;
+      }
+    }
+    evaluateWin(state);
+    return newlyCaptured;
+  }
+  __name(tickHardpoints, "tickHardpoints");
+  function endRoundToPostmatch(state) {
+    state.phase = "ended";
+    state.roundPhase = "postmatch";
+    if (state.militiaScore > state.apexScore) state.winner = "militia";
+    else if (state.apexScore > state.militiaScore) state.winner = "apex";
+    else state.winner = "draw";
+    const players = Object.values(state.players);
+    players.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+    const mvp = players[0] ?? null;
+    state.mvpUid = mvp?.uid ?? null;
+    state.mvpSummary = mvp ? `MVP: ${mvp.name} (${mvp.kills} KILLS | ${state.rangeTelemetry.totalDamage} DMG)` : `MATCH COMPLETE (${state.militiaScore} - ${state.apexScore})`;
+    pushKillFeed(state, `[POSTMATCH] ${state.mvpSummary}`);
+    return { winner: state.winner, mvpSummary: state.mvpSummary };
+  }
+  __name(endRoundToPostmatch, "endRoundToPostmatch");
+  function rematchRound(state, nowMs) {
+    return startRound(state, state.mode, nowMs);
+  }
+  __name(rematchRound, "rematchRound");
   function createInitialRangeTelemetry() {
     return {
       shotsFired: 0,
@@ -1705,23 +1842,31 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return "ArmoredMechDummy_1";
   }
   __name(resolveWeakpointTargetId, "resolveWeakpointTargetId");
-  function applyWeakpointOrTargetHit(state, attackerUid, hitName, baseDamage, nowMs) {
+  function applyWeakpointOrTargetHit(state, attackerUid, hitName, baseDamage, nowMs, weaponKind) {
     const isCrit = isWeakpointHit(hitName);
     const targetId = resolveWeakpointTargetId(hitName);
-    const finalDamage = isCrit ? Math.round(baseDamage * WEAKPOINT_CRIT_MULTIPLIER) : baseDamage;
+    const isHeavyTarget = targetId.startsWith("ArmoredMechDummy_") || targetId.startsWith("KaijuBoss_");
+    const antiTitanMult = weaponKind && isPilotAntiTitanWeapon(weaponKind) && isHeavyTarget ? ANTI_TITAN_BONUS_MULTIPLIER : 1;
+    const critMult = isCrit ? WEAKPOINT_CRIT_MULTIPLIER : 1;
+    const finalDamage = Math.round(baseDamage * critMult * antiTitanMult);
     const result = applyDroneHit(state, attackerUid, targetId, finalDamage, nowMs);
     let coreBonus = 0;
-    if (isCrit && result.hit) {
-      coreBonus = WEAKPOINT_CORE_BONUS;
+    if (result.hit) {
       const attacker = state.players[attackerUid];
-      if (attacker) {
-        attacker.coreMeter = Math.min(100, attacker.coreMeter + coreBonus);
-        pushKillFeed(state, `[CRIT] ${attacker.name} -> ${hitName} (${finalDamage} DMG)`);
+      if (attacker && !attacker.inTitan) {
+        addDropMeter(attacker, isCrit ? 20 : 12);
       }
-      if (!state.rangeTelemetry) {
-        state.rangeTelemetry = createInitialRangeTelemetry();
+      if (isCrit) {
+        coreBonus = WEAKPOINT_CORE_BONUS;
+        if (attacker) {
+          attacker.coreMeter = Math.min(100, attacker.coreMeter + coreBonus);
+          pushKillFeed(state, `[CRIT] ${attacker.name} -> ${hitName} (${finalDamage} DMG)`);
+        }
+        if (!state.rangeTelemetry) {
+          state.rangeTelemetry = createInitialRangeTelemetry();
+        }
+        state.rangeTelemetry.critsLanded += 1;
       }
-      state.rangeTelemetry.critsLanded += 1;
     }
     return { isCrit, targetId, finalDamage, coreBonus, result };
   }
@@ -1857,18 +2002,23 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       roundId: 1,
       mode,
       phase: "lobby",
+      roundPhase: "lobby",
       activeBrand: "valkyrie",
       startedAtMs: nowMs,
       durationSec: cfg.durationSec,
       scoreLimit: cfg.scoreLimit,
       militiaScore: 0,
       apexScore: 0,
+      mvpUid: null,
+      mvpSummary: null,
+      lastDropCall: null,
       gauntletStartedAtMs: null,
       gauntletTargetsLeft: mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0,
       bestGauntletSec: null,
       winner: null,
       players: {},
       drones: createInitialDrones(),
+      hardpoints: createInitialHardpoints(),
       mechDash: createInitialMechDash(),
       mechVitals: createInitialMechVitals(),
       rangeTelemetry: createInitialRangeTelemetry(),
@@ -1951,7 +2101,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       shield: 0,
       inTitan: false,
       doomed: false,
-      titanMeter: state.mode === "titanBrawl" ? 100 : 35,
+      titanMeter: state.mode === "titanBrawl" || state.mode === "jaeger_brawl" ? 100 : 35,
+      dropMeter: 0,
       coreMeter: 0,
       kills: 0,
       deaths: 0,
@@ -1966,15 +2117,19 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     state.roundId += 1;
     state.mode = mode;
     state.phase = "playing";
+    state.roundPhase = "active";
     state.startedAtMs = nowMs;
     state.durationSec = cfg.durationSec;
     state.scoreLimit = cfg.scoreLimit;
     state.militiaScore = 0;
     state.apexScore = 0;
+    state.mvpUid = null;
+    state.mvpSummary = null;
     state.gauntletStartedAtMs = mode === "gauntlet" ? nowMs : null;
     state.gauntletTargetsLeft = mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0;
     state.winner = null;
     state.drones = createInitialDrones();
+    state.hardpoints = createInitialHardpoints();
     state.mechDash = createInitialMechDash();
     state.mechVitals = createInitialMechVitals();
     state.rangeTelemetry = createInitialRangeTelemetry();
@@ -1984,7 +2139,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       p.deaths = 0;
       p.doomed = false;
       p.coreMeter = 0;
-      if (mode === "titanBrawl") {
+      p.dropMeter = 0;
+      if (mode === "titanBrawl" || mode === "jaeger_brawl") {
         embarkTitan(p);
       } else {
         p.inTitan = false;
@@ -2046,6 +2202,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     let weapon = "carbine";
     if (rawWeapon === "smg") weapon = "smg";
     else if (rawWeapon === "launcher" || rawWeapon === "antititan") weapon = "launcher";
+    else if (rawWeapon === "charge_rifle" || rawWeapon === "chargerifle") weapon = "charge_rifle";
+    else if (rawWeapon === "archer_rocket" || rawWeapon === "archer") weapon = "archer_rocket";
     else if (rawWeapon === "mech_light" || rawWeapon === "strider" || rawWeapon === "scattergun") {
       weapon = "mech_light";
     } else if (rawWeapon === "mech_medium" || rawWeapon === "vanguard" || rawWeapon === "autocannon") {
@@ -2056,7 +2214,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     const cleanHit = typeof hitName === "string" ? hitName.trim() : "";
     const antiTitanFlag = typeof isAntiTitan === "boolean" ? isAntiTitan : typeof isAntiTitan === "number" ? isAntiTitan !== 0 : typeof isAntiTitan === "string" ? isAntiTitan.trim().toLowerCase() === "true" || isAntiTitan.trim() === "1" : false;
     const isMechWeapon = weapon === "mech_light" || weapon === "mech_medium" || weapon === "mech_heavy";
-    const antiTitan = antiTitanFlag || weapon === "launcher" || isMechWeapon;
+    const antiTitan = antiTitanFlag || isPilotAntiTitanWeapon(weapon) || isMechWeapon;
     return {
       weaponKind: weapon,
       hitName: cleanHit,
@@ -2231,13 +2389,9 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   }
   __name(completeGauntlet, "completeGauntlet");
   function evaluateWin(state) {
-    if (state.phase !== "playing" || state.mode === "gauntlet") return;
-    if (state.militiaScore >= state.scoreLimit) {
-      state.phase = "ended";
-      state.winner = "militia";
-    } else if (state.apexScore >= state.scoreLimit) {
-      state.phase = "ended";
-      state.winner = "apex";
+    if (state.phase !== "playing" || state.mode === "gauntlet" || state.mode === "proving_grounds") return;
+    if (state.militiaScore >= state.scoreLimit || state.apexScore >= state.scoreLimit) {
+      endRoundToPostmatch(state);
     }
   }
   __name(evaluateWin, "evaluateWin");
@@ -3043,13 +3197,18 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   var MODE_LABELS = {
     attrition: "ATTRITION",
     tdm: "TDM",
-    titanBrawl: "TITAN BRAWL",
-    gauntlet: "GAUNTLET"
+    titanBrawl: "JAEGER BRAWL",
+    gauntlet: "GAUNTLET",
+    jaeger_brawl: "JAEGER BRAWL",
+    king_of_shatterdome: "SHATTERDOME",
+    proving_grounds: "PROVING"
   };
   var LABEL_TO_MODE = {
     ATTRITION: "attrition",
     TDM: "tdm",
-    "TITAN BRAWL": "titanBrawl",
+    "JAEGER BRAWL": "jaeger_brawl",
+    SHATTERDOME: "king_of_shatterdome",
+    PROVING: "proving_grounds",
     GAUNTLET: "gauntlet"
   };
   var TEAM_LABELS = {
@@ -3071,10 +3230,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     "IFH-03 COLOSSUS": "heavy"
   };
   var MODE_CHOICES = [
+    { name: "JAEGER BRAWL", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked },
     { name: "ATTRITION", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
-    { name: "TDM", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
-    { name: "TITAN BRAWL", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked },
-    { name: "GAUNTLET", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked }
+    { name: "SHATTERDOME", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "PROVING", colour: "#28E5C0", pale: FOUNDRY_PALETTE.unpicked }
   ];
   var TEAM_CHOICES = [
     { name: "MILITIA", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
@@ -3101,13 +3260,15 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     const meter = player ? player.inTitan ? player.coreMeter : player.titanMeter : 0;
     const phaseLabel = match2.phase === "playing" ? "LIVE" : match2.phase === "ended" ? "COMPLETE" : "PROVING GROUNDS";
     const titanButtonLabel = player?.inTitan ? `EJECT ${mech.label}` : meter >= 100 ? `CALL TITANFALL (${mech.label})` : `CALL TITANFALL (${Math.round(meter)}%)`;
+    const dropPct = Math.round(player?.dropMeter ?? 0);
+    const skyDropLabel = dropPct >= 100 ? `CALL JAEGER SKY-DROP (${mech.label} READY!)` : `JAEGER SKY-DROP METER (${dropPct}%)`;
     return {
       lines: {
         title: "IRONFALL // MECH PROVING GROUNDS",
         modeHeader: `GAME MODE: ${MODE_CONFIG[match2.mode].label}`,
         teamHeader: `FACTION: ${TEAM_LABELS[team]}`,
         titanHeader: `CHASSIS: ${mech.callsign} [${mech.weightClass}] — ${mech.primaryWeapon}`,
-        meterLabel: player?.inTitan ? `${mech.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%` : `TITANFALL METER: ${Math.round(meter)}%`
+        meterLabel: player?.inTitan ? `${mech.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%` : `TITANFALL: ${Math.round(meter)}%  |  SKY-DROP: ${dropPct}%`
       },
       badges: {
         modeHeader: {
@@ -3129,7 +3290,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       buttons: {
         cycleBrand: `CYCLE BRAND LIVERY (${brand.label} [${brand.code}])`,
         resetTargets: "RESET RANGE TARGETS",
-        startMatch: match2.phase === "playing" ? "RESTART MATCH" : "START MATCH",
+        skyDrop: skyDropLabel,
+        startMatch: match2.phase === "playing" ? "RESTART MATCH" : match2.roundPhase === "postmatch" ? "REMATCH" : "START MATCH",
         titanAction: titanButtonLabel
       }
     };
@@ -3162,7 +3324,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     }
     const mechSpecLine = `${mech.callsign} [${mech.weightClass}]  |  ${mech.topSpeedMps.toFixed(1)} m/s  |  ${mech.turnRateDegPerSec} deg/s  |  TIME: ${formatTimer(remainingSec)}  |  TARGETS: ${aliveTargets}/${totalTargets}`;
     const telemetryLine = `SHOTS: ${tel?.shotsFired ?? 0}  |  HITS: ${tel?.hitsLanded ?? 0} (${(tel?.accuracyPct ?? 0).toFixed(1)}%)  |  CRITS: ${tel?.critsLanded ?? 0}  |  DMG: ${tel?.totalDamage ?? 0} (${(tel?.dps ?? 0).toFixed(1)} DPS)  |  KILLS: ${tel?.targetsDestroyed ?? 0}`;
-    const bestText = match2.bestGauntletSec !== null ? `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: ${match2.bestGauntletSec.toFixed(2)}s` : `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: --`;
+    const hpSummary = match2.hardpoints ? ["Hardpoint_Alpha", "Hardpoint_Bravo", "Hardpoint_Charlie"].map((id) => {
+      const hp = match2.hardpoints[id];
+      const tag = hp.owner === "militia" ? "MIL" : hp.owner === "apex" ? "APX" : "-";
+      return `${hp.label}:${tag}`;
+    }).join(" ") : "A:- B:- C:-";
+    const bestText = match2.roundPhase === "postmatch" && match2.mvpSummary ? `BRAND: ${brand.label} (${brand.code})  |  ${match2.mvpSummary}` : match2.bestGauntletSec !== null ? `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  BEST: ${match2.bestGauntletSec.toFixed(2)}s` : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]`;
     const statusBadge = match2.winner === "militia" ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan } : match2.winner === "apex" ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange } : match2.phase === "playing" ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold } : { words: brand.shortLabel, colour: brand.accentHex };
     const feed = match2.killFeed.slice(0, 4);
     return {
@@ -3239,6 +3406,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         { kind: "spacer" },
         { kind: "button", key: "cycleBrand", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCycleBrand(), "press") },
         { kind: "button", key: "resetTargets", size: "md", press: /* @__PURE__ */ __name(() => handlers.onResetTargets(), "press") },
+        { kind: "button", key: "skyDrop", size: "md", press: /* @__PURE__ */ __name(() => handlers.onSkyDrop(), "press") },
         { kind: "button", key: "startMatch", size: "lg", press: /* @__PURE__ */ __name(() => handlers.onStartMatch(), "press") },
         { kind: "button", key: "titanAction", size: "lg", press: /* @__PURE__ */ __name(() => handlers.onTitanAction(), "press") }
       ];
@@ -3284,7 +3452,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
 
   // src/main.ts
   var STATE_PATH = "ironfall.match";
-  var MODES = ["attrition", "tdm", "titanBrawl", "gauntlet"];
+  var MODES = ["jaeger_brawl", "attrition", "king_of_shatterdome", "proving_grounds"];
   var TITANS = ["striker", "vanguard", "heavy"];
   var TRACER_DURATION_MS = 250;
   var BLAST_DURATION_MS = 600;
@@ -3336,6 +3504,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     }
     if (!parsed.mechVitals) {
       parsed.mechVitals = createInitialMechVitals();
+    }
+    if (!parsed.hardpoints) {
+      parsed.hardpoints = createInitialHardpoints();
+    }
+    if (!parsed.roundPhase) {
+      parsed.roundPhase = parsed.phase === "playing" ? "active" : parsed.phase === "ended" ? "postmatch" : "lobby";
     }
     if (!isValidBrandId(parsed.activeBrand)) {
       parsed.activeBrand = "valkyrie";
@@ -3416,6 +3590,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       queueSceneWork(syncSceneVisuals);
     }
     __name(persistMatch, "persistMatch");
+    const activeHardpoints = /* @__PURE__ */ new Set();
     boards = await createArenaBoards(scene, {
       onSelectMode: /* @__PURE__ */ __name((mode) => {
         match.mode = mode;
@@ -3441,8 +3616,17 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         resetRangeTargets(match);
         void persistMatch();
       }, "onResetTargets"),
+      onSkyDrop: /* @__PURE__ */ __name(() => {
+        const p = ensurePlayer(match, meUid, meName);
+        const weight = p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+        void api.triggerJaegerDrop(weight);
+      }, "onSkyDrop"),
       onStartMatch: /* @__PURE__ */ __name(() => {
-        startRound(match, match.mode, Date.now());
+        if (match.roundPhase === "postmatch") {
+          rematchRound(match, Date.now());
+        } else {
+          startRound(match, match.mode, Date.now());
+        }
         void persistMatch();
       }, "onStartMatch"),
       onTitanAction: /* @__PURE__ */ __name(() => {
@@ -3463,8 +3647,21 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       tickDashRecharge(match, now);
       tickShieldRegen(match, now, DRONE_TICK_MS);
       tickWeaponHeat(match, now, DRONE_TICK_MS);
+      let hardpointChanged = false;
+      if (activeHardpoints.size > 0) {
+        const p = ensurePlayer(match, meUid, meName);
+        const occupants = {};
+        for (const hpId of activeHardpoints) {
+          occupants[hpId] = p.team;
+        }
+        const captured = tickHardpoints(match, occupants, DRONE_TICK_MS);
+        if (captured.length > 0) {
+          addDropMeter(p, 25 * captured.length);
+          hardpointChanged = true;
+        }
+      }
       const respawned = tickDroneRespawns(match, now);
-      if (respawned.length > 0) {
+      if (respawned.length > 0 || hardpointChanged) {
         void persistMatch();
       } else if (match.phase === "playing") {
         queueSceneWork(() => {
@@ -3547,7 +3744,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
             meUid,
             payload.hitName,
             payload.damage,
-            now
+            now,
+            payload.weaponKind
           );
           recordRangeShot(
             match,
@@ -3584,9 +3782,42 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
           return { kind: "player", payload, result: res };
         }
         recordRangeShot(match, false, 0, false, now);
+        const shooter = ensurePlayer(match, meUid, meName);
+        if (!shooter.inTitan) addDropMeter(shooter, 4);
         await persistMatch();
         return { kind: "world", payload, result: null };
       }, "onShot"),
+      triggerJaegerDrop: /* @__PURE__ */ __name(async (weight = "medium") => {
+        const res = triggerJaegerDrop(match, weight, meUid, Date.now());
+        if (!res.dropped) {
+          await scene.ShowToast?.(`JAEGER SKY-DROP CHARGING (${Math.round(res.dropMeter)}% / 100%)`).catch(() => void 0);
+          return res;
+        }
+        for (let i = 0; i < 6; i++) {
+          const angle = i / 6 * Math.PI * 2;
+          const pt = { x: Math.cos(angle) * 9, y: 1.5 + i * 2.5, z: -48 + Math.sin(angle) * 9 };
+          tracers.burstAt(pt);
+          blasts.burstAt(pt);
+        }
+        await persistMatch();
+        await scene.ShowToast?.(`[JAEGER DROP INBOUND!] ${res.callsign} READY`).catch(() => void 0);
+        return res;
+      }, "triggerJaegerDrop"),
+      onJumpPad: /* @__PURE__ */ __name(async (padId) => {
+        await scene.AddPlayerForce?.(new BS.Vector3(0, 22, 0), BS.ForceMode.VelocityChange).catch(() => void 0);
+        await scene.ShowToast?.(`JUMP-PAD LAUNCH (${padId})`).catch(() => void 0);
+        return { padId, launched: true };
+      }, "onJumpPad"),
+      onHardpointEvent: /* @__PURE__ */ __name(async (hpId, eventKind) => {
+        if (eventKind === "enter") activeHardpoints.add(hpId);
+        else activeHardpoints.delete(hpId);
+        return { hpId, eventKind, activeCount: activeHardpoints.size };
+      }, "onHardpointEvent"),
+      rematch: /* @__PURE__ */ __name(async () => {
+        rematchRound(match, Date.now());
+        await persistMatch();
+        return match;
+      }, "rematch"),
       onGauntletGate: /* @__PURE__ */ __name(async (gate) => {
         const res = handleGauntletGate(match, gate, Date.now());
         if (res.action === "finished" && res.finalSec !== null) {
@@ -3760,6 +3991,39 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         })
       )
     );
+    const dropBeacon = await scene.Find(SCENE_IDS.jaegerDropBeacon);
+    if (dropBeacon) {
+      dropBeacon.On("click", () => {
+        const p = ensurePlayer(match, meUid, meName);
+        const weight = p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+        void api.triggerJaegerDrop(weight);
+      });
+    }
+    await Promise.all([
+      ...SCENE_IDS.pilotJumpPads.map(async (padId) => {
+        const pad = await scene.Find(padId);
+        if (!pad) return;
+        pad.On("trigger-enter", (ev) => {
+          if (ev.detail?.user && !ev.detail.user.isLocal) return;
+          void api.onJumpPad(padId);
+        });
+        pad.On("click", () => {
+          void api.onJumpPad(padId);
+        });
+      }),
+      ...SCENE_IDS.hardpoints.map(async (hpId) => {
+        const hpObj = await scene.Find(hpId);
+        if (!hpObj) return;
+        hpObj.On("trigger-enter", (ev) => {
+          if (ev.detail?.user && !ev.detail.user.isLocal) return;
+          void api.onHardpointEvent(hpId, "enter");
+        });
+        hpObj.On("trigger-exit", (ev) => {
+          if (ev.detail?.user && !ev.detail.user.isLocal) return;
+          void api.onHardpointEvent(hpId, "exit");
+        });
+      })
+    ]);
     globalThis.__IRONFALL__ = api;
     queueSceneWork(syncSceneVisuals);
     console.info(

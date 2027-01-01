@@ -222,6 +222,28 @@ namespace IronfallAltspace.Editor
             BuildTargetDrones(arena.transform, matDrone, matOrangeGlow);
 
             // =========================================================================
+            // 4b. v17 + v18 HARDPOINT CAPTURE ZONES (A/B/C), SKY-DROP BEACON & PILOT JUMP-PADS
+            // =========================================================================
+            var tacticsRoot = new GameObject("ShatterdomeTacticalObjectives");
+            tacticsRoot.transform.SetParent(arena.transform, false);
+
+            // 3 Flush Illuminated Hardpoint Capture Zones (clear for 26m Jaegers to stride right over!)
+            BuildHardpointZone(tacticsRoot.transform, "Hardpoint_Alpha", new Vector3(-18f, 0f, -26f), "HARDPOINT A", matSteel, matCyanGlow);
+            BuildHardpointZone(tacticsRoot.transform, "Hardpoint_Bravo", new Vector3(12f, 0f, 0f), "HARDPOINT B", matSteel, matAmberGlow);
+            BuildHardpointZone(tacticsRoot.transform, "Hardpoint_Charlie", new Vector3(-18f, 0f, 26f), "HARDPOINT C", matSteel, matOrangeGlow);
+
+            // Orbital Jaeger Sky-Drop Beacon Pad on Center-South Apron
+            BuildJaegerDropBeacon(tacticsRoot.transform, new Vector3(0f, 0f, -52f), matSteel, matCyanGlow, matAmberGlow);
+
+            // 4 Glowing Cyan Pilot Vertical Jump-Pads (launches Pilots up to Y=17.5m Conn-Pod Catwalk & flanks!)
+            var jumpPadGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.PilotJumpPadPath);
+            var jumpPadClip = LoadAudio("jump_pad.wav") ?? LoadAudio("embark.wav");
+            BuildPilotJumpPad(tacticsRoot.transform, "PilotJumpPad_1", new Vector3(-42f, 0.08f, -56f), matSteel, matCyanGlow, jumpPadGraph, jumpPadClip);
+            BuildPilotJumpPad(tacticsRoot.transform, "PilotJumpPad_2", new Vector3(-42f, 0.08f, 56f), matSteel, matCyanGlow, jumpPadGraph, jumpPadClip);
+            BuildPilotJumpPad(tacticsRoot.transform, "PilotJumpPad_3", new Vector3(84f, 0.08f, -46f), matSteel, matCyanGlow, jumpPadGraph, jumpPadClip);
+            BuildPilotJumpPad(tacticsRoot.transform, "PilotJumpPad_4", new Vector3(0f, 0.08f, 72f), matSteel, matCyanGlow, jumpPadGraph, jumpPadClip);
+
+            // =========================================================================
             // 5. PERIMETER ARMORED BUNKERS, EAST OBSERVATION CATWALK & NORTH PILOT GAUNTLET (Z=+88)
             // =========================================================================
             var bunkersRoot = new GameObject("ArmoredCombatBunkers");
@@ -641,15 +663,119 @@ namespace IronfallAltspace.Editor
             rack.transform.SetPositionAndRotation(pos, rot);
             rack.AddComponent<BSObjectId>();
 
-            MakeBox(rack.transform, "RackBase", new Vector3(0f, 0.42f, 0f), new Vector3(3.4f, 0.84f, 0.9f), rackMat, true);
-            MakeBox(rack.transform, "RackBackboard", new Vector3(0f, 1.35f, -0.35f), new Vector3(3.4f, 1.1f, 0.16f), rackMat, true);
-            MakeBox(rack.transform, "RackHeaderTrim", new Vector3(0f, 1.92f, -0.35f), new Vector3(3.4f, 0.1f, 0.2f), accentMat, false);
+            MakeBox(rack.transform, "RackBase", new Vector3(0f, 0.42f, 0f), new Vector3(4.8f, 0.84f, 0.9f), rackMat, true);
+            MakeBox(rack.transform, "RackBackboard", new Vector3(0f, 1.35f, -0.35f), new Vector3(4.8f, 1.1f, 0.16f), rackMat, true);
+            MakeBox(rack.transform, "RackHeaderTrim", new Vector3(0f, 1.92f, -0.35f), new Vector3(4.8f, 0.1f, 0.2f), accentMat, false);
 
-            // Waist-height (Y=0.95m) ergonomic VR grab placement!
-            BuildWeaponSpawner(rack.transform, $"{rackName}_Carbine", new Vector3(-0.85f, 0.95f, 0.05f),
+            // Waist-height (Y=0.95m) ergonomic VR grab placement: R-201 Carbine + Charge Rifle + Archer Anti-Titan Rocket!
+            BuildWeaponSpawner(rack.transform, $"{rackName}_Carbine", new Vector3(-1.55f, 0.95f, 0.05f),
                 "Weapon_R201_Carbine.asset", new Vector3(0.08f, 0.22f, 0.68f), weaponMat, accentMat, "carbine", "false", 0.12f, weaponGraph, carbineClip);
-            BuildWeaponSpawner(rack.transform, $"{rackName}_Launcher", new Vector3(0.85f, 0.95f, 0.05f),
-                "Weapon_MGL4_Launcher.asset", new Vector3(0.14f, 0.26f, 0.78f), weaponMat, launcherAccentMat, "launcher", "true", 0.55f, weaponGraph, launcherClip);
+            BuildWeaponSpawner(rack.transform, $"{rackName}_ChargeRifle", new Vector3(0.00f, 0.95f, 0.05f),
+                "Weapon_R201_Carbine.asset", new Vector3(0.11f, 0.24f, 0.76f), weaponMat, accentMat, "charge_rifle", "true", 0.65f, weaponGraph, launcherClip);
+            BuildWeaponSpawner(rack.transform, $"{rackName}_Launcher", new Vector3(1.55f, 0.95f, 0.05f),
+                "Weapon_MGL4_Launcher.asset", new Vector3(0.14f, 0.26f, 0.78f), weaponMat, launcherAccentMat, "archer_rocket", "true", 0.55f, weaponGraph, launcherClip);
+        }
+
+        private static void BuildHardpointZone(Transform parent, string name, Vector3 pos, string label, Material frameMat, Material glowMat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.center = new Vector3(0f, 4f, 0f);
+            col.size = new Vector3(12f, 8f, 12f);
+
+            // Flush octagonal capture ring on deck (zero snagging for 26m Jaegers!)
+            var pad = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pad.name = "CaptureDeckRing";
+            pad.transform.SetParent(root.transform, false);
+            pad.transform.localPosition = new Vector3(0f, 0.07f, 0f);
+            pad.transform.localScale = new Vector3(11.5f, 0.05f, 11.5f);
+            pad.GetComponent<MeshRenderer>().sharedMaterial = frameMat;
+            Object.DestroyImmediate(pad.GetComponent<Collider>());
+            pad.isStatic = true;
+
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = i * 90f;
+                Vector3 off = Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0.12f, 5.7f);
+                var bar = MakeBox(root.transform, $"ZoneTrim_{i}", off, new Vector3(4.8f, 0.08f, 0.28f), glowMat, false);
+                bar.transform.localRotation = Quaternion.Euler(0f, angle, 0f);
+            }
+
+            // Thin glowing vertical holo-beam + overhead floating A/B/C label
+            MakeBox(root.transform, "BeaconBeam", new Vector3(0f, 8.5f, 0f), new Vector3(0.22f, 17f, 0.22f), glowMat, false);
+            BuildOverheadSign(root.transform, $"{name}_Label", new Vector3(0f, 17.8f, 0f), Quaternion.identity, label, 7.2f, frameMat, glowMat, 1.8f, 6.2f);
+        }
+
+        private static void BuildJaegerDropBeacon(Transform parent, Vector3 pos, Material frameMat, Material cyanGlow, Material amberGlow)
+        {
+            var root = new GameObject("JaegerDropBeacon");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 1.2f, 0f);
+            col.size = new Vector3(6.5f, 2.4f, 6.5f);
+
+            var pad = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pad.name = "OrbitalDropPad";
+            pad.transform.SetParent(root.transform, false);
+            pad.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            pad.transform.localScale = new Vector3(13.5f, 0.06f, 13.5f);
+            pad.GetComponent<MeshRenderer>().sharedMaterial = frameMat;
+            Object.DestroyImmediate(pad.GetComponent<Collider>());
+            pad.isStatic = true;
+
+            MakeBox(root.transform, "DropRingN", new Vector3(0f, 0.14f, 6.6f), new Vector3(6.2f, 0.10f, 0.35f), amberGlow, false);
+            MakeBox(root.transform, "DropRingS", new Vector3(0f, 0.14f, -6.6f), new Vector3(6.2f, 0.10f, 0.35f), amberGlow, false);
+            MakeBox(root.transform, "DropRingE", new Vector3(6.6f, 0.14f, 0f), new Vector3(0.35f, 0.10f, 6.2f), cyanGlow, false);
+            MakeBox(root.transform, "DropRingW", new Vector3(-6.6f, 0.14f, 0f), new Vector3(0.35f, 0.10f, 6.2f), cyanGlow, false);
+
+            // Tall glowing vertical orbital sky-beam
+            MakeBox(root.transform, "OrbitalSkyBeam", new Vector3(0f, 24f, 0f), new Vector3(0.38f, 48f, 0.38f), cyanGlow, false);
+            BuildOverheadSign(root.transform, "DropZoneSign", new Vector3(0f, 4.2f, -6.6f), Quaternion.identity, "[ ORBITAL JAEGER DROP ZONE ]", 9.6f, frameMat, amberGlow, 1.5f, 4.8f);
+        }
+
+        private static void BuildPilotJumpPad(Transform parent, string name, Vector3 pos, Material frameMat, Material glowMat, ScriptGraphAsset padGraph, AudioClip padClip)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.center = new Vector3(0f, 1.0f, 0f);
+            col.size = new Vector3(3.4f, 2.0f, 3.4f);
+
+            MakeBox(root.transform, "PadBase", new Vector3(0f, 0.10f, 0f), new Vector3(3.2f, 0.20f, 3.2f), frameMat, true);
+            MakeBox(root.transform, "PadCoreGlow", new Vector3(0f, 0.22f, 0f), new Vector3(2.4f, 0.08f, 2.4f), glowMat, false);
+            MakeBox(root.transform, "ChevronL", new Vector3(-1.35f, 1.2f, 0f), new Vector3(0.14f, 2.2f, 0.14f), glowMat, false);
+            MakeBox(root.transform, "ChevronR", new Vector3(1.35f, 1.2f, 0f), new Vector3(0.14f, 2.2f, 0.14f), glowMat, false);
+
+            var src = root.AddComponent<AudioSource>();
+            src.clip = padClip;
+            src.playOnAwake = false;
+            src.spatialBlend = 1f;
+            src.minDistance = 4f;
+            src.maxDistance = 60f;
+            src.volume = 0.85f;
+
+            var vars = root.AddComponent<Variables>();
+            vars.declarations.Set("padName", name);
+
+            if (padGraph != null)
+            {
+                var sm = root.AddComponent<ScriptMachine>();
+                sm.nest.SwitchToMacro(padGraph);
+            }
         }
 
         private static void BuildWeaponSpawner(
@@ -1059,34 +1185,20 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1 (v16): EXACT FIRST-PERSON CONN-POD 2.0 POV from ~19m high inside VANGUARD (23m)
-            // showing the 5-button Tactical Row with center [ REACTOR CORE ], angled Left HULL/SHIELD/HEAT wing,
-            // Right TACTICAL RADAR SCOPE wing, open center Visor Targeting Reticle, and 22m Crimson Jaegers!
-            var vanguardSeat = GameObject.Find("FrontierFoundryArena/WestJaegerHangar/Mech_Medium_Vanguard/CockpitSeat");
-            if (vanguardSeat != null)
-            {
-                Vector3 eyePos = vanguardSeat.transform.position + vanguardSeat.transform.TransformDirection(new Vector3(0f, 0.08f, -0.05f));
-                Vector3 lookTarget = eyePos + vanguardSeat.transform.forward * 60f + new Vector3(0f, -4.5f, 0f);
-                CaptureOffscreenShot(
-                    eyePos,
-                    lookTarget,
-                    78f,
-                    @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\cockpit_v16_hud.png");
-            }
-
-            // Shot 2 (v16): Close-up of the 22m Crimson Enemy Jaeger Dummies showing glowing gold Weakpoint_Reactor & Weakpoint_Visor target-lock brackets!
+            // Shot 1 (Wave 1 v18): Elevated 3/4 Grand Shatterdome tactical view showing Hardpoint_Alpha/Bravo/Charlie,
+            // JaegerDropBeacon orbital sky-beam, PilotJumpPad_1..4, towering 20m-26m Jaegers, and 22m Crimson Dummies!
             CaptureOffscreenShot(
-                new Vector3(44f, 14.5f, -6f),
-                new Vector3(74f, 15.5f, -18f),
-                58f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\weakpoint_targets_v16.png");
+                new Vector3(36f, 44f, -92f),
+                new Vector3(-12f, 8f, 0f),
+                62f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\wave1_v18_arena.png");
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] v15+v16 Conn-Pod 2.0 & Core Combat Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] Wave 1 (v17+v18) Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)

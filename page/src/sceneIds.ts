@@ -50,6 +50,18 @@ export const SCENE_IDS = {
     "Weakpoint_Visor_1",
     "Weakpoint_Visor_2",
   ],
+  hardpoints: [
+    "Hardpoint_Alpha",
+    "Hardpoint_Bravo",
+    "Hardpoint_Charlie",
+  ],
+  jaegerDropBeacon: "JaegerDropBeacon",
+  pilotJumpPads: [
+    "PilotJumpPad_1",
+    "PilotJumpPad_2",
+    "PilotJumpPad_3",
+    "PilotJumpPad_4",
+  ],
   racks: {
     militia: "Rack_Militia",
     apex: "Rack_Apex",
@@ -136,6 +148,9 @@ export function listRegisteredSceneIds(): string[] {
     SCENE_IDS.mechConsoles.heavy.boost,
     SCENE_IDS.mechConsoles.heavy.eject,
     ...SCENE_IDS.weakpoints,
+    ...SCENE_IDS.hardpoints,
+    SCENE_IDS.jaegerDropBeacon,
+    ...SCENE_IDS.pilotJumpPads,
     SCENE_IDS.racks.militia,
     SCENE_IDS.racks.apex,
     ...SCENE_IDS.targetDrones,
