@@ -311,6 +311,14 @@ namespace IronfallAltspace.Editor
             // v31 3D Holographic Battlefield Command Table at Spawn Arrival Plaza (waist height Y=1.05m -> zero blocked sightlines!)
             BuildHoloMapTable(arrival.transform, new Vector3(0f, 0f, -74f), matSteel, matHull, matCyanGlow, matAmberGlow, matOrangeGlow);
 
+            // v34–v37 Chapter 3 Pilot Grapple Nodes, Tactical Gadget Station & Dynamic Weather Searchlight Rig!
+            BuildGrappleNode(tacticsRoot.transform, "GrappleNode_1", new Vector3(-48f, 22.0f, -30f), matSteel, matCyanGlow);
+            BuildGrappleNode(tacticsRoot.transform, "GrappleNode_2", new Vector3(-48f, 22.0f, 30f), matSteel, matCyanGlow);
+            BuildGrappleNode(tacticsRoot.transform, "GrappleNode_3", new Vector3(24f, 31.5f, -24f), matSteel, matCyanGlow);
+            BuildGrappleNode(tacticsRoot.transform, "GrappleNode_4", new Vector3(54f, 24.0f, 16f), matSteel, matCyanGlow);
+            BuildPilotGadgetStation(arrival.transform, new Vector3(-25.5f, 0f, -69f), Quaternion.Euler(0f, 44f, 0f), matSteel, matHull, matCyanGlow, matAmberGlow);
+            BuildWeatherMonsoonRig(arena.transform, matSteel, matCyanGlow, matAmberGlow);
+
             // =========================================================================
             // 5. PERIMETER ARMORED BUNKERS, EAST OBSERVATION CATWALK & NORTH PILOT GAUNTLET (Z=+88)
             // =========================================================================
@@ -1047,6 +1055,81 @@ namespace IronfallAltspace.Editor
             tmp.rectTransform.sizeDelta = new Vector2(3.6f, 0.36f);
         }
 
+        private static void BuildGrappleNode(Transform parent, string name, Vector3 pos, Material steelMat, Material cyanGlow)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.size = new Vector3(3.6f, 3.6f, 3.6f);
+
+            MakeBox(root.transform, "AnchorCore", Vector3.zero, new Vector3(1.6f, 1.6f, 1.6f), steelMat, false);
+            MakeBox(root.transform, "AnchorGlowH", Vector3.zero, new Vector3(2.8f, 0.35f, 2.8f), cyanGlow, false);
+            MakeBox(root.transform, "AnchorGlowV", Vector3.zero, new Vector3(0.35f, 2.8f, 0.35f), cyanGlow, false);
+        }
+
+        private static void BuildPilotGadgetStation(Transform parent, Vector3 pos, Quaternion rot, Material steelMat, Material hullMat, Material cyanGlow, Material amberGlow)
+        {
+            var root = new GameObject("PilotGadget_Station");
+            root.transform.SetParent(parent, false);
+            root.transform.SetPositionAndRotation(pos, rot);
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 1.4f, 0f);
+            col.size = new Vector3(4.2f, 2.8f, 2.0f);
+
+            var glassMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_SpectatorGlass.mat") ?? cyanGlow;
+            MakeBox(root.transform, "GadgetPedestal", new Vector3(0f, 0.45f, 0f), new Vector3(4.0f, 0.90f, 1.3f), hullMat, true);
+            // Glowing A-Wall Hardlight Shield emitter on left
+            MakeBox(root.transform, "AWallEmitter", new Vector3(-1.1f, 1.05f, 0f), new Vector3(1.4f, 0.25f, 0.45f), steelMat, false);
+            MakeBox(root.transform, "AWallShield", new Vector3(-1.1f, 2.05f, 0.12f), new Vector3(1.55f, 1.75f, 0.08f), glassMat, false);
+            MakeBox(root.transform, "AWallTopGlow", new Vector3(-1.1f, 2.95f, 0.12f), new Vector3(1.60f, 0.10f, 0.12f), cyanGlow, false);
+            // Compact Anti-Titan Sentry Turret prop on right
+            MakeBox(root.transform, "TurretTripod", new Vector3(1.1f, 1.25f, 0f), new Vector3(0.55f, 0.70f, 0.55f), steelMat, false);
+            MakeBox(root.transform, "TurretHead", new Vector3(1.1f, 1.75f, 0.15f), new Vector3(0.65f, 0.42f, 1.05f), hullMat, false);
+            MakeBox(root.transform, "TurretOptic", new Vector3(1.1f, 1.80f, 0.70f), new Vector3(0.24f, 0.18f, 0.12f), amberGlow, false);
+            BuildOverheadSign(root.transform, "Sign_PilotGadgets", new Vector3(0f, 3.85f, 0f), Quaternion.identity, "[ PILOT TACTICAL GADGETS ]", 5.8f, hullMat, cyanGlow, 1.1f, 3.4f);
+        }
+
+        private static void BuildWeatherMonsoonRig(Transform parent, Material steelMat, Material cyanGlow, Material amberGlow)
+        {
+            var root = new GameObject("Weather_MonsoonRig");
+            root.transform.SetParent(parent, false);
+            root.AddComponent<BSObjectId>();
+
+            var glassMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_SpectatorGlass.mat") ?? cyanGlow;
+            // 4 Dramatic Shatterdome Overhead Searchlight Beams anchored to the 34m crane gantries!
+            var beams = new (Vector3 pos, Vector3 euler)[]
+            {
+                (new Vector3(-36f, 20f, -24f), new Vector3(14f, 0f, -18f)),
+                (new Vector3(36f, 20f, -24f),  new Vector3(14f, 0f, 18f)),
+                (new Vector3(-36f, 20f, 36f),  new Vector3(-14f, 0f, -18f)),
+                (new Vector3(36f, 20f, 36f),   new Vector3(-14f, 0f, 18f))
+            };
+            for (int i = 0; i < beams.Length; i++)
+            {
+                var housing = MakeBox(root.transform, $"SearchlightHousing_{i}", new Vector3(beams[i].pos.x, 32.8f, beams[i].pos.z), new Vector3(2.2f, 1.4f, 2.2f), steelMat, false);
+                MakeBox(housing.transform, "LensGlow", new Vector3(0f, -0.75f, 0f), new Vector3(1.6f, 0.25f, 1.6f), i % 2 == 0 ? cyanGlow : amberGlow, false);
+
+                var cone = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                cone.name = $"SearchlightBeam_{i}";
+                cone.transform.SetParent(root.transform, false);
+                cone.transform.localPosition = beams[i].pos;
+                cone.transform.localRotation = Quaternion.Euler(beams[i].euler);
+                cone.transform.localScale = new Vector3(2.4f, 16.5f, 2.4f);
+                cone.GetComponent<MeshRenderer>().sharedMaterial = glassMat;
+                Object.DestroyImmediate(cone.GetComponent<Collider>());
+                cone.isStatic = true;
+            }
+        }
+
         private static void BuildWeaponSpawner(
             Transform parent, string spawnerName, Vector3 localPos, string meshFileName, Vector3 fallbackScale,
             Material weaponMat, Material railMat, string weaponKind, string isAntiTitan, float fireRate,
@@ -1454,35 +1537,20 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1 (Chapter 2 v32): Exact First-Person Dual-Pilot Neural Drift Conn-Pod POV inside VANGUARD (23m)
-            // showing Twin VR Flight Yokes, Overhead Yellow/Black Striped Eject Pull-Handles, Neural Drift Sync Bridge Bar,
-            // 5-Button Tactical Console, HULL/SHLD/HEAT & RADAR Wings, and 32m Breach Boss!
-            var vanguardSeat = GameObject.Find("FrontierFoundryArena/WestJaegerHangar/Mech_Medium_Vanguard/CockpitSeat");
-            if (vanguardSeat != null)
-            {
-                Vector3 eyePos = vanguardSeat.transform.position + vanguardSeat.transform.TransformDirection(new Vector3(0f, 0.08f, -0.05f));
-                Vector3 lookTarget = eyePos + vanguardSeat.transform.forward * 60f + new Vector3(0f, -3.0f, 0f);
-                CaptureOffscreenShot(
-                    eyePos,
-                    lookTarget,
-                    80f,
-                    @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch2_v32_drift_cockpit.png");
-            }
-
-            // Shot 2 (Chapter 2 v32): Spawn Arrival Plaza POV looking across the glowing 3D Holographic Command Table (HoloMap_Table)
-            // straight out at all 6 towering 20m-26m Jaegers across the Grand Shatterdome!
+            // Shot 1 (Chapter 3 v37): Dramatic view showing sweeping Shatterdome Searchlight Beams (Weather_MonsoonRig),
+            // glowing cyan Grapple Nodes, Pilot Gadget Station (A-Wall + Sentry Turret), and glowing emerald Rodeo Battery Packs on the 32m Boss & 22m Jaegers!
             CaptureOffscreenShot(
-                new Vector3(0f, 2.25f, -79.2f),
-                new Vector3(0f, 4.5f, -40f),
+                new Vector3(-16f, 18f, -54f),
+                new Vector3(56f, 18f, 2f),
                 68f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch2_v32_holomap_plaza.png");
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch3_v37_rodeo_weather.png");
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] Chapter 2 (v28-v32) Neural Drift & Holo-Map Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] Chapter 3 (v33-v37) Rodeo, Grapple, Gadgets & Weather Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)

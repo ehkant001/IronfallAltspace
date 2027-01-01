@@ -22,6 +22,7 @@ import {
   type PlayerState,
   type Team,
   type TitanClass,
+  WEATHER_LABELS,
 } from "./rules.ts";
 import { SCENE_IDS } from "./sceneIds.ts";
 
@@ -123,6 +124,8 @@ export interface CommandHandlers {
   onCycleBrand(): void;
   onCyclePreset(): void;
   onCycleComfort(): void;
+  onCycleWeather(): void;
+  onCycleGadget(): void;
   onResetTargets(): void;
   onSkyDrop(): void;
   onStartMatch(): void;
@@ -211,6 +214,8 @@ export function buildCommandValues(
       cycleBrand: `CYCLE BRAND LIVERY (${brand.label} [${brand.code}])`,
       cyclePreset: `LOADOUT PRESET: ${preset.label}`,
       cycleComfort: comfortLabel,
+      cycleWeather: `WEATHER: ${WEATHER_LABELS[match.weather ?? "golden_dusk"]}`,
+      cycleGadget: `PILOT GADGET: ${(match.activeGadget ?? "a_wall").toUpperCase()}`,
       resetTargets: "RESET RANGE TARGETS",
       skyDrop: skyDropLabel,
       startMatch: match.phase === "playing" ? "RESTART MATCH" : match.roundPhase === "postmatch" ? "REMATCH" : "START MATCH",
@@ -397,6 +402,8 @@ export async function createArenaBoards(
       { kind: "button", key: "cycleBrand", size: "md", press: () => handlers.onCycleBrand() },
       { kind: "button", key: "cyclePreset", size: "md", press: () => handlers.onCyclePreset() },
       { kind: "button", key: "cycleComfort", size: "md", press: () => handlers.onCycleComfort() },
+      { kind: "button", key: "cycleWeather", size: "md", press: () => handlers.onCycleWeather() },
+      { kind: "button", key: "cycleGadget", size: "md", press: () => handlers.onCycleGadget() },
       { kind: "button", key: "resetTargets", size: "md", press: () => handlers.onResetTargets() },
       { kind: "button", key: "skyDrop", size: "md", press: () => handlers.onSkyDrop() },
       { kind: "button", key: "startMatch", size: "lg", press: () => handlers.onStartMatch() },

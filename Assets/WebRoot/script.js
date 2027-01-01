@@ -1141,6 +1141,19 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       support: "MechEjectHandle_Support",
       triarm: "MechEjectHandle_TriArm"
     },
+    rodeoBatteries: {
+      boss: "RodeoBattery_Boss",
+      dummy1: "RodeoBattery_Dummy1",
+      dummy2: "RodeoBattery_Dummy2"
+    },
+    grappleNodes: [
+      "GrappleNode_1",
+      "GrappleNode_2",
+      "GrappleNode_3",
+      "GrappleNode_4"
+    ],
+    pilotGadgetStation: "PilotGadget_Station",
+    weatherMonsoonRig: "Weather_MonsoonRig",
     racks: {
       militia: "Rack_Militia",
       apex: "Rack_Apex"
@@ -1485,6 +1498,126 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return { nuclear: false, voiceCue, totalDamage: 0 };
   }
   __name(pullOverheadEjectHandle, "pullOverheadEjectHandle");
+  var WEATHER_PRESET_ORDER = [
+    "golden_dusk",
+    "monsoon_storm",
+    "neon_night_ops",
+    "red_alert_breach"
+  ];
+  var WEATHER_LABELS = {
+    golden_dusk: "GOLDEN DUSK",
+    monsoon_storm: "MONSOON STORM",
+    neon_night_ops: "NEON NIGHT OPS",
+    red_alert_breach: "RED ALERT BREACH"
+  };
+  var PILOT_GADGET_ORDER = [
+    "a_wall",
+    "sonar_blade",
+    "holo_decoy",
+    "anti_titan_turret"
+  ];
+  function createInitialMechModules() {
+    return {
+      light: { primary: "plasmacaster", ordnance: "chain_blade", defense: "phase_dash" },
+      medium: { primary: "plasmacaster", ordnance: "salvo_6x", defense: "vortex_shield" },
+      heavy: { primary: "rotary", ordnance: "seismic_slam", defense: "thermal_smoke" },
+      sniper: { primary: "railgun", ordnance: "cluster_bomb", defense: "phase_dash" },
+      support: { primary: "plasmacaster", ordnance: "salvo_6x", defense: "vortex_shield" },
+      triarm: { primary: "thermal_flamer", ordnance: "chain_blade", defense: "thermal_smoke" }
+    };
+  }
+  __name(createInitialMechModules, "createInitialMechModules");
+  function swapJaegerModule(state, weight, slot, moduleId) {
+    if (!state.mechModules) state.mechModules = createInitialMechModules();
+    const mod = state.mechModules[weight];
+    if (slot === "primary") mod.primary = moduleId;
+    else if (slot === "ordnance") mod.ordnance = moduleId;
+    else mod.defense = moduleId;
+    pushKillFeed(state, `[MODULAR BAY] ${weight.toUpperCase()} ${slot.toUpperCase()} -> ${moduleId}`);
+    return mod;
+  }
+  __name(swapJaegerModule, "swapJaegerModule");
+  function triggerPilotGrapple(state, playerId, nodeId) {
+    const nodePositions = {
+      GrappleNode_1: { x: -56, y: 18.2, z: -36 },
+      GrappleNode_2: { x: -56, y: 18.2, z: 36 },
+      GrappleNode_3: { x: 42, y: 20, z: -28 },
+      GrappleNode_4: { x: 42, y: 20, z: 28 }
+    };
+    const targetPos = nodePositions[nodeId] ?? { x: -56, y: 18.2, z: 0 };
+    const player = state.players[playerId];
+    if (player) {
+      pushKillFeed(state, `[GRAPPLE ZIP] ${player.name} -> ${nodeId}`);
+    }
+    return { grappled: true, nodeId, targetPos };
+  }
+  __name(triggerPilotGrapple, "triggerPilotGrapple");
+  function stealPowerBattery(state, playerId, targetId, nowMs = 0) {
+    const player = state.players[playerId];
+    if (!player) {
+      return { stolen: false, damage: 0, targetId, carryingBattery: false };
+    }
+    const damage = 400;
+    const resolved = targetId === SCENE_IDS.rodeoBatteries.boss || targetId === SCENE_IDS.bossSiegeUnit ? SCENE_IDS.bossSiegeUnit : targetId === SCENE_IDS.rodeoBatteries.dummy2 ? "ArmoredMechDummy_2" : "ArmoredMechDummy_1";
+    if (resolved === SCENE_IDS.bossSiegeUnit) {
+      applyBossDamage(state, damage, false, playerId, nowMs);
+    } else {
+      applyDroneHit(state, playerId, resolved, damage, nowMs);
+      recordRangeShot(state, true, damage, false, nowMs);
+    }
+    player.carryingBattery = true;
+    addDropMeter(player, 20);
+    pushKillFeed(state, `[BATTERY RIPPED!] ${player.name} -> ${resolved} (400 DMG)`);
+    return { stolen: true, damage, targetId: resolved, carryingBattery: true };
+  }
+  __name(stealPowerBattery, "stealPowerBattery");
+  function deliverPowerBattery(state, playerId, friendlyWeight) {
+    const player = state.players[playerId];
+    if (!player || !player.carryingBattery) {
+      return { delivered: false, shieldRestored: 0, coreMeter: player?.coreMeter ?? 0 };
+    }
+    if (!state.mechVitals) state.mechVitals = createInitialMechVitals();
+    const v = state.mechVitals[friendlyWeight];
+    player.carryingBattery = false;
+    const shieldRestored = 350;
+    const newShield = v.shield + shieldRestored;
+    if (newShield > v.maxShield) {
+      v.overshield += newShield - v.maxShield;
+      v.shield = v.maxShield;
+    } else {
+      v.shield = newShield;
+    }
+    player.coreMeter = Math.min(100, player.coreMeter + 25);
+    pushKillFeed(state, `[BATTERY DELIVERED] +350 SHIELD & +25% CORE (${friendlyWeight.toUpperCase()})`);
+    return { delivered: true, shieldRestored, coreMeter: player.coreMeter };
+  }
+  __name(deliverPowerBattery, "deliverPowerBattery");
+  function getGadgetDamageMultiplier(state) {
+    return state.activeGadget === "a_wall" ? 1.35 : 1;
+  }
+  __name(getGadgetDamageMultiplier, "getGadgetDamageMultiplier");
+  function deployPilotGadget(state, playerId, gadget) {
+    state.activeGadget = gadget;
+    const player = state.players[playerId];
+    const damageMultiplier = getGadgetDamageMultiplier(state);
+    if (player) {
+      pushKillFeed(state, `[GADGET DEPLOYED] ${player.name} -> ${gadget.toUpperCase()}`);
+    }
+    return { deployed: true, gadget, damageMultiplier };
+  }
+  __name(deployPilotGadget, "deployPilotGadget");
+  function setWeatherPreset(state, preset) {
+    state.weather = preset;
+    pushKillFeed(state, `[WEATHER] ${WEATHER_LABELS[preset]}`);
+    return preset;
+  }
+  __name(setWeatherPreset, "setWeatherPreset");
+  function cycleWeatherPreset(state) {
+    const idx = WEATHER_PRESET_ORDER.indexOf(state.weather ?? "golden_dusk");
+    const next = WEATHER_PRESET_ORDER[(idx + 1) % WEATHER_PRESET_ORDER.length];
+    return setWeatherPreset(state, next);
+  }
+  __name(cycleWeatherPreset, "cycleWeatherPreset");
   var BRAND_ORDER = [
     "valkyrie",
     "aegis",
@@ -2757,6 +2890,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       coreUltimatesUsed: 0,
       activePreset: "SHATTERDOME_GUARD",
       comfort: createInitialComfortSettings(),
+      weather: "golden_dusk",
+      activeGadget: null,
       lastVoiceCue: null,
       holoMapPingIndex: 0,
       lastDropCall: null,
@@ -2772,6 +2907,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       mechDash: createInitialMechDash(),
       mechVitals: createInitialMechVitals(),
       mechDrift: createInitialMechDrift(),
+      mechModules: createInitialMechModules(),
       rangeTelemetry: createInitialRangeTelemetry(),
       killFeed: []
     };
@@ -2857,6 +2993,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       titanMeter: state.mode === "titanBrawl" || state.mode === "jaeger_brawl" ? 100 : 35,
       dropMeter: 0,
       coreMeter: 0,
+      carryingBattery: false,
       kills: 0,
       deaths: 0,
       weapon: "carbine"
@@ -4062,6 +4199,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         cycleBrand: `CYCLE BRAND LIVERY (${brand.label} [${brand.code}])`,
         cyclePreset: `LOADOUT PRESET: ${preset.label}`,
         cycleComfort: comfortLabel,
+        cycleWeather: `WEATHER: ${WEATHER_LABELS[match2.weather ?? "golden_dusk"]}`,
+        cycleGadget: `PILOT GADGET: ${(match2.activeGadget ?? "a_wall").toUpperCase()}`,
         resetTargets: "RESET RANGE TARGETS",
         skyDrop: skyDropLabel,
         startMatch: match2.phase === "playing" ? "RESTART MATCH" : match2.roundPhase === "postmatch" ? "REMATCH" : "START MATCH",
@@ -4188,6 +4327,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         { kind: "button", key: "cycleBrand", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCycleBrand(), "press") },
         { kind: "button", key: "cyclePreset", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCyclePreset(), "press") },
         { kind: "button", key: "cycleComfort", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCycleComfort(), "press") },
+        { kind: "button", key: "cycleWeather", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCycleWeather(), "press") },
+        { kind: "button", key: "cycleGadget", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCycleGadget(), "press") },
         { kind: "button", key: "resetTargets", size: "md", press: /* @__PURE__ */ __name(() => handlers.onResetTargets(), "press") },
         { kind: "button", key: "skyDrop", size: "md", press: /* @__PURE__ */ __name(() => handlers.onSkyDrop(), "press") },
         { kind: "button", key: "startMatch", size: "lg", press: /* @__PURE__ */ __name(() => handlers.onStartMatch(), "press") },
@@ -4310,6 +4451,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       for (const k of ALL_MECH_WEIGHT_KEYS) {
         if (!parsed.mechDrift[k]) parsed.mechDrift[k] = defaultDrift[k];
       }
+    }
+    if (!parsed.mechModules) {
+      parsed.mechModules = createInitialMechModules();
+    }
+    if (!parsed.weather) {
+      parsed.weather = "golden_dusk";
     }
     if (!parsed.hardpoints) {
       parsed.hardpoints = createInitialHardpoints();
@@ -4455,6 +4602,16 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         cycleComfortSettings(match);
         void persistMatch();
       }, "onCycleComfort"),
+      onCycleWeather: /* @__PURE__ */ __name(() => {
+        cycleWeatherPreset(match);
+        void persistMatch();
+      }, "onCycleWeather"),
+      onCycleGadget: /* @__PURE__ */ __name(() => {
+        const idx = match.activeGadget ? PILOT_GADGET_ORDER.indexOf(match.activeGadget) : -1;
+        const next = PILOT_GADGET_ORDER[(idx + 1) % PILOT_GADGET_ORDER.length];
+        deployPilotGadget(match, meUid, next);
+        void persistMatch();
+      }, "onCycleGadget"),
       onResetTargets: /* @__PURE__ */ __name(() => {
         resetRangeTargets(match);
         void persistMatch();
@@ -4650,6 +4807,48 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         return res;
       }, "pullEjectHandle"),
       selectVoiceCue,
+      swapJaegerModule: /* @__PURE__ */ __name(async (weight, slot, moduleId) => {
+        const mod = swapJaegerModule(match, weight, slot, moduleId);
+        await persistMatch();
+        return mod;
+      }, "swapJaegerModule"),
+      triggerPilotGrapple: /* @__PURE__ */ __name(async (nodeId) => {
+        const res = triggerPilotGrapple(match, meUid, nodeId);
+        await scene.TeleportTo?.(
+          new BS.Vector3(res.targetPos.x, res.targetPos.y, res.targetPos.z),
+          90,
+          true
+        ).catch(() => void 0);
+        await persistMatch();
+        await scene.ShowToast?.(`GRAPPLE ZIP -> ${nodeId}`).catch(() => void 0);
+        return res;
+      }, "triggerPilotGrapple"),
+      stealPowerBattery: /* @__PURE__ */ __name(async (targetId) => {
+        const res = stealPowerBattery(match, meUid, targetId, Date.now());
+        blasts.burstAt({ x: 40, y: 12, z: 0 });
+        await persistMatch();
+        await scene.ShowToast?.(`[BATTERY RIPPED!] 400 DMG — DELIVER TO FRIENDLY JAEGER`).catch(() => void 0);
+        return res;
+      }, "stealPowerBattery"),
+      deliverPowerBattery: /* @__PURE__ */ __name(async (friendlyWeight) => {
+        const res = deliverPowerBattery(match, meUid, friendlyWeight);
+        await persistMatch();
+        if (res.delivered) {
+          await scene.ShowToast?.(`BATTERY DELIVERED: +350 SHIELD & +25% CORE`).catch(() => void 0);
+        }
+        return res;
+      }, "deliverPowerBattery"),
+      deployPilotGadget: /* @__PURE__ */ __name(async (gadget) => {
+        const res = deployPilotGadget(match, meUid, gadget);
+        await persistMatch();
+        await scene.ShowToast?.(`GADGET DEPLOYED: ${gadget.toUpperCase()}`).catch(() => void 0);
+        return res;
+      }, "deployPilotGadget"),
+      setWeatherPreset: /* @__PURE__ */ __name(async (preset) => {
+        const p = setWeatherPreset(match, preset);
+        await persistMatch();
+        return p;
+      }, "setWeatherPreset"),
       onShot: /* @__PURE__ */ __name(async (weaponKind, hitName, xCm, yCm, zCm, isAntiTitan) => {
         const payload = parseShotPayload(weaponKind, hitName, xCm, yCm, zCm, isAntiTitan);
         if (!payload) return null;
@@ -5024,7 +5223,38 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         if (holoMap) {
           holoMap.On("click", () => void api.clickHoloMap());
         }
+        const gadgetStation = await scene.Find(SCENE_IDS.pilotGadgetStation);
+        if (gadgetStation) {
+          gadgetStation.On("click", () => {
+            const idx = match.activeGadget ? PILOT_GADGET_ORDER.indexOf(match.activeGadget) : -1;
+            const next = PILOT_GADGET_ORDER[(idx + 1) % PILOT_GADGET_ORDER.length];
+            void api.deployPilotGadget(next);
+          });
+        }
+        const weatherRig = await scene.Find(SCENE_IDS.weatherMonsoonRig);
+        if (weatherRig) {
+          weatherRig.On("click", () => {
+            cycleWeatherPreset(match);
+            void persistMatch();
+          });
+        }
       })(),
+      ...[
+        SCENE_IDS.rodeoBatteries.boss,
+        SCENE_IDS.rodeoBatteries.dummy1,
+        SCENE_IDS.rodeoBatteries.dummy2
+      ].map(async (batId) => {
+        const batObj = await scene.Find(batId);
+        if (batObj) {
+          batObj.On("click", () => void api.stealPowerBattery(batId));
+        }
+      }),
+      ...SCENE_IDS.grappleNodes.map(async (nodeId) => {
+        const nodeObj = await scene.Find(nodeId);
+        if (nodeObj) {
+          nodeObj.On("click", () => void api.triggerPilotGrapple(nodeId));
+        }
+      }),
       ...ALL_MECH_WEIGHT_KEYS.flatMap((weight) => [
         (async () => {
           const seatObj = await scene.Find(SCENE_IDS.coPilotSeats[weight]);

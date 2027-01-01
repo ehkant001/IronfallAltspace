@@ -34,12 +34,17 @@ import {
   createInitialMatch,
   createInitialMechDash,
   createInitialMechDrift,
+  createInitialMechModules,
   createInitialMechVitals,
   createInitialRangeTelemetry,
   cycleBrand,
   cycleComfortSettings,
   cycleHoloMapPing,
   cycleLoadoutPreset,
+  cycleWeatherPreset,
+  type DefenseModuleId,
+  deliverPowerBattery,
+  deployPilotGadget,
   type DriftRole,
   ejectFromTitan,
   ensurePlayer,
@@ -58,7 +63,12 @@ import {
   type MechWeightKey,
   MODE_CONFIG,
   type MatchState,
+  type ModuleSlot,
+  type OrdnanceModuleId,
   parseShotPayload,
+  PILOT_GADGET_ORDER,
+  type PilotGadgetId,
+  type PrimaryModuleId,
   pullOverheadEjectHandle,
   recordRangeShot,
   rematchRound,
@@ -66,8 +76,11 @@ import {
   selectNextLiveRangeTarget,
   selectVoiceCue,
   setBrand,
+  setWeatherPreset,
   startBreachWave,
   startRound,
+  stealPowerBattery,
+  swapJaegerModule,
   TITAN_SPECS,
   type Team,
   type TitanClass,
@@ -80,7 +93,9 @@ import {
   triggerFuelCellExplosion,
   triggerJaegerDrop,
   triggerNuclearEject,
+  triggerPilotGrapple,
   updateComfortSettings,
+  type WeatherPreset,
 } from "./rules.ts";
 import { SCENE_IDS } from "./sceneIds.ts";
 import { type ArenaBoards, createArenaBoards } from "./ui.ts";
@@ -163,6 +178,12 @@ function hydrateMatch(raw: unknown): MatchState | null {
     for (const k of ALL_MECH_WEIGHT_KEYS) {
       if (!parsed.mechDrift[k]) parsed.mechDrift[k] = defaultDrift[k];
     }
+  }
+  if (!parsed.mechModules) {
+    parsed.mechModules = createInitialMechModules();
+  }
+  if (!parsed.weather) {
+    parsed.weather = "golden_dusk";
   }
   if (!parsed.hardpoints) {
     parsed.hardpoints = createInitialHardpoints();
@@ -324,6 +345,16 @@ async function bootWorld(): Promise<void> {
     },
     onCycleComfort: () => {
       cycleComfortSettings(match);
+      void persistMatch();
+    },
+    onCycleWeather: () => {
+      cycleWeatherPreset(match);
+      void persistMatch();
+    },
+    onCycleGadget: () => {
+      const idx = match.activeGadget ? PILOT_GADGET_ORDER.indexOf(match.activeGadget) : -1;
+      const next = PILOT_GADGET_ORDER[(idx + 1) % PILOT_GADGET_ORDER.length];
+      deployPilotGadget(match, meUid, next);
       void persistMatch();
     },
     onResetTargets: () => {
@@ -536,6 +567,54 @@ async function bootWorld(): Promise<void> {
       return res;
     },
     selectVoiceCue,
+    swapJaegerModule: async (
+      weight: MechWeightKey,
+      slot: ModuleSlot,
+      moduleId: PrimaryModuleId | OrdnanceModuleId | DefenseModuleId,
+    ) => {
+      const mod = swapJaegerModule(match, weight, slot, moduleId);
+      await persistMatch();
+      return mod;
+    },
+    triggerPilotGrapple: async (nodeId: string) => {
+      const res = triggerPilotGrapple(match, meUid, nodeId);
+      await scene
+        .TeleportTo?.(
+          new BS.Vector3(res.targetPos.x, res.targetPos.y, res.targetPos.z),
+          90,
+          true,
+        )
+        .catch(() => undefined);
+      await persistMatch();
+      await scene.ShowToast?.(`GRAPPLE ZIP -> ${nodeId}`).catch(() => undefined);
+      return res;
+    },
+    stealPowerBattery: async (targetId: string) => {
+      const res = stealPowerBattery(match, meUid, targetId, Date.now());
+      blasts.burstAt({ x: 40, y: 12, z: 0 });
+      await persistMatch();
+      await scene.ShowToast?.(`[BATTERY RIPPED!] 400 DMG — DELIVER TO FRIENDLY JAEGER`).catch(() => undefined);
+      return res;
+    },
+    deliverPowerBattery: async (friendlyWeight: MechWeightKey) => {
+      const res = deliverPowerBattery(match, meUid, friendlyWeight);
+      await persistMatch();
+      if (res.delivered) {
+        await scene.ShowToast?.(`BATTERY DELIVERED: +350 SHIELD & +25% CORE`).catch(() => undefined);
+      }
+      return res;
+    },
+    deployPilotGadget: async (gadget: PilotGadgetId) => {
+      const res = deployPilotGadget(match, meUid, gadget);
+      await persistMatch();
+      await scene.ShowToast?.(`GADGET DEPLOYED: ${gadget.toUpperCase()}`).catch(() => undefined);
+      return res;
+    },
+    setWeatherPreset: async (preset: WeatherPreset) => {
+      const p = setWeatherPreset(match, preset);
+      await persistMatch();
+      return p;
+    },
     onShot: async (
       weaponKind: unknown,
       hitName: unknown,
@@ -991,7 +1070,38 @@ async function bootWorld(): Promise<void> {
       if (holoMap) {
         holoMap.On("click", () => void api.clickHoloMap());
       }
+      const gadgetStation = await scene.Find(SCENE_IDS.pilotGadgetStation);
+      if (gadgetStation) {
+        gadgetStation.On("click", () => {
+          const idx = match.activeGadget ? PILOT_GADGET_ORDER.indexOf(match.activeGadget) : -1;
+          const next = PILOT_GADGET_ORDER[(idx + 1) % PILOT_GADGET_ORDER.length];
+          void api.deployPilotGadget(next);
+        });
+      }
+      const weatherRig = await scene.Find(SCENE_IDS.weatherMonsoonRig);
+      if (weatherRig) {
+        weatherRig.On("click", () => {
+          cycleWeatherPreset(match);
+          void persistMatch();
+        });
+      }
     })(),
+    ...[
+      SCENE_IDS.rodeoBatteries.boss,
+      SCENE_IDS.rodeoBatteries.dummy1,
+      SCENE_IDS.rodeoBatteries.dummy2,
+    ].map(async (batId) => {
+      const batObj = await scene.Find(batId);
+      if (batObj) {
+        batObj.On("click", () => void api.stealPowerBattery(batId));
+      }
+    }),
+    ...SCENE_IDS.grappleNodes.map(async (nodeId) => {
+      const nodeObj = await scene.Find(nodeId);
+      if (nodeObj) {
+        nodeObj.On("click", () => void api.triggerPilotGrapple(nodeId));
+      }
+    }),
     ...ALL_MECH_WEIGHT_KEYS.flatMap((weight) => [
       (async () => {
         const seatObj = await scene.Find(SCENE_IDS.coPilotSeats[weight]);

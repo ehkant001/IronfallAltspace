@@ -42,6 +42,16 @@ export type LoadoutPresetId = "STRIKER_ASSAULT" | "SHATTERDOME_GUARD" | "APEX_JU
 export type TurnMode = "smooth" | "snap";
 export type AudioMix = "full" | "balanced" | "quiet";
 export type DriftRole = "pilot" | "copilot";
+export type PrimaryModuleId = "railgun" | "plasmacaster" | "rotary" | "thermal_flamer";
+export type OrdnanceModuleId = "salvo_6x" | "chain_blade" | "seismic_slam" | "cluster_bomb";
+export type DefenseModuleId = "vortex_shield" | "thermal_smoke" | "phase_dash";
+export type ModuleSlot = "primary" | "ordnance" | "defense";
+export type PilotGadgetId = "a_wall" | "sonar_blade" | "holo_decoy" | "anti_titan_turret";
+export type WeatherPreset =
+  | "golden_dusk"
+  | "monsoon_storm"
+  | "neon_night_ops"
+  | "red_alert_breach";
 export type VoiceCueEvent =
   | "drift_sync"
   | "core_ready"
@@ -210,6 +220,12 @@ export interface DriftState {
   driftActive: boolean;
 }
 
+export interface ModularLoadout {
+  primary: PrimaryModuleId;
+  ordnance: OrdnanceModuleId;
+  defense: DefenseModuleId;
+}
+
 export interface HardpointState {
   id: HardpointId;
   label: "A" | "B" | "C";
@@ -231,6 +247,7 @@ export interface PlayerState {
   titanMeter: number;
   dropMeter: number;
   coreMeter: number;
+  carryingBattery: boolean;
   kills: number;
   deaths: number;
   weapon: WeaponId;
@@ -252,6 +269,8 @@ export interface MatchState {
   coreUltimatesUsed: number;
   activePreset: LoadoutPresetId;
   comfort: ComfortSettings;
+  weather: WeatherPreset;
+  activeGadget: PilotGadgetId | null;
   lastVoiceCue: string | null;
   holoMapPingIndex: number;
   lastDropCall: { weight: MechWeightKey; playerId: string; calledAtMs: number } | null;
@@ -267,6 +286,7 @@ export interface MatchState {
   mechDash: Record<MechWeightKey, DashChargeState>;
   mechVitals: Record<MechWeightKey, MechVitalsState>;
   mechDrift: Record<MechWeightKey, DriftState>;
+  mechModules: Record<MechWeightKey, ModularLoadout>;
   rangeTelemetry: RangeTelemetry;
   killFeed: string[];
 }
@@ -623,6 +643,158 @@ export function pullOverheadEjectHandle(
   const player = state.players[playerId];
   if (player) ejectFromTitan(player);
   return { nuclear: false, voiceCue, totalDamage: 0 };
+}
+
+export const WEATHER_PRESET_ORDER: readonly WeatherPreset[] = [
+  "golden_dusk",
+  "monsoon_storm",
+  "neon_night_ops",
+  "red_alert_breach",
+];
+
+export const WEATHER_LABELS: Record<WeatherPreset, string> = {
+  golden_dusk: "GOLDEN DUSK",
+  monsoon_storm: "MONSOON STORM",
+  neon_night_ops: "NEON NIGHT OPS",
+  red_alert_breach: "RED ALERT BREACH",
+};
+
+export const PILOT_GADGET_ORDER: readonly PilotGadgetId[] = [
+  "a_wall",
+  "sonar_blade",
+  "holo_decoy",
+  "anti_titan_turret",
+];
+
+export function createInitialMechModules(): Record<MechWeightKey, ModularLoadout> {
+  return {
+    light: { primary: "plasmacaster", ordnance: "chain_blade", defense: "phase_dash" },
+    medium: { primary: "plasmacaster", ordnance: "salvo_6x", defense: "vortex_shield" },
+    heavy: { primary: "rotary", ordnance: "seismic_slam", defense: "thermal_smoke" },
+    sniper: { primary: "railgun", ordnance: "cluster_bomb", defense: "phase_dash" },
+    support: { primary: "plasmacaster", ordnance: "salvo_6x", defense: "vortex_shield" },
+    triarm: { primary: "thermal_flamer", ordnance: "chain_blade", defense: "thermal_smoke" },
+  };
+}
+
+export function swapJaegerModule(
+  state: MatchState,
+  weight: MechWeightKey,
+  slot: ModuleSlot,
+  moduleId: PrimaryModuleId | OrdnanceModuleId | DefenseModuleId,
+): ModularLoadout {
+  if (!state.mechModules) state.mechModules = createInitialMechModules();
+  const mod = state.mechModules[weight];
+  if (slot === "primary") mod.primary = moduleId as PrimaryModuleId;
+  else if (slot === "ordnance") mod.ordnance = moduleId as OrdnanceModuleId;
+  else mod.defense = moduleId as DefenseModuleId;
+  pushKillFeed(state, `[MODULAR BAY] ${weight.toUpperCase()} ${slot.toUpperCase()} -> ${moduleId}`);
+  return mod;
+}
+
+export function triggerPilotGrapple(
+  state: MatchState,
+  playerId: string,
+  nodeId: string,
+): { grappled: boolean; nodeId: string; targetPos: { x: number; y: number; z: number } } {
+  const nodePositions: Record<string, { x: number; y: number; z: number }> = {
+    GrappleNode_1: { x: -56, y: 18.2, z: -36 },
+    GrappleNode_2: { x: -56, y: 18.2, z: 36 },
+    GrappleNode_3: { x: 42, y: 20.0, z: -28 },
+    GrappleNode_4: { x: 42, y: 20.0, z: 28 },
+  };
+  const targetPos = nodePositions[nodeId] ?? { x: -56, y: 18.2, z: 0 };
+  const player = state.players[playerId];
+  if (player) {
+    pushKillFeed(state, `[GRAPPLE ZIP] ${player.name} -> ${nodeId}`);
+  }
+  return { grappled: true, nodeId, targetPos };
+}
+
+export function stealPowerBattery(
+  state: MatchState,
+  playerId: string,
+  targetId: string,
+  nowMs = 0,
+): { stolen: boolean; damage: number; targetId: string; carryingBattery: boolean } {
+  const player = state.players[playerId];
+  if (!player) {
+    return { stolen: false, damage: 0, targetId, carryingBattery: false };
+  }
+  const damage = 400;
+  const resolved =
+    targetId === SCENE_IDS.rodeoBatteries.boss || targetId === SCENE_IDS.bossSiegeUnit
+      ? SCENE_IDS.bossSiegeUnit
+      : targetId === SCENE_IDS.rodeoBatteries.dummy2
+        ? "ArmoredMechDummy_2"
+        : "ArmoredMechDummy_1";
+
+  if (resolved === SCENE_IDS.bossSiegeUnit) {
+    applyBossDamage(state, damage, false, playerId, nowMs);
+  } else {
+    applyDroneHit(state, playerId, resolved, damage, nowMs);
+    recordRangeShot(state, true, damage, false, nowMs);
+  }
+
+  player.carryingBattery = true;
+  addDropMeter(player, 20);
+  pushKillFeed(state, `[BATTERY RIPPED!] ${player.name} -> ${resolved} (400 DMG)`);
+  return { stolen: true, damage, targetId: resolved, carryingBattery: true };
+}
+
+export function deliverPowerBattery(
+  state: MatchState,
+  playerId: string,
+  friendlyWeight: MechWeightKey,
+): { delivered: boolean; shieldRestored: number; coreMeter: number } {
+  const player = state.players[playerId];
+  if (!player || !player.carryingBattery) {
+    return { delivered: false, shieldRestored: 0, coreMeter: player?.coreMeter ?? 0 };
+  }
+  if (!state.mechVitals) state.mechVitals = createInitialMechVitals();
+  const v = state.mechVitals[friendlyWeight];
+  player.carryingBattery = false;
+  const shieldRestored = 350;
+  const newShield = v.shield + shieldRestored;
+  if (newShield > v.maxShield) {
+    v.overshield += newShield - v.maxShield;
+    v.shield = v.maxShield;
+  } else {
+    v.shield = newShield;
+  }
+  player.coreMeter = Math.min(100, player.coreMeter + 25);
+  pushKillFeed(state, `[BATTERY DELIVERED] +350 SHIELD & +25% CORE (${friendlyWeight.toUpperCase()})`);
+  return { delivered: true, shieldRestored, coreMeter: player.coreMeter };
+}
+
+export function getGadgetDamageMultiplier(state: MatchState): number {
+  return state.activeGadget === "a_wall" ? 1.35 : 1.0;
+}
+
+export function deployPilotGadget(
+  state: MatchState,
+  playerId: string,
+  gadget: PilotGadgetId,
+): { deployed: boolean; gadget: PilotGadgetId; damageMultiplier: number } {
+  state.activeGadget = gadget;
+  const player = state.players[playerId];
+  const damageMultiplier = getGadgetDamageMultiplier(state);
+  if (player) {
+    pushKillFeed(state, `[GADGET DEPLOYED] ${player.name} -> ${gadget.toUpperCase()}`);
+  }
+  return { deployed: true, gadget, damageMultiplier };
+}
+
+export function setWeatherPreset(state: MatchState, preset: WeatherPreset): WeatherPreset {
+  state.weather = preset;
+  pushKillFeed(state, `[WEATHER] ${WEATHER_LABELS[preset]}`);
+  return preset;
+}
+
+export function cycleWeatherPreset(state: MatchState): WeatherPreset {
+  const idx = WEATHER_PRESET_ORDER.indexOf(state.weather ?? "golden_dusk");
+  const next = WEATHER_PRESET_ORDER[(idx + 1) % WEATHER_PRESET_ORDER.length];
+  return setWeatherPreset(state, next);
 }
 
 export const BRAND_ORDER: readonly BrandId[] = [
@@ -2192,6 +2364,8 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     coreUltimatesUsed: 0,
     activePreset: "SHATTERDOME_GUARD",
     comfort: createInitialComfortSettings(),
+    weather: "golden_dusk",
+    activeGadget: null,
     lastVoiceCue: null,
     holoMapPingIndex: 0,
     lastDropCall: null,
@@ -2207,6 +2381,7 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     mechDash: createInitialMechDash(),
     mechVitals: createInitialMechVitals(),
     mechDrift: createInitialMechDrift(),
+    mechModules: createInitialMechModules(),
     rangeTelemetry: createInitialRangeTelemetry(),
     killFeed: [],
   };
@@ -2304,6 +2479,7 @@ export function ensurePlayer(
     titanMeter: state.mode === "titanBrawl" || state.mode === "jaeger_brawl" ? 100 : 35,
     dropMeter: 0,
     coreMeter: 0,
+    carryingBattery: false,
     kills: 0,
     deaths: 0,
     weapon: "carbine",

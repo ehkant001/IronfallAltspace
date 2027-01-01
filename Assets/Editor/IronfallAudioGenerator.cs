@@ -64,8 +64,14 @@ namespace IronfallAltspace.Editor
             WriteWav("voice_shields_critical.wav", GenerateVoiceShieldsCritical());
             WriteWav("voice_eject_alert.wav", GenerateVoiceEjectAlert());
 
+            // v33–v37 Chapter 3 Pilot Grapple, Rodeo Battery Steal, Tactical Gadgets & Monsoon Storm Audio
+            WriteWav("grapple_zip.wav", GenerateGrappleZip());
+            WriteWav("battery_rip.wav", GenerateBatteryRip());
+            WriteWav("monsoon_thunder.wav", GenerateMonsoonThunder());
+            WriteWav("gadget_deploy.wav", GenerateGadgetDeploy());
+
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallAudioGenerator] Generated 31 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
+            Debug.Log("[IronfallAudioGenerator] Generated 35 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
         }
 
         private static void EnsureFolder(string path)
@@ -896,6 +902,78 @@ namespace IronfallAltspace.Editor
                 buf[i] = SoftClip(s * 1.25f);
             }
             return FinalizeClip(buf, 0.93f);
+        }
+
+        // 32. grapple_zip.wav — High-tension mechanical grapple reel zip + magnetic latch
+        private static float[] GenerateGrappleZip()
+        {
+            int count = (int)(SampleRate * 0.55f);
+            float[] buf = new float[count];
+            var rng = new System.Random(3201);
+            float phase = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float f = Mathf.Lerp(520f, 2100f, Mathf.Clamp01(t / 0.40f));
+                phase += 2f * Mathf.PI * f / SampleRate;
+                float zip = (Mathf.Sin(phase) * 0.45f + (float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f) * Mathf.Exp(-t * 3.8f);
+                float latch = t > 0.04f && t < 0.09f ? Mathf.Sin(2f * Mathf.PI * 1240f * t) * 0.7f : 0f;
+                buf[i] = SoftClip((zip + latch) * 1.3f);
+            }
+            return FinalizeClip(buf, 0.92f);
+        }
+
+        // 33. battery_rip.wav — Heavy nuclear power cell wrench + plasma arc discharge
+        private static float[] GenerateBatteryRip()
+        {
+            int count = (int)(SampleRate * 0.75f);
+            float[] buf = new float[count];
+            var rng = new System.Random(3301);
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float clank = Mathf.Sin(2f * Mathf.PI * (240f - t * 140f) * t) * Mathf.Exp(-t * 10f) * 0.95f;
+                float arc = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-Mathf.Abs(t - 0.18f) * 16f) * 0.75f;
+                float chime = BootTone(t, 0.28f, 987.77f, 0.55f) + BootTone(t, 0.40f, 1479.98f, 0.65f);
+                buf[i] = SoftClip((clank + arc + chime) * 1.3f);
+            }
+            return FinalizeClip(buf, 0.93f);
+        }
+
+        // 34. monsoon_thunder.wav — Rolling Shatterdome storm thunderclap + deep sub-bass rumble
+        private static float[] GenerateMonsoonThunder()
+        {
+            int count = (int)(SampleRate * 2.20f);
+            float[] buf = new float[count];
+            var rng = new System.Random(3401);
+            float lp1 = 0f, lp2 = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float w = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp1 = lp1 * 0.92f + w * 0.08f;
+                lp2 = lp2 * 0.985f + lp1 * 0.015f;
+                float crack = lp1 * Mathf.Exp(-t * 5.5f) * 1.25f;
+                float roll = lp2 * (0.65f + 0.35f * Mathf.Sin(2f * Mathf.PI * 1.8f * t)) * Mathf.Exp(-t * 1.1f) * 2.8f;
+                buf[i] = SoftClip((crack + roll) * 1.35f);
+            }
+            return FinalizeClip(buf, 0.94f);
+        }
+
+        // 35. gadget_deploy.wav — A-Wall hardlight shield & sentry turret activation hum
+        private static float[] GenerateGadgetDeploy()
+        {
+            int count = (int)(SampleRate * 0.60f);
+            float[] buf = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float s = BootTone(t, 0.00f, 440f, 0.50f)
+                        + BootTone(t, 0.09f, 659.25f, 0.55f)
+                        + BootTone(t, 0.18f, 880f, 0.65f);
+                buf[i] = SoftClip(s * 1.25f);
+            }
+            return FinalizeClip(buf, 0.91f);
         }
 
         private static float SoftClip(float x) => (float)Math.Tanh(x);

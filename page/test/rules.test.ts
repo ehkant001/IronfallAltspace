@@ -27,6 +27,9 @@ import {
   cycleBrand,
   cycleComfortSettings,
   cycleHoloMapPing,
+  cycleWeatherPreset,
+  deliverPowerBattery,
+  deployPilotGadget,
   DRONE_MAX_HP,
   DRONE_RESPAWN_MS,
   ejectFromTitan,
@@ -35,6 +38,7 @@ import {
   FUEL_CELL_RESPAWN_MS,
   getDamageState,
   getDriftDamageMultiplier,
+  getGadgetDamageMultiplier,
   handleGauntletGate,
   joinNeuralDrift,
   leaveNeuralDrift,
@@ -50,9 +54,12 @@ import {
   selectNextLiveRangeTarget,
   selectVoiceCue,
   setBrand,
+  setWeatherPreset,
   SHIELD_REGEN_DELAY_MS,
   startBreachWave,
   startRound,
+  stealPowerBattery,
+  swapJaegerModule,
   tickAiPatrol,
   tickDashRecharge,
   tickDroneRespawns,
@@ -63,6 +70,7 @@ import {
   triggerFuelCellExplosion,
   triggerJaegerDrop,
   triggerNuclearEject,
+  triggerPilotGrapple,
   updateComfortSettings,
   WEAKPOINT_CORE_BONUS,
   WEAKPOINT_CRIT_MULTIPLIER,
@@ -152,6 +160,13 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "CoPilotSeat_TriArm",
       "MechEjectHandle_Light",
       "MechEjectHandle_TriArm",
+      "RodeoBattery_Boss",
+      "RodeoBattery_Dummy1",
+      "RodeoBattery_Dummy2",
+      "GrappleNode_1",
+      "GrappleNode_4",
+      "PilotGadget_Station",
+      "Weather_MonsoonRig",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
@@ -873,6 +888,51 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(selectVoiceCue("shields_low"), "SHIELDS CRITICAL");
     assert.equal(selectVoiceCue("boss_spawn"), "BREACH DETECTED — CATEGORY FOUR");
     assert.equal(selectVoiceCue("nuclear_eject"), "EJECT! EJECT!");
+  });
+
+  it("supports Modular Loadouts, Pilot Grapple, Rodeo Battery Steal/Deliver, Gadgets & Weather", () => {
+    const match = createInitialMatch("attrition", 0);
+    const p1 = ensurePlayer(match, "u1", "RodeoPilot", "militia");
+    startRound(match, "attrition", 1000);
+
+    // Modular Jaeger Loadout swap
+    const mod = swapJaegerModule(match, "medium", "primary", "railgun");
+    assert.equal(mod.primary, "railgun");
+    swapJaegerModule(match, "medium", "ordnance", "cluster_bomb");
+    swapJaegerModule(match, "medium", "defense", "phase_dash");
+    assert.equal(match.mechModules.medium.ordnance, "cluster_bomb");
+    assert.equal(match.mechModules.medium.defense, "phase_dash");
+
+    // Pilot Grapple zip
+    const zip = triggerPilotGrapple(match, "u1", "GrappleNode_1");
+    assert.equal(zip.grappled, true);
+    assert.ok(zip.targetPos.y > 15);
+
+    // Rodeo Battery Steal (400 DMG + carryingBattery = true) -> Deliver (+350 Shield + +25% Core)
+    const steal = stealPowerBattery(match, "u1", "RodeoBattery_Boss", 2000);
+    assert.equal(steal.stolen, true);
+    assert.equal(steal.damage, 400);
+    assert.equal(p1.carryingBattery, true);
+    assert.ok(match.killFeed[0].includes("[BATTERY RIPPED!]"));
+
+    applyMechDamage(match, "medium", 450, 2200);
+    const deliver = deliverPowerBattery(match, "u1", "medium");
+    assert.equal(deliver.delivered, true);
+    assert.equal(deliver.shieldRestored, 350);
+    assert.equal(p1.carryingBattery, false);
+    assert.ok(p1.coreMeter >= 25);
+
+    // 4 Pilot Tactical Gadgets (a_wall amps 1.35x)
+    const awall = deployPilotGadget(match, "u1", "a_wall");
+    assert.equal(awall.damageMultiplier, 1.35);
+    assert.equal(getGadgetDamageMultiplier(match), 1.35);
+    deployPilotGadget(match, "u1", "sonar_blade");
+    assert.equal(getGadgetDamageMultiplier(match), 1.0);
+
+    // 4 Dynamic Weather Presets
+    assert.equal(match.weather, "golden_dusk");
+    assert.equal(cycleWeatherPreset(match), "monsoon_storm");
+    assert.equal(setWeatherPreset(match, "red_alert_breach"), "red_alert_breach");
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

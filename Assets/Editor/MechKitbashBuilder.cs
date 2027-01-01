@@ -743,14 +743,18 @@ namespace IronfallAltspace.Editor
             // v16 Dedicated Raycastable Critical Weakpoint Hitboxes with glowing gold target-lock corner brackets!
             string idx = dummyName.EndsWith("_2", StringComparison.Ordinal) ? "2" : "1";
             var matGold = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_AmberBeacon.mat") ?? palette.Emissive;
+            var matTeal = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_TealOptic.mat") ?? palette.Emissive;
             BuildWeakpointTarget(root.transform, $"Weakpoint_Reactor_{idx}", new Vector3(0f, targetHeight * 0.67f, 4.15f), new Vector3(3.4f, 3.4f, 1.8f), matGold);
             BuildWeakpointTarget(root.transform, $"Weakpoint_Visor_{idx}", new Vector3(0f, targetHeight * 0.83f, 4.15f), new Vector3(3.0f, 2.2f, 1.8f), matGold);
+
+            // v35 Clickable Glowing Emerald Rodeo Nuclear Power Battery Pack on upper shoulder!
+            BuildRodeoBatteryPack(root.transform, $"RodeoBattery_Dummy{idx}", new Vector3(3.1f, targetHeight * 0.78f, 1.6f), 1.0f, palette.Frame, matTeal);
 
             return root;
         }
 
         /// <summary>
-        /// v19 Colossal 32m Apex Titan Breach Boss Siege Unit with massive Weakpoint_BossCore!
+        /// v19 Colossal 32m Apex Titan Breach Boss Siege Unit with massive Weakpoint_BossCore + RodeoBattery_Boss!
         /// </summary>
         public static GameObject BuildBossSiegeUnit(
             Transform parent,
@@ -781,9 +785,28 @@ namespace IronfallAltspace.Editor
                 mechGo.transform.localPosition += new Vector3(0f, 0.52f, 0f);
 
             var matGold = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_AmberBeacon.mat") ?? palette.Emissive;
+            var matTeal = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_TealOptic.mat") ?? palette.Emissive;
             BuildWeakpointTarget(root.transform, "Weakpoint_BossCore", new Vector3(0f, targetHeight * 0.67f, 5.8f), new Vector3(5.4f, 5.4f, 2.4f), matGold);
+            BuildRodeoBatteryPack(root.transform, "RodeoBattery_Boss", new Vector3(5.2f, targetHeight * 0.78f, 2.2f), 1.45f, palette.Frame, matTeal);
 
             return root;
+        }
+
+        private static void BuildRodeoBatteryPack(Transform parent, string name, Vector3 localPos, float scale, Material frameMat, Material emeraldMat)
+        {
+            var bat = new GameObject(name);
+            bat.transform.SetParent(parent, false);
+            bat.transform.localPosition = localPos;
+            bat.layer = LayerUI;
+            bat.AddComponent<BSObjectId>();
+
+            var col = bat.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.size = new Vector3(2.4f, 3.4f, 2.4f) * scale;
+
+            MakePrim(bat.transform, PrimitiveType.Cube, "BatteryCage", Vector3.zero, Vector3.zero, new Vector3(1.5f, 2.6f, 1.5f) * scale, frameMat, false);
+            MakePrim(bat.transform, PrimitiveType.Cylinder, "BatteryCoreGlow", Vector3.zero, Vector3.zero, new Vector3(1.25f, 1.45f, 1.25f) * scale, emeraldMat, false);
+            MakePrim(bat.transform, PrimitiveType.Cube, "BatteryTopCap", new Vector3(0f, 1.45f * scale, 0f), Vector3.zero, new Vector3(1.7f, 0.35f, 1.7f) * scale, frameMat, false);
         }
 
         private static void BuildWeakpointTarget(Transform parent, string wpName, Vector3 localPos, Vector3 boxSize, Material goldMat)
