@@ -278,10 +278,44 @@ namespace IronfallAltspace.Editor
                 }
             }
 
-            // Build 1:1 Human-Scale Conn-Pod Cockpit 2.0 (5-Button Tactical Row, Telemetry Wings, Radar Scope, Targeting Reticle)
+            // Build 1:1 Human-Scale Conn-Pod Cockpit 2.0 (5-Button Tactical Row, Telemetry Wings, Radar Scope, Targeting Reticle, Flight Yokes, Overhead Eject Handles & Neural Drift Bridge)
             BuildConnPodCockpitInterior(seatGo.transform, mechClass, classToken, pilotLabel, callsign, palette, ordnanceClip, dashClip, coreClip);
 
-            // Visual Ground-Level Glowing EMBARK Pad + Human-Scale Safety Railings & Service Crates for awe-inspiring scale!
+            // v28 Dual-Pilot Neural Drift Co-Pilot BSSeat right beside Pilot (+0.85m starboard) with ground-level Co-Pilot Embark collider!
+            var coSeatGo = new GameObject($"CoPilotSeat_{classToken}");
+            coSeatGo.transform.SetParent(root.transform, false);
+            coSeatGo.transform.localPosition = new Vector3(0.85f, seatY, seatZ);
+            coSeatGo.transform.localScale = Vector3.one;
+            coSeatGo.layer = LayerUI;
+            coSeatGo.AddComponent<BSObjectId>();
+
+            var coClickCol = coSeatGo.AddComponent<BoxCollider>();
+            coClickCol.isTrigger = false;
+            coClickCol.center = new Vector3(1.65f, -seatY + 1.40f, embarkCenterZ);
+            coClickCol.size = new Vector3(2.2f, 2.8f, 3.0f);
+
+            var coSeat = coSeatGo.AddComponent<BSSeat>();
+            var coSeatSo = new SerializedObject(coSeat);
+            coSeatSo.FindProperty("unseatOnMove").boolValue = false;
+            coSeatSo.FindProperty("unseatOnJump").boolValue = true;
+            coSeatSo.FindProperty("useExitPosition").boolValue = true;
+            coSeatSo.FindProperty("exitPosition").vector3Value = new Vector3(2.2f, -seatY + 0.4f, embarkCenterZ + 2.2f);
+            coSeatSo.FindProperty("viewMode").enumValueIndex = (int)SeatViewMode.UprightFollowYaw;
+            coSeatSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var coPtrRange = coSeatGo.GetComponent<BSPointerRange>();
+            if (coPtrRange != null)
+            {
+                var cprSo = new SerializedObject(coPtrRange);
+                var cRangeProp = cprSo.FindProperty("range") ?? cprSo.FindProperty("maxRange") ?? cprSo.FindProperty("pointerRange");
+                if (cRangeProp != null)
+                {
+                    cRangeProp.floatValue = 35f;
+                    cprSo.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
+
+            // Visual Ground-Level Glowing EMBARK Pad + Co-Pilot Drift Kiosk + Human-Scale Safety Railings & Service Crates!
             BuildEmbarkConsoleVisual(root.transform, new Vector3(0f, 0f, embarkWorldZ), pilotLabel, targetHeight, palette.Frame, palette.Emissive);
 
             // Class-tuned Visual Scripting Variables & Machine
@@ -504,19 +538,57 @@ namespace IronfallAltspace.Editor
                 }
             }
 
-            // 4. Twin Pilot Control Joysticks / Hand Grips (flanking cleanly outside all 5 buttons!)
+            // 4. Twin Tactile VR Flight Yokes (dual-grip handles + chrome crossbars + glowing cyan trigger rings!)
             for (int side = -1; side <= 1; side += 2)
             {
                 string tag = side < 0 ? "L" : "R";
-                var stick = new GameObject($"PilotJoystick_{tag}");
+                var stick = new GameObject($"PilotFlightYoke_{tag}");
                 stick.transform.SetParent(interior.transform, false);
-                stick.transform.localPosition = new Vector3(side * 0.94f, -0.37f, 0.56f);
+                stick.transform.localPosition = new Vector3(side * 0.88f, -0.37f, 0.54f);
 
-                MakePrim(stick.transform, PrimitiveType.Cylinder, "GimbalBase", Vector3.zero, Vector3.zero, new Vector3(0.11f, 0.03f, 0.11f), palette.HydraulicChrome, false);
-                MakePrim(stick.transform, PrimitiveType.Cylinder, "StickShaft", new Vector3(0f, 0.10f, 0.02f), new Vector3(12f, 0f, side * -8f), new Vector3(0.036f, 0.11f, 0.036f), palette.Frame, false);
-                MakePrim(stick.transform, PrimitiveType.Cube, "GripHead", new Vector3(side * 0.015f, 0.19f, 0.05f), new Vector3(16f, 0f, 0f), new Vector3(0.064f, 0.072f, 0.072f), palette.Armor, false);
-                MakePrim(stick.transform, PrimitiveType.Cube, "TriggerGlow", new Vector3(side * 0.015f, 0.20f, 0.09f), Vector3.zero, new Vector3(0.038f, 0.032f, 0.024f), palette.Emissive, false);
+                MakePrim(stick.transform, PrimitiveType.Cylinder, "GimbalBase", Vector3.zero, Vector3.zero, new Vector3(0.12f, 0.03f, 0.12f), palette.HydraulicChrome, false);
+                MakePrim(stick.transform, PrimitiveType.Cylinder, "YokeColumn", new Vector3(0f, 0.11f, 0.02f), new Vector3(12f, 0f, side * -6f), new Vector3(0.038f, 0.12f, 0.038f), palette.Frame, false);
+                MakePrim(stick.transform, PrimitiveType.Cube, "YokeCrossbar", new Vector3(0f, 0.21f, 0.045f), new Vector3(14f, 0f, 0f), new Vector3(0.22f, 0.035f, 0.040f), palette.HydraulicChrome, false);
+                MakePrim(stick.transform, PrimitiveType.Cylinder, "YokeGripOuter", new Vector3(side * 0.095f, 0.24f, 0.050f), new Vector3(16f, 0f, side * -12f), new Vector3(0.038f, 0.065f, 0.038f), palette.Armor, false);
+                MakePrim(stick.transform, PrimitiveType.Cylinder, "YokeGripInner", new Vector3(side * -0.095f, 0.24f, 0.050f), new Vector3(16f, 0f, side * 12f), new Vector3(0.038f, 0.065f, 0.038f), palette.Armor, false);
+                MakePrim(stick.transform, PrimitiveType.Cube, "TriggerRingGlow", new Vector3(0f, 0.235f, 0.072f), Vector3.zero, new Vector3(0.15f, 0.022f, 0.018f), matCyanGlow, false);
             }
+
+            // 4b. Overhead Yellow/Black Striped Eject Pull-Handles (MechEjectHandle_<Class>, Layer 5 UI clickable!)
+            var ejectHandle = new GameObject($"MechEjectHandle_{classToken}");
+            ejectHandle.transform.SetParent(interior.transform, false);
+            ejectHandle.transform.localPosition = new Vector3(0f, 0.375f, 0.86f);
+            ejectHandle.layer = LayerUI;
+            ejectHandle.AddComponent<BSObjectId>();
+            var ejCol = ejectHandle.AddComponent<BoxCollider>();
+            ejCol.isTrigger = false;
+            ejCol.size = new Vector3(0.64f, 0.14f, 0.14f);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                string tag = side < 0 ? "L" : "R";
+                MakePrim(ejectHandle.transform, PrimitiveType.Cube, $"EjectMount_{tag}", new Vector3(side * 0.22f, 0.06f, 0f), Vector3.zero, new Vector3(0.04f, 0.08f, 0.04f), palette.Frame, false);
+                MakePrim(ejectHandle.transform, PrimitiveType.Cube, $"EjectBarY_{tag}", new Vector3(side * 0.22f, 0.00f, 0f), new Vector3(0f, 0f, side * 14f), new Vector3(0.20f, 0.032f, 0.032f), matGoldGlow, false);
+                MakePrim(ejectHandle.transform, PrimitiveType.Cube, $"EjectStripe_{tag}", new Vector3(side * 0.22f, 0.00f, -0.018f), new Vector3(0f, 0f, side * 14f), new Vector3(0.06f, 0.034f, 0.010f), palette.Frame, false);
+            }
+            var ejTxtGo = new GameObject("EjectHandleLabelTMP");
+            ejTxtGo.transform.SetParent(ejectHandle.transform, false);
+            ejTxtGo.transform.localPosition = new Vector3(0f, 0.01f, -0.025f);
+            var ejTmp = ejTxtGo.AddComponent<TextMeshPro>();
+            ejTmp.text = "[ PULL: EJECT ]";
+            ejTmp.fontSize = 0.22f;
+            ejTmp.fontStyle = FontStyles.Bold;
+            ejTmp.alignment = TextAlignmentOptions.Center;
+            ejTmp.color = new Color(1.0f, 0.85f, 0.20f, 1f);
+            ejTmp.rectTransform.sizeDelta = new Vector2(0.32f, 0.06f);
+            if (ejectGraph != null)
+            {
+                var ejSm = ejectHandle.AddComponent<ScriptMachine>();
+                ejSm.nest.SwitchToMacro(ejectGraph);
+            }
+
+            // 4c. Neural Drift Sync Bridge Bar linking Pilot & Co-Pilot stations!
+            MakePrim(interior.transform, PrimitiveType.Cube, "NeuralDriftBridgeBar", new Vector3(0.42f, 0.435f, 0.94f), Vector3.zero, new Vector3(0.92f, 0.028f, 0.032f), matGoldGlow, false);
 
             // 5. Panoramic Upper Visor HUD Frame & Side A-Pillar Canopy Struts
             MakePrim(interior.transform, PrimitiveType.Cube, "VisorTopBar", new Vector3(0f, 0.56f, 0.98f), new Vector3(8f, 0f, 0f), new Vector3(2.10f, 0.17f, 0.10f), palette.Frame, false);
@@ -529,8 +601,8 @@ namespace IronfallAltspace.Editor
             hudTxtGo.transform.localPosition = new Vector3(0f, 0.555f, 0.92f);
             hudTxtGo.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
             var hudTmp = hudTxtGo.AddComponent<TextMeshPro>();
-            hudTmp.text = $"{callsign} {pilotLabel} CONN-POD 2.0  |  SHIELDS ONLINE  |  WEAKPOINT LOCK\nL-STICK: STRIDE  |  R-TRIGGER: FIRE  |  CENTER: REACTOR CORE ULTIMATE";
-            hudTmp.fontSize = 0.32f;
+            hudTmp.text = $"{callsign} {pilotLabel} CONN-POD OS  |  DRIFT SYNC: 100% (+20% DMG)\nL-STICK: STRIDE  |  R-TRIGGER: FIRE  |  OVERHEAD: PULL EJECT";
+            hudTmp.fontSize = 0.31f;
             hudTmp.fontStyle = FontStyles.Bold;
             hudTmp.alignment = TextAlignmentOptions.Center;
             hudTmp.color = new Color(0.75f, 0.97f, 1.0f, 1f);

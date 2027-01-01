@@ -41,6 +41,14 @@ export type MedalId =
 export type LoadoutPresetId = "STRIKER_ASSAULT" | "SHATTERDOME_GUARD" | "APEX_JUGGERNAUT";
 export type TurnMode = "smooth" | "snap";
 export type AudioMix = "full" | "balanced" | "quiet";
+export type DriftRole = "pilot" | "copilot";
+export type VoiceCueEvent =
+  | "drift_sync"
+  | "core_ready"
+  | "weakpoint_crit"
+  | "shields_low"
+  | "boss_spawn"
+  | "nuclear_eject";
 export type Team = "militia" | "apex";
 export type CombatantKind = "pilot" | "titan" | "grunt";
 export type WeaponId =
@@ -195,6 +203,13 @@ export interface ComfortSettings {
   audioMix: AudioMix;
 }
 
+export interface DriftState {
+  pilotId: string | null;
+  coPilotId: string | null;
+  driftSyncPct: number;
+  driftActive: boolean;
+}
+
 export interface HardpointState {
   id: HardpointId;
   label: "A" | "B" | "C";
@@ -237,6 +252,8 @@ export interface MatchState {
   coreUltimatesUsed: number;
   activePreset: LoadoutPresetId;
   comfort: ComfortSettings;
+  lastVoiceCue: string | null;
+  holoMapPingIndex: number;
   lastDropCall: { weight: MechWeightKey; playerId: string; calledAtMs: number } | null;
   gauntletStartedAtMs: number | null;
   gauntletTargetsLeft: number;
@@ -249,6 +266,7 @@ export interface MatchState {
   hardpoints: Record<HardpointId, HardpointState>;
   mechDash: Record<MechWeightKey, DashChargeState>;
   mechVitals: Record<MechWeightKey, MechVitalsState>;
+  mechDrift: Record<MechWeightKey, DriftState>;
   rangeTelemetry: RangeTelemetry;
   killFeed: string[];
 }
@@ -499,6 +517,112 @@ export function computeEarnedMedals(state: MatchState, player: PlayerState | und
     medals.push("CORE_OVERLORD");
   }
   return medals;
+}
+
+export const VOICE_CUES: Record<VoiceCueEvent, string> = {
+  drift_sync: "NEURAL HANDSHAKE COMPLETE",
+  core_ready: "REACTOR CORE ONLINE",
+  weakpoint_crit: "WEAKPOINT EXPOSED",
+  shields_low: "SHIELDS CRITICAL",
+  boss_spawn: "BREACH DETECTED — CATEGORY FOUR",
+  nuclear_eject: "EJECT! EJECT!",
+};
+
+export function selectVoiceCue(eventKind: VoiceCueEvent): string {
+  return VOICE_CUES[eventKind];
+}
+
+export function dispatchVoiceCue(state: MatchState, eventKind: VoiceCueEvent): string {
+  const cue = selectVoiceCue(eventKind);
+  state.lastVoiceCue = cue;
+  pushKillFeed(state, `[CONN-POD OS] ${cue}`);
+  return cue;
+}
+
+export function createInitialMechDrift(): Record<MechWeightKey, DriftState> {
+  const drift = {} as Record<MechWeightKey, DriftState>;
+  for (const weight of ALL_MECH_WEIGHT_KEYS) {
+    drift[weight] = {
+      pilotId: null,
+      coPilotId: null,
+      driftSyncPct: 0,
+      driftActive: false,
+    };
+  }
+  return drift;
+}
+
+export function joinNeuralDrift(
+  state: MatchState,
+  weight: MechWeightKey,
+  playerId: string,
+  role: DriftRole,
+): DriftState {
+  if (!state.mechDrift) state.mechDrift = createInitialMechDrift();
+  const d = state.mechDrift[weight];
+  if (role === "pilot") d.pilotId = playerId;
+  else d.coPilotId = playerId;
+
+  const bothLinked = Boolean(d.pilotId && d.coPilotId);
+  d.driftActive = bothLinked;
+  d.driftSyncPct = bothLinked ? 100 : d.pilotId || d.coPilotId ? 50 : 0;
+  if (bothLinked) {
+    dispatchVoiceCue(state, "drift_sync");
+  }
+  return d;
+}
+
+export function leaveNeuralDrift(
+  state: MatchState,
+  weight: MechWeightKey,
+  playerId: string,
+): DriftState {
+  if (!state.mechDrift) state.mechDrift = createInitialMechDrift();
+  const d = state.mechDrift[weight];
+  if (d.pilotId === playerId) d.pilotId = null;
+  if (d.coPilotId === playerId) d.coPilotId = null;
+  d.driftActive = Boolean(d.pilotId && d.coPilotId);
+  d.driftSyncPct = d.driftActive ? 100 : d.pilotId || d.coPilotId ? 50 : 0;
+  return d;
+}
+
+export function getDriftDamageMultiplier(state: MatchState, weight: MechWeightKey): number {
+  return state.mechDrift?.[weight]?.driftActive ? 1.2 : 1.0;
+}
+
+export function cycleHoloMapPing(state: MatchState): string {
+  const overlays = [
+    "[HOLO-MAP: 6 JAEGERS ONLINE | BREACH BOSS EAST | HARDPOINTS A/B/C]",
+    "[HOLO-MAP: WEST HANGAR BAYS 01-03 | NORTH SPECIALIST WING BAYS 04-06]",
+    "[HOLO-MAP: ORBITAL DROP ZONE SOUTH | REPAIR BAY WEST | FUEL CELLS ARMED]",
+  ];
+  const nextIdx = ((state.holoMapPingIndex ?? 0) + 1) % overlays.length;
+  state.holoMapPingIndex = nextIdx;
+  const banner = overlays[nextIdx];
+  pushKillFeed(state, banner);
+  return banner;
+}
+
+export function pullOverheadEjectHandle(
+  state: MatchState,
+  weight: MechWeightKey,
+  playerId: string,
+  nowMs = 0,
+): { nuclear: boolean; voiceCue: string; totalDamage: number } {
+  if (!state.mechVitals) state.mechVitals = createInitialMechVitals();
+  const v = state.mechVitals[weight];
+  const dmgState = getDamageState(v.hull, v.maxHull);
+  leaveNeuralDrift(state, weight, playerId);
+  const voiceCue = dispatchVoiceCue(state, "nuclear_eject");
+
+  if (dmgState === "doomed" || dmgState === "critical") {
+    const nuke = triggerNuclearEject(state, weight, playerId, nowMs);
+    return { nuclear: true, voiceCue, totalDamage: nuke.totalDamage };
+  }
+
+  const player = state.players[playerId];
+  if (player) ejectFromTitan(player);
+  return { nuclear: false, voiceCue, totalDamage: 0 };
 }
 
 export const BRAND_ORDER: readonly BrandId[] = [
@@ -2068,6 +2192,8 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     coreUltimatesUsed: 0,
     activePreset: "SHATTERDOME_GUARD",
     comfort: createInitialComfortSettings(),
+    lastVoiceCue: null,
+    holoMapPingIndex: 0,
     lastDropCall: null,
     gauntletStartedAtMs: null,
     gauntletTargetsLeft: mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0,
@@ -2080,6 +2206,7 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     hardpoints: createInitialHardpoints(),
     mechDash: createInitialMechDash(),
     mechVitals: createInitialMechVitals(),
+    mechDrift: createInitialMechDrift(),
     rangeTelemetry: createInitialRangeTelemetry(),
     killFeed: [],
   };
@@ -2110,6 +2237,8 @@ export function resetRangeTargets(state: MatchState): void {
   state.drones = createInitialDrones();
   state.mechDash = createInitialMechDash();
   state.mechVitals = createInitialMechVitals();
+  state.mechDrift = createInitialMechDrift();
+  state.lastVoiceCue = null;
   state.rangeTelemetry = createInitialRangeTelemetry();
   pushKillFeed(state, "PROVING GROUNDS TARGETS RESET");
 }
@@ -2208,6 +2337,8 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   }
   state.mechDash = createInitialMechDash();
   state.mechVitals = createInitialMechVitals();
+  state.mechDrift = createInitialMechDrift();
+  state.lastVoiceCue = null;
   state.rangeTelemetry = createInitialRangeTelemetry();
   state.killFeed = [];
 

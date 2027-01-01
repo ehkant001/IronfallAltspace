@@ -289,13 +289,16 @@ export function buildScoreboardValues(
 
   const rank = computePilotRank(match, player);
   const medals = computeEarnedMedals(match, player).map((m) => MEDAL_LABELS[m]);
+  const drift = match.mechDrift?.[weightKey];
+  const driftSuffix = drift?.driftActive ? "  |  DRIFT: 100% [+20%]" : "";
+  const voiceSuffix = match.lastVoiceCue ? `  |  OS: ${match.lastVoiceCue}` : "";
   const rankBadgeText = medals.length > 0 ? `RANK: ${rank}  |  MEDALS: ${medals.join(", ")}` : `RANK: ${rank}`;
 
   const bestText = breachLine
-    ? `BRAND: ${brand.label} (${brand.code})  |  ${breachLine}`
+    ? `BRAND: ${brand.label} (${brand.code})  |  ${breachLine}${driftSuffix}`
     : match.roundPhase === "postmatch" && match.mvpSummary
       ? `BRAND: ${brand.label} (${brand.code})  |  ${match.mvpSummary}`
-      : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  ${rankBadgeText}`;
+      : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  ${rankBadgeText}${driftSuffix}${voiceSuffix}`;
 
   const statusBadge =
     match.winner === "militia"

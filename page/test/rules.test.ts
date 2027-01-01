@@ -26,6 +26,7 @@ import {
   createInitialMatch,
   cycleBrand,
   cycleComfortSettings,
+  cycleHoloMapPing,
   DRONE_MAX_HP,
   DRONE_RESPAWN_MS,
   ejectFromTitan,
@@ -33,16 +34,21 @@ import {
   ensurePlayer,
   FUEL_CELL_RESPAWN_MS,
   getDamageState,
+  getDriftDamageMultiplier,
   handleGauntletGate,
+  joinNeuralDrift,
+  leaveNeuralDrift,
   LOADOUT_PRESETS,
   MECH_COMBAT_POOLS,
   MECH_CONSOLE_SPECS,
   MECH_SPECS,
   parseShotPayload,
+  pullOverheadEjectHandle,
   recordRangeShot,
   rematchRound,
   resetRangeTargets,
   selectNextLiveRangeTarget,
+  selectVoiceCue,
   setBrand,
   SHIELD_REGEN_DELAY_MS,
   startBreachWave,
@@ -140,6 +146,12 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "Weakpoint_BossCore",
       "SpectatorDeck_Teleport",
       "SpectatorBoard_Live",
+      "HoloMap_Table",
+      "HoloMap_Marker_Boss",
+      "CoPilotSeat_Light",
+      "CoPilotSeat_TriArm",
+      "MechEjectHandle_Light",
+      "MechEjectHandle_TriArm",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
@@ -815,6 +827,52 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(p1.inTitan, false);
     assert.equal(match.mechVitals.heavy.hull, 0);
     assert.ok(match.killFeed[0].includes("[NUCLEAR EJECT DETONATED!]"));
+  });
+
+  it("links Dual-Pilot Neural Drift (+20% DMG), Overhead Eject Handles, Holo-Map & Voice AI", () => {
+    const match = createInitialMatch("attrition", 0);
+    const p1 = ensurePlayer(match, "u1", "Raleigh", "militia");
+    ensurePlayer(match, "u2", "Mako", "militia");
+    startRound(match, "attrition", 1000);
+
+    // Solo pilot = 50% sync, 1.0x dmg
+    const solo = joinNeuralDrift(match, "medium", "u1", "pilot");
+    assert.equal(solo.driftSyncPct, 50);
+    assert.equal(solo.driftActive, false);
+    assert.equal(getDriftDamageMultiplier(match, "medium"), 1.0);
+
+    // Co-pilot joins -> 100% Neural Drift, 1.20x dmg, Voice AI callout
+    const synced = joinNeuralDrift(match, "medium", "u2", "copilot");
+    assert.equal(synced.driftSyncPct, 100);
+    assert.equal(synced.driftActive, true);
+    assert.equal(getDriftDamageMultiplier(match, "medium"), 1.2);
+    assert.equal(match.lastVoiceCue, "NEURAL HANDSHAKE COMPLETE");
+
+    // Leave drops back to 50%
+    leaveNeuralDrift(match, "medium", "u2");
+    assert.equal(getDriftDamageMultiplier(match, "medium"), 1.0);
+
+    // Overhead Eject Handle: nominal -> clean eject; critical/doomed -> Nuclear Eject
+    p1.titanMeter = 100;
+    callTitanfall(p1);
+    const cleanEject = pullOverheadEjectHandle(match, "medium", "u1", 2000);
+    assert.equal(cleanEject.nuclear, false);
+    assert.equal(cleanEject.voiceCue, "EJECT! EJECT!");
+
+    match.mechVitals.heavy.hull = 0;
+    const nukeEject = pullOverheadEjectHandle(match, "heavy", "u1", 3000);
+    assert.equal(nukeEject.nuclear, true);
+    assert.ok(nukeEject.totalDamage >= 600);
+
+    // Holo-Map tactical ping & all 6 CONN-POD OS voice cues
+    const banner = cycleHoloMapPing(match);
+    assert.ok(banner.includes("[HOLO-MAP:"));
+    assert.equal(selectVoiceCue("drift_sync"), "NEURAL HANDSHAKE COMPLETE");
+    assert.equal(selectVoiceCue("core_ready"), "REACTOR CORE ONLINE");
+    assert.equal(selectVoiceCue("weakpoint_crit"), "WEAKPOINT EXPOSED");
+    assert.equal(selectVoiceCue("shields_low"), "SHIELDS CRITICAL");
+    assert.equal(selectVoiceCue("boss_spawn"), "BREACH DETECTED — CATEGORY FOUR");
+    assert.equal(selectVoiceCue("nuclear_eject"), "EJECT! EJECT!");
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

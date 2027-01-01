@@ -58,8 +58,14 @@ namespace IronfallAltspace.Editor
             WriteWav("nuclear_eject.wav", GenerateNuclearEject());
             WriteWav("doom_klaxon.wav", GenerateDoomKlaxon());
 
+            // v28–v32 Chapter 2 "CONN-POD OS" Voice AI & Telemetry Chime Pack
+            WriteWav("voice_handshake.wav", GenerateVoiceHandshake());
+            WriteWav("voice_core_online.wav", GenerateVoiceCoreOnline());
+            WriteWav("voice_shields_critical.wav", GenerateVoiceShieldsCritical());
+            WriteWav("voice_eject_alert.wav", GenerateVoiceEjectAlert());
+
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallAudioGenerator] Generated 27 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
+            Debug.Log("[IronfallAudioGenerator] Generated 31 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
         }
 
         private static void EnsureFolder(string path)
@@ -825,6 +831,71 @@ namespace IronfallAltspace.Editor
                 buf[i] = SoftClip(tone * 1.25f);
             }
             return FinalizeClip(buf, 0.92f);
+        }
+
+        // 28. voice_handshake.wav — Neural Drift dual-pilot lock-in harmonic chord
+        private static float[] GenerateVoiceHandshake()
+        {
+            int count = (int)(SampleRate * 0.95f);
+            float[] buf = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float s = BootTone(t, 0.00f, 392.0f, 0.45f)
+                        + BootTone(t, 0.14f, 523.25f, 0.50f)
+                        + BootTone(t, 0.28f, 659.25f, 0.55f)
+                        + BootTone(t, 0.42f, 1046.5f, 0.65f);
+                buf[i] = SoftClip(s * 1.25f);
+            }
+            return FinalizeClip(buf, 0.92f);
+        }
+
+        // 29. voice_core_online.wav — Reactor Core ready triumphant rising triad
+        private static float[] GenerateVoiceCoreOnline()
+        {
+            int count = (int)(SampleRate * 0.80f);
+            float[] buf = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float s = BootTone(t, 0.00f, 587.33f, 0.50f)
+                        + BootTone(t, 0.15f, 880.0f, 0.60f)
+                        + BootTone(t, 0.30f, 1174.66f, 0.72f);
+                buf[i] = SoftClip(s * 1.25f);
+            }
+            return FinalizeClip(buf, 0.92f);
+        }
+
+        // 30. voice_shields_critical.wav — Urgent cockpit shields-critical warning cadence
+        private static float[] GenerateVoiceShieldsCritical()
+        {
+            int count = (int)(SampleRate * 0.85f);
+            float[] buf = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float p = ((t % 0.26f) < 0.14f) ? 1f : 0f;
+                float f = (t < 0.42f) ? 740f : 587f;
+                float s = (Mathf.Sin(2f * Mathf.PI * f * t) + 0.4f * Mathf.Sin(2f * Mathf.PI * f * 1.5f * t)) * p;
+                buf[i] = SoftClip(s * 1.2f);
+            }
+            return FinalizeClip(buf, 0.91f);
+        }
+
+        // 31. voice_eject_alert.wav — Rapid ejection countdown alert klaxon
+        private static float[] GenerateVoiceEjectAlert()
+        {
+            int count = (int)(SampleRate * 0.95f);
+            float[] buf = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float p = ((t % 0.18f) < 0.10f) ? 1f : 0f;
+                float f = Mathf.Lerp(820f, 1240f, (t % 0.18f) / 0.18f);
+                float s = (Mathf.Sin(2f * Mathf.PI * f * t) + 0.35f * Mathf.Sin(2f * Mathf.PI * f * 2f * t)) * p;
+                buf[i] = SoftClip(s * 1.25f);
+            }
+            return FinalizeClip(buf, 0.93f);
         }
 
         private static float SoftClip(float x) => (float)Math.Tanh(x);

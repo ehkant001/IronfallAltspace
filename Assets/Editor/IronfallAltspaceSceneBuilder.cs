@@ -308,6 +308,9 @@ namespace IronfallAltspace.Editor
             // v22 Elevated Shatterdome Glass Spectator Balcony (Y=22.0m, South Wall) + Ground Teleport Kiosk!
             BuildSpectatorBalcony(arena.transform, matSteel, matHull, matGrating, matCyanGlow, matAmberGlow);
 
+            // v31 3D Holographic Battlefield Command Table at Spawn Arrival Plaza (waist height Y=1.05m -> zero blocked sightlines!)
+            BuildHoloMapTable(arrival.transform, new Vector3(0f, 0f, -74f), matSteel, matHull, matCyanGlow, matAmberGlow, matOrangeGlow);
+
             // =========================================================================
             // 5. PERIMETER ARMORED BUNKERS, EAST OBSERVATION CATWALK & NORTH PILOT GAUNTLET (Z=+88)
             // =========================================================================
@@ -986,6 +989,64 @@ namespace IronfallAltspace.Editor
             tmp.rectTransform.sizeDelta = new Vector2(3.7f, 0.88f);
         }
 
+        private static void BuildHoloMapTable(Transform parent, Vector3 pos, Material steelMat, Material hullMat, Material cyanGlow, Material amberGlow, Material orangeGlow)
+        {
+            var root = new GameObject("HoloMap_Table");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 0.95f, 0f);
+            col.size = new Vector3(4.0f, 1.5f, 3.0f);
+
+            // Waist-high dark-steel command plinth (Y=0..0.95m, never blocks standing sightlines!)
+            MakeBox(root.transform, "TableBase", new Vector3(0f, 0.45f, 0f), new Vector3(3.4f, 0.90f, 2.4f), hullMat, true);
+            MakeBox(root.transform, "TableRim", new Vector3(0f, 0.94f, 0f), new Vector3(3.8f, 0.10f, 2.8f), steelMat, false);
+            MakeBox(root.transform, "TableGlowRing", new Vector3(0f, 1.00f, 0f), new Vector3(3.6f, 0.03f, 2.6f), cyanGlow, false);
+
+            // Miniature 3D Holographic Terrain Grid of the 220m Shatterdome!
+            var glassMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_SpectatorGlass.mat") ?? cyanGlow;
+            MakeBox(root.transform, "HoloGridPlate", new Vector3(0f, 1.06f, 0f), new Vector3(3.2f, 0.04f, 2.2f), glassMat, false);
+            for (int gx = -2; gx <= 2; gx++)
+                MakeBox(root.transform, $"HoloGridX_{gx}", new Vector3(gx * 0.62f, 1.09f, 0f), new Vector3(0.02f, 0.015f, 2.15f), cyanGlow, false);
+            for (int gz = -1; gz <= 1; gz++)
+                MakeBox(root.transform, $"HoloGridZ_{gz}", new Vector3(0f, 1.09f, gz * 0.68f), new Vector3(3.15f, 0.015f, 0.02f), cyanGlow, false);
+
+            // 6 Miniature Glowing Jaeger Markers (3 West Wing, 3 North Specialist Wing)
+            Vector3[] miniJaegers =
+            {
+                new Vector3(-1.15f, 1.24f, -0.50f), new Vector3(-1.15f, 1.26f, 0.00f), new Vector3(-1.15f, 1.28f, 0.50f),
+                new Vector3(-0.55f, 1.25f, 0.72f),  new Vector3(0.00f, 1.27f, 0.72f),  new Vector3(0.55f, 1.25f, 0.72f)
+            };
+            for (int i = 0; i < miniJaegers.Length; i++)
+                MakeBox(root.transform, $"HoloJaegerPin_{i + 1}", miniJaegers[i], new Vector3(0.11f, 0.28f, 0.11f), i < 3 ? cyanGlow : amberGlow, false);
+
+            // 3 Mini Hardpoint A/B/C Pins
+            MakeBox(root.transform, "HoloHP_A", new Vector3(-0.30f, 1.15f, -0.32f), new Vector3(0.12f, 0.10f, 0.12f), cyanGlow, false);
+            MakeBox(root.transform, "HoloHP_B", new Vector3(0.20f, 1.15f, 0.00f), new Vector3(0.12f, 0.10f, 0.12f), amberGlow, false);
+            MakeBox(root.transform, "HoloHP_C", new Vector3(-0.30f, 1.15f, 0.32f), new Vector3(0.12f, 0.10f, 0.12f), orangeGlow, false);
+
+            // Pulsing 32m East Breach Boss Marker (HoloMap_Marker_Boss)
+            var bossPin = MakeBox(root.transform, "HoloMap_Marker_Boss", new Vector3(1.18f, 1.34f, 0.00f), new Vector3(0.20f, 0.44f, 0.20f), orangeGlow, false);
+            bossPin.AddComponent<BSObjectId>();
+
+            // Crisp angled waist-level sign facing Spawn (-Z)
+            var txtGo = new GameObject("HoloMapTitleTMP");
+            txtGo.transform.SetParent(root.transform, false);
+            txtGo.transform.localPosition = new Vector3(0f, 0.88f, -1.44f);
+            txtGo.transform.localRotation = Quaternion.Euler(22f, 0f, 0f);
+            var tmp = txtGo.AddComponent<TextMeshPro>();
+            tmp.text = "[ TACTICAL HOLO-MAP  |  CLICK FOR LIVE STATUS ]";
+            tmp.fontSize = 1.65f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = new Color(0.75f, 0.98f, 1.0f, 1f);
+            tmp.rectTransform.sizeDelta = new Vector2(3.6f, 0.36f);
+        }
+
         private static void BuildWeaponSpawner(
             Transform parent, string spawnerName, Vector3 localPos, string meshFileName, Vector3 fallbackScale,
             Material weaponMat, Material railMat, string weaponKind, string isAntiTitan, float fireRate,
@@ -1393,26 +1454,35 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1 (Chapter 1 v27): Hero showcase of the 3 brand-new Specialist Jaegers (PHANTOM 21m, AEGIS-PRIME 24m, Triple-Arm TYPHOON-X 22m)!
-            CaptureOffscreenShot(
-                new Vector3(0f, 10.5f, 0f),
-                new Vector3(0f, 14.5f, 54f),
-                74f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch1_v27_six_jaegers.png");
+            // Shot 1 (Chapter 2 v32): Exact First-Person Dual-Pilot Neural Drift Conn-Pod POV inside VANGUARD (23m)
+            // showing Twin VR Flight Yokes, Overhead Yellow/Black Striped Eject Pull-Handles, Neural Drift Sync Bridge Bar,
+            // 5-Button Tactical Console, HULL/SHLD/HEAT & RADAR Wings, and 32m Breach Boss!
+            var vanguardSeat = GameObject.Find("FrontierFoundryArena/WestJaegerHangar/Mech_Medium_Vanguard/CockpitSeat");
+            if (vanguardSeat != null)
+            {
+                Vector3 eyePos = vanguardSeat.transform.position + vanguardSeat.transform.TransformDirection(new Vector3(0f, 0.08f, -0.05f));
+                Vector3 lookTarget = eyePos + vanguardSeat.transform.forward * 60f + new Vector3(0f, -3.0f, 0f);
+                CaptureOffscreenShot(
+                    eyePos,
+                    lookTarget,
+                    80f,
+                    @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch2_v32_drift_cockpit.png");
+            }
 
-            // Shot 2 (Chapter 1 v27): Wide elevated Shatterdome vista showing ALL 6 towering 20m-26m Jaegers in Bays 01-06!
+            // Shot 2 (Chapter 2 v32): Spawn Arrival Plaza POV looking across the glowing 3D Holographic Command Table (HoloMap_Table)
+            // straight out at all 6 towering 20m-26m Jaegers across the Grand Shatterdome!
             CaptureOffscreenShot(
-                new Vector3(44f, 44f, -88f),
-                new Vector3(-20f, 12f, 22f),
-                66f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch1_v27_hangar_wide.png");
+                new Vector3(0f, 2.25f, -79.2f),
+                new Vector3(0f, 4.5f, -40f),
+                68f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch2_v32_holomap_plaza.png");
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] Chapter 1 (v23-v27) 6-Jaeger Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] Chapter 2 (v28-v32) Neural Drift & Holo-Map Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)

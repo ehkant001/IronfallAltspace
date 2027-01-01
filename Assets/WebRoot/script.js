@@ -1123,6 +1123,24 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     weakpointBossCore: "Weakpoint_BossCore",
     spectatorDeckTeleport: "SpectatorDeck_Teleport",
     spectatorBoardLive: "SpectatorBoard_Live",
+    holoMapTable: "HoloMap_Table",
+    holoMapMarkerBoss: "HoloMap_Marker_Boss",
+    coPilotSeats: {
+      light: "CoPilotSeat_Light",
+      medium: "CoPilotSeat_Medium",
+      heavy: "CoPilotSeat_Heavy",
+      sniper: "CoPilotSeat_Sniper",
+      support: "CoPilotSeat_Support",
+      triarm: "CoPilotSeat_TriArm"
+    },
+    mechEjectHandles: {
+      light: "MechEjectHandle_Light",
+      medium: "MechEjectHandle_Medium",
+      heavy: "MechEjectHandle_Heavy",
+      sniper: "MechEjectHandle_Sniper",
+      support: "MechEjectHandle_Support",
+      triarm: "MechEjectHandle_TriArm"
+    },
     racks: {
       militia: "Rack_Militia",
       apex: "Rack_Apex"
@@ -1379,6 +1397,94 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return medals;
   }
   __name(computeEarnedMedals, "computeEarnedMedals");
+  var VOICE_CUES = {
+    drift_sync: "NEURAL HANDSHAKE COMPLETE",
+    core_ready: "REACTOR CORE ONLINE",
+    weakpoint_crit: "WEAKPOINT EXPOSED",
+    shields_low: "SHIELDS CRITICAL",
+    boss_spawn: "BREACH DETECTED — CATEGORY FOUR",
+    nuclear_eject: "EJECT! EJECT!"
+  };
+  function selectVoiceCue(eventKind) {
+    return VOICE_CUES[eventKind];
+  }
+  __name(selectVoiceCue, "selectVoiceCue");
+  function dispatchVoiceCue(state, eventKind) {
+    const cue = selectVoiceCue(eventKind);
+    state.lastVoiceCue = cue;
+    pushKillFeed(state, `[CONN-POD OS] ${cue}`);
+    return cue;
+  }
+  __name(dispatchVoiceCue, "dispatchVoiceCue");
+  function createInitialMechDrift() {
+    const drift = {};
+    for (const weight of ALL_MECH_WEIGHT_KEYS) {
+      drift[weight] = {
+        pilotId: null,
+        coPilotId: null,
+        driftSyncPct: 0,
+        driftActive: false
+      };
+    }
+    return drift;
+  }
+  __name(createInitialMechDrift, "createInitialMechDrift");
+  function joinNeuralDrift(state, weight, playerId, role) {
+    if (!state.mechDrift) state.mechDrift = createInitialMechDrift();
+    const d = state.mechDrift[weight];
+    if (role === "pilot") d.pilotId = playerId;
+    else d.coPilotId = playerId;
+    const bothLinked = Boolean(d.pilotId && d.coPilotId);
+    d.driftActive = bothLinked;
+    d.driftSyncPct = bothLinked ? 100 : d.pilotId || d.coPilotId ? 50 : 0;
+    if (bothLinked) {
+      dispatchVoiceCue(state, "drift_sync");
+    }
+    return d;
+  }
+  __name(joinNeuralDrift, "joinNeuralDrift");
+  function leaveNeuralDrift(state, weight, playerId) {
+    if (!state.mechDrift) state.mechDrift = createInitialMechDrift();
+    const d = state.mechDrift[weight];
+    if (d.pilotId === playerId) d.pilotId = null;
+    if (d.coPilotId === playerId) d.coPilotId = null;
+    d.driftActive = Boolean(d.pilotId && d.coPilotId);
+    d.driftSyncPct = d.driftActive ? 100 : d.pilotId || d.coPilotId ? 50 : 0;
+    return d;
+  }
+  __name(leaveNeuralDrift, "leaveNeuralDrift");
+  function getDriftDamageMultiplier(state, weight) {
+    return state.mechDrift?.[weight]?.driftActive ? 1.2 : 1;
+  }
+  __name(getDriftDamageMultiplier, "getDriftDamageMultiplier");
+  function cycleHoloMapPing(state) {
+    const overlays = [
+      "[HOLO-MAP: 6 JAEGERS ONLINE | BREACH BOSS EAST | HARDPOINTS A/B/C]",
+      "[HOLO-MAP: WEST HANGAR BAYS 01-03 | NORTH SPECIALIST WING BAYS 04-06]",
+      "[HOLO-MAP: ORBITAL DROP ZONE SOUTH | REPAIR BAY WEST | FUEL CELLS ARMED]"
+    ];
+    const nextIdx = ((state.holoMapPingIndex ?? 0) + 1) % overlays.length;
+    state.holoMapPingIndex = nextIdx;
+    const banner = overlays[nextIdx];
+    pushKillFeed(state, banner);
+    return banner;
+  }
+  __name(cycleHoloMapPing, "cycleHoloMapPing");
+  function pullOverheadEjectHandle(state, weight, playerId, nowMs = 0) {
+    if (!state.mechVitals) state.mechVitals = createInitialMechVitals();
+    const v = state.mechVitals[weight];
+    const dmgState = getDamageState(v.hull, v.maxHull);
+    leaveNeuralDrift(state, weight, playerId);
+    const voiceCue = dispatchVoiceCue(state, "nuclear_eject");
+    if (dmgState === "doomed" || dmgState === "critical") {
+      const nuke = triggerNuclearEject(state, weight, playerId, nowMs);
+      return { nuclear: true, voiceCue, totalDamage: nuke.totalDamage };
+    }
+    const player = state.players[playerId];
+    if (player) ejectFromTitan(player);
+    return { nuclear: false, voiceCue, totalDamage: 0 };
+  }
+  __name(pullOverheadEjectHandle, "pullOverheadEjectHandle");
   var BRAND_ORDER = [
     "valkyrie",
     "aegis",
@@ -2651,6 +2757,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       coreUltimatesUsed: 0,
       activePreset: "SHATTERDOME_GUARD",
       comfort: createInitialComfortSettings(),
+      lastVoiceCue: null,
+      holoMapPingIndex: 0,
       lastDropCall: null,
       gauntletStartedAtMs: null,
       gauntletTargetsLeft: mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0,
@@ -2663,6 +2771,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       hardpoints: createInitialHardpoints(),
       mechDash: createInitialMechDash(),
       mechVitals: createInitialMechVitals(),
+      mechDrift: createInitialMechDrift(),
       rangeTelemetry: createInitialRangeTelemetry(),
       killFeed: []
     };
@@ -2693,6 +2802,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     state.drones = createInitialDrones();
     state.mechDash = createInitialMechDash();
     state.mechVitals = createInitialMechVitals();
+    state.mechDrift = createInitialMechDrift();
+    state.lastVoiceCue = null;
     state.rangeTelemetry = createInitialRangeTelemetry();
     pushKillFeed(state, "PROVING GROUNDS TARGETS RESET");
   }
@@ -2779,6 +2890,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     }
     state.mechDash = createInitialMechDash();
     state.mechVitals = createInitialMechVitals();
+    state.mechDrift = createInitialMechDrift();
+    state.lastVoiceCue = null;
     state.rangeTelemetry = createInitialRangeTelemetry();
     state.killFeed = [];
     for (const p of Object.values(state.players)) {
@@ -3992,8 +4105,11 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     const breachLine = match2.mode === "breach_defense" || match2.breach?.bossActive ? `WAVE ${match2.breach?.wave ?? 1}/${match2.breach?.maxWaves ?? 5}  |  BOSS HP: ${match2.breach?.bossHp ?? 0}/${match2.breach?.bossMaxHp ?? 5e3} (SHD ${match2.breach?.bossShield ?? 0})` : null;
     const rank = computePilotRank(match2, player);
     const medals = computeEarnedMedals(match2, player).map((m) => MEDAL_LABELS[m]);
+    const drift = match2.mechDrift?.[weightKey];
+    const driftSuffix = drift?.driftActive ? "  |  DRIFT: 100% [+20%]" : "";
+    const voiceSuffix = match2.lastVoiceCue ? `  |  OS: ${match2.lastVoiceCue}` : "";
     const rankBadgeText = medals.length > 0 ? `RANK: ${rank}  |  MEDALS: ${medals.join(", ")}` : `RANK: ${rank}`;
-    const bestText = breachLine ? `BRAND: ${brand.label} (${brand.code})  |  ${breachLine}` : match2.roundPhase === "postmatch" && match2.mvpSummary ? `BRAND: ${brand.label} (${brand.code})  |  ${match2.mvpSummary}` : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  ${rankBadgeText}`;
+    const bestText = breachLine ? `BRAND: ${brand.label} (${brand.code})  |  ${breachLine}${driftSuffix}` : match2.roundPhase === "postmatch" && match2.mvpSummary ? `BRAND: ${brand.label} (${brand.code})  |  ${match2.mvpSummary}` : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  ${rankBadgeText}${driftSuffix}${voiceSuffix}`;
     const statusBadge = match2.winner === "militia" ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan } : match2.winner === "apex" ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange } : match2.phase === "playing" ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold } : { words: brand.shortLabel, colour: brand.accentHex };
     const feed = match2.killFeed.slice(0, 4);
     return {
@@ -4185,6 +4301,14 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     } else {
       for (const k of ALL_MECH_WEIGHT_KEYS) {
         if (!parsed.mechVitals[k]) parsed.mechVitals[k] = defaultVitals[k];
+      }
+    }
+    const defaultDrift = createInitialMechDrift();
+    if (!parsed.mechDrift) {
+      parsed.mechDrift = defaultDrift;
+    } else {
+      for (const k of ALL_MECH_WEIGHT_KEYS) {
+        if (!parsed.mechDrift[k]) parsed.mechDrift[k] = defaultDrift[k];
       }
     }
     if (!parsed.hardpoints) {
@@ -4491,6 +4615,41 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         await scene.ShowToast?.(`[NUCLEAR EJECT DETONATED!] ${res.callsign} (${res.totalDamage} DMG)`).catch(() => void 0);
         return res;
       }, "triggerNuclearEject"),
+      joinNeuralDrift: /* @__PURE__ */ __name(async (weight, role = "copilot") => {
+        const drift = joinNeuralDrift(match, weight, meUid, role);
+        await persistMatch();
+        if (drift.driftActive) {
+          await scene.ShowToast?.(selectVoiceCue("drift_sync")).catch(() => void 0);
+        }
+        return { drift, multiplier: getDriftDamageMultiplier(match, weight) };
+      }, "joinNeuralDrift"),
+      leaveNeuralDrift: /* @__PURE__ */ __name(async (weight) => {
+        const drift = leaveNeuralDrift(match, weight, meUid);
+        await persistMatch();
+        return drift;
+      }, "leaveNeuralDrift"),
+      clickHoloMap: /* @__PURE__ */ __name(async () => {
+        const banner = cycleHoloMapPing(match);
+        await persistMatch();
+        await scene.ShowToast?.(banner).catch(() => void 0);
+        return banner;
+      }, "clickHoloMap"),
+      pullEjectHandle: /* @__PURE__ */ __name(async (weight) => {
+        const capWeight = weight === "triarm" ? "TriArm" : weight.charAt(0).toUpperCase() + weight.slice(1);
+        const res = pullOverheadEjectHandle(match, weight, meUid, Date.now());
+        if (res.nuclear) {
+          for (let i = 0; i < 6; i++) {
+            const angle = i / 6 * Math.PI * 2;
+            blasts.burstAt({ x: Math.cos(angle) * 16, y: 4, z: Math.sin(angle) * 16 });
+          }
+        }
+        await persistMatch();
+        await scene.SendToVisualScripting?.(`MechConsole_${capWeight}_Eject`, { weight, nuclear: res.nuclear }).catch(() => void 0);
+        await scene.TeleportTo?.(new BS.Vector3(-16, res.nuclear ? 18 : 1.2, -10), 90, true).catch(() => void 0);
+        await scene.ShowToast?.(`[CONN-POD OS] ${res.voiceCue}`).catch(() => void 0);
+        return res;
+      }, "pullEjectHandle"),
+      selectVoiceCue,
       onShot: /* @__PURE__ */ __name(async (weaponKind, hitName, xCm, yCm, zCm, isAntiTitan) => {
         const payload = parseShotPayload(weaponKind, hitName, xCm, yCm, zCm, isAntiTitan);
         if (!payload) return null;
@@ -4861,7 +5020,25 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         if (spectatorTp) {
           spectatorTp.On("click", () => void api.teleportSpectator());
         }
-      })()
+        const holoMap = await scene.Find(SCENE_IDS.holoMapTable);
+        if (holoMap) {
+          holoMap.On("click", () => void api.clickHoloMap());
+        }
+      })(),
+      ...ALL_MECH_WEIGHT_KEYS.flatMap((weight) => [
+        (async () => {
+          const seatObj = await scene.Find(SCENE_IDS.coPilotSeats[weight]);
+          if (seatObj) {
+            seatObj.On("click", () => void api.joinNeuralDrift(weight, "copilot"));
+          }
+        })(),
+        (async () => {
+          const handleObj = await scene.Find(SCENE_IDS.mechEjectHandles[weight]);
+          if (handleObj) {
+            handleObj.On("click", () => void api.pullEjectHandle(weight));
+          }
+        })()
+      ])
     ]);
     globalThis.__IRONFALL__ = api;
     queueSceneWork(syncSceneVisuals);

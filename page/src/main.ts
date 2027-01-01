@@ -33,19 +33,25 @@ import {
   createInitialHardpoints,
   createInitialMatch,
   createInitialMechDash,
+  createInitialMechDrift,
   createInitialMechVitals,
   createInitialRangeTelemetry,
   cycleBrand,
   cycleComfortSettings,
+  cycleHoloMapPing,
   cycleLoadoutPreset,
+  type DriftRole,
   ejectFromTitan,
   ensurePlayer,
   type GameMode,
   type GauntletGate,
+  getDriftDamageMultiplier,
   handleGauntletGate,
   type HardpointId,
   isValidBrandId,
   isWeakpointHit,
+  joinNeuralDrift,
+  leaveNeuralDrift,
   type LoadoutPresetId,
   MECH_CONSOLE_SPECS,
   MECH_SPECS,
@@ -53,10 +59,12 @@ import {
   MODE_CONFIG,
   type MatchState,
   parseShotPayload,
+  pullOverheadEjectHandle,
   recordRangeShot,
   rematchRound,
   resetRangeTargets,
   selectNextLiveRangeTarget,
+  selectVoiceCue,
   setBrand,
   startBreachWave,
   startRound,
@@ -146,6 +154,14 @@ function hydrateMatch(raw: unknown): MatchState | null {
   } else {
     for (const k of ALL_MECH_WEIGHT_KEYS) {
       if (!parsed.mechVitals[k]) parsed.mechVitals[k] = defaultVitals[k];
+    }
+  }
+  const defaultDrift = createInitialMechDrift();
+  if (!parsed.mechDrift) {
+    parsed.mechDrift = defaultDrift;
+  } else {
+    for (const k of ALL_MECH_WEIGHT_KEYS) {
+      if (!parsed.mechDrift[k]) parsed.mechDrift[k] = defaultDrift[k];
     }
   }
   if (!parsed.hardpoints) {
@@ -480,6 +496,46 @@ async function bootWorld(): Promise<void> {
         .catch(() => undefined);
       return res;
     },
+    joinNeuralDrift: async (weight: MechWeightKey, role: DriftRole = "copilot") => {
+      const drift = joinNeuralDrift(match, weight, meUid, role);
+      await persistMatch();
+      if (drift.driftActive) {
+        await scene.ShowToast?.(selectVoiceCue("drift_sync")).catch(() => undefined);
+      }
+      return { drift, multiplier: getDriftDamageMultiplier(match, weight) };
+    },
+    leaveNeuralDrift: async (weight: MechWeightKey) => {
+      const drift = leaveNeuralDrift(match, weight, meUid);
+      await persistMatch();
+      return drift;
+    },
+    clickHoloMap: async () => {
+      const banner = cycleHoloMapPing(match);
+      await persistMatch();
+      await scene.ShowToast?.(banner).catch(() => undefined);
+      return banner;
+    },
+    pullEjectHandle: async (weight: MechWeightKey) => {
+      const capWeight =
+        weight === "triarm" ? "TriArm" : weight.charAt(0).toUpperCase() + weight.slice(1);
+      const res = pullOverheadEjectHandle(match, weight, meUid, Date.now());
+      if (res.nuclear) {
+        for (let i = 0; i < 6; i++) {
+          const angle = (i / 6) * Math.PI * 2;
+          blasts.burstAt({ x: Math.cos(angle) * 16, y: 4, z: Math.sin(angle) * 16 });
+        }
+      }
+      await persistMatch();
+      await scene
+        .SendToVisualScripting?.(`MechConsole_${capWeight}_Eject`, { weight, nuclear: res.nuclear })
+        .catch(() => undefined);
+      await scene
+        .TeleportTo?.(new BS.Vector3(-16, res.nuclear ? 18.0 : 1.2, -10), 90, true)
+        .catch(() => undefined);
+      await scene.ShowToast?.(`[CONN-POD OS] ${res.voiceCue}`).catch(() => undefined);
+      return res;
+    },
+    selectVoiceCue,
     onShot: async (
       weaponKind: unknown,
       hitName: unknown,
@@ -931,7 +987,25 @@ async function bootWorld(): Promise<void> {
       if (spectatorTp) {
         spectatorTp.On("click", () => void api.teleportSpectator());
       }
+      const holoMap = await scene.Find(SCENE_IDS.holoMapTable);
+      if (holoMap) {
+        holoMap.On("click", () => void api.clickHoloMap());
+      }
     })(),
+    ...ALL_MECH_WEIGHT_KEYS.flatMap((weight) => [
+      (async () => {
+        const seatObj = await scene.Find(SCENE_IDS.coPilotSeats[weight]);
+        if (seatObj) {
+          seatObj.On("click", () => void api.joinNeuralDrift(weight, "copilot"));
+        }
+      })(),
+      (async () => {
+        const handleObj = await scene.Find(SCENE_IDS.mechEjectHandles[weight]);
+        if (handleObj) {
+          handleObj.On("click", () => void api.pullEjectHandle(weight));
+        }
+      })(),
+    ]),
   ]);
 
   (globalThis as unknown as { __IRONFALL__?: typeof api }).__IRONFALL__ = api;
