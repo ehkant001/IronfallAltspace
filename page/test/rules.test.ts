@@ -1368,9 +1368,11 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.match(builder, /AltspaceQuestOptimizer\.Run\(/);
 
     const targetRaw = fs.readFileSync(path.join(repoRoot, "Assets/WebRoot/world-target.json"), "utf8");
-    assert.doesNotMatch(targetRaw, /8627/);
     const target = JSON.parse(targetRaw);
     assert.equal(target.scenePath, "Assets/Scenes/IronfallAltspace.unity");
-    assert.equal(target.expectedStatus, 100);
+    assert.equal(target.worldId, "8627");
+    assert.equal(target.slug, "425991");
+    assert.equal(target.worldName, "Ironfall Arena — WIP");
+    assert.equal(target.expectedStatus, 1000);
   });
 });

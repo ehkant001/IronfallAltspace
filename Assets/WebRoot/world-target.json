@@ -1,1 +1,8 @@
-{"scenePath":"Assets/Scenes/IronfallAltspace.unity","worldId":"","slug":"","expectedStatus":100}
+{
+  "scenePath": "Assets/Scenes/IronfallAltspace.unity",
+  "worldId": "8627",
+  "worldName": "Ironfall Arena — WIP",
+  "slug": "425991",
+  "description": "Titanfall-inspired VR combat arena with Setup Sanctuary, articulated enemy rigs, loadout presets, and live progression. Work in progress.",
+  "expectedStatus": 1000
+}
