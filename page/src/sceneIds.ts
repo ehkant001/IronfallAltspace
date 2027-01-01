@@ -198,9 +198,60 @@ export const SCENE_IDS = {
     "Spawn_Apex_3",
     "Spawn_Apex_4",
   ],
+  setupSanctuaryZone: "SetupSanctuary_Zone",
   gauntletStart: "GauntletStart",
   gauntletFinish: "GauntletFinish",
 } as const;
+
+export const ENEMY_RIG_IDS = [
+  ...SCENE_IDS.targetDrones,
+  "ArmoredMechDummy_1",
+  "ArmoredMechDummy_2",
+  SCENE_IDS.bossSiegeUnit,
+] as const;
+
+export type EnemyRigId = (typeof ENEMY_RIG_IDS)[number];
+
+export interface EnemyPivotIds {
+  root: string;
+  torso: string;
+  turret?: string;
+  armL: string;
+  armR: string;
+  legL?: string;
+  legR?: string;
+}
+
+export function getEnemyPivotIds(enemyId: EnemyRigId): EnemyPivotIds {
+  if (enemyId === SCENE_IDS.bossSiegeUnit) {
+    return {
+      root: enemyId,
+      torso: `${enemyId}_Torso`,
+      turret: `${enemyId}_Turret`,
+      armL: `${enemyId}_ArmL`,
+      armR: `${enemyId}_ArmR`,
+      legL: `${enemyId}_LegL`,
+      legR: `${enemyId}_LegR`,
+    };
+  }
+  if (enemyId.startsWith("ArmoredMechDummy_")) {
+    return {
+      root: enemyId,
+      torso: `${enemyId}_Torso`,
+      armL: `${enemyId}_ArmL`,
+      armR: `${enemyId}_ArmR`,
+      legL: `${enemyId}_LegL`,
+      legR: `${enemyId}_LegR`,
+    };
+  }
+  return {
+    root: enemyId,
+    torso: `${enemyId}_Torso`,
+    turret: `${enemyId}_Turret`,
+    armL: `${enemyId}_ArmL`,
+    armR: `${enemyId}_ArmR`,
+  };
+}
 
 export type TargetDroneId = (typeof SCENE_IDS.targetDrones)[number];
 export type RangeTargetId = (typeof SCENE_IDS.rangeTargets)[number];
@@ -208,6 +259,7 @@ export type RangeTargetId = (typeof SCENE_IDS.rangeTargets)[number];
 export function listRegisteredSceneIds(): string[] {
   return [
     SCENE_IDS.arenaRoot,
+    SCENE_IDS.setupSanctuaryZone,
     SCENE_IDS.commandBoard,
     SCENE_IDS.scoreBoard,
     SCENE_IDS.titanModels.vanguard,

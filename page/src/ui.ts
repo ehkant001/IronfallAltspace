@@ -15,14 +15,17 @@ import {
   type GameMode,
   getDamageState,
   getMechSpecForTitan,
+  getSetupSanctuaryStatus,
   LOADOUT_PRESETS,
   MASTERY_CAMO_LABELS,
   MEDAL_LABELS,
   MODE_CONFIG,
   type MatchState,
   type PlayerState,
+  SETUP_SANCTUARY_BANNER,
   type Team,
   type TitanClass,
+  type Vec3,
   WEATHER_LABELS,
 } from "./rules.ts";
 import { SCENE_IDS } from "./sceneIds.ts";
@@ -143,7 +146,12 @@ export interface ArenaBoards {
   spectatorReady: boolean;
   jumbotronReady: boolean;
   hallReady: boolean;
-  update(match: MatchState, localPlayer: PlayerState | undefined, nowMs: number): void;
+  update(
+    match: MatchState,
+    localPlayer: PlayerState | undefined,
+    nowMs: number,
+    playerPos?: Partial<Vec3> | null,
+  ): void;
 }
 
 function formatTimer(totalSec: number): string {
@@ -156,19 +164,26 @@ function formatTimer(totalSec: number): string {
 export function buildCommandValues(
   match: MatchState,
   player: PlayerState | undefined,
+  nowMs = Date.now(),
+  playerPos?: Partial<Vec3> | null,
 ): BoardValues {
   const team: Team = player?.team ?? "militia";
   const titan: TitanClass = player?.titanClass ?? "vanguard";
   const mech = getMechSpecForTitan(titan);
   const brandId: BrandId = match.activeBrand ?? "valkyrie";
   const brand = BRAND_SPECS[brandId];
+  const sanctuary = getSetupSanctuaryStatus(match, playerPos, nowMs);
   const meter = player ? (player.inTitan ? player.coreMeter : player.titanMeter) : 0;
   const phaseLabel =
-    match.phase === "playing"
-      ? "LIVE"
-      : match.phase === "ended"
-        ? "COMPLETE"
-        : "PROVING GROUNDS";
+    sanctuary.reason === "deploy_grace"
+      ? `GRACE ${Math.ceil(sanctuary.graceRemainingMs / 1000)}S`
+      : sanctuary.protected
+        ? "SANCTUARY"
+        : match.phase === "playing"
+          ? "LIVE"
+          : match.phase === "ended"
+            ? "COMPLETE"
+            : "PROVING GROUNDS";
 
   const titanButtonLabel = player?.inTitan
     ? `EJECT ${mech.label}`
@@ -188,6 +203,7 @@ export function buildCommandValues(
   return {
     lines: {
       title: "IRONFALL // MECH PROVING GROUNDS",
+      sanctuaryBanner: sanctuary.protected ? SETUP_SANCTUARY_BANNER : null,
       modeHeader: `GAME MODE: ${MODE_CONFIG[match.mode].label}`,
       teamHeader: `FACTION: ${TEAM_LABELS[team]}`,
       titanHeader: `CHASSIS: ${mech.callsign} [${mech.weightClass}] — ${mech.primaryWeapon}`,
@@ -199,11 +215,15 @@ export function buildCommandValues(
       modeHeader: {
         words: phaseLabel,
         colour:
-          match.phase === "playing"
-            ? FOUNDRY_PALETTE.cyan
-            : match.phase === "ended"
-              ? FOUNDRY_PALETTE.gold
-              : brand.accentHex,
+          sanctuary.reason === "deploy_grace"
+            ? FOUNDRY_PALETTE.gold
+            : sanctuary.protected
+              ? FOUNDRY_PALETTE.cyan
+              : match.phase === "playing"
+                ? FOUNDRY_PALETTE.cyan
+                : match.phase === "ended"
+                  ? FOUNDRY_PALETTE.gold
+                  : brand.accentHex,
       },
     },
     choices: {
@@ -225,7 +245,7 @@ export function buildCommandValues(
       cycleGadget: `PILOT GADGET: ${(match.activeGadget ?? "a_wall").toUpperCase()}`,
       resetTargets: "RESET RANGE TARGETS",
       skyDrop: skyDropLabel,
-      startMatch: match.phase === "playing" ? "RESTART MATCH" : match.roundPhase === "postmatch" ? "REMATCH" : "START MATCH",
+      startMatch: match.phase === "playing" ? "RESTART MATCH" : match.roundPhase === "postmatch" ? "REMATCH" : "START ROUND",
       titanAction: titanButtonLabel,
     },
   };
@@ -235,7 +255,9 @@ export function buildScoreboardValues(
   match: MatchState,
   nowMs: number,
   player?: PlayerState,
+  playerPos?: Partial<Vec3> | null,
 ): BoardValues {
+  const sanctuary = getSetupSanctuaryStatus(match, playerPos, nowMs);
   const elapsedSec =
     match.phase === "playing" ? Math.max(0, (nowMs - match.startedAtMs) / 1000) : 0;
   const remainingSec = Math.max(0, match.durationSec - elapsedSec);
@@ -317,19 +339,24 @@ export function buildScoreboardValues(
       : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  ${rankBadgeText}${driftSuffix}${voiceSuffix}`;
 
   const statusBadge =
-    match.winner === "militia"
-      ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan }
-      : match.winner === "apex"
-        ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange }
-        : match.phase === "playing"
-          ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold }
-          : { words: brand.shortLabel, colour: brand.accentHex };
+    sanctuary.reason === "deploy_grace"
+      ? { words: `GRACE ${Math.ceil(sanctuary.graceRemainingMs / 1000)}S`, colour: FOUNDRY_PALETTE.gold }
+      : sanctuary.protected
+        ? { words: "SANCTUARY", colour: FOUNDRY_PALETTE.cyan }
+        : match.winner === "militia"
+          ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan }
+          : match.winner === "apex"
+            ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange }
+            : match.phase === "playing"
+              ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold }
+              : { words: brand.shortLabel, colour: brand.accentHex };
 
   const feed = match.killFeed.slice(0, 4);
 
   return {
     lines: {
       title: `IRONFALL // ${MODE_CONFIG[match.mode].label}`,
+      sanctuaryBanner: sanctuary.protected ? SETUP_SANCTUARY_BANNER : null,
       scores: `MILITIA ${match.militiaScore}  —  ${match.apexScore} APEX`,
       mechSpecs: mechSpecLine,
       telemetry: telemetryLine,
@@ -363,7 +390,12 @@ export function buildScoreboardValues(
   };
 }
 
-export function buildJumbotronValues(match: MatchState, nowMs: number): BoardValues {
+export function buildJumbotronValues(
+  match: MatchState,
+  nowMs: number,
+  playerPos?: Partial<Vec3> | null,
+): BoardValues {
+  const sanctuary = getSetupSanctuaryStatus(match, playerPos, nowMs);
   const elapsedSec =
     match.phase === "playing" ? Math.max(0, (nowMs - match.startedAtMs) / 1000) : 0;
   const remainingSec = Math.max(0, match.durationSec - elapsedSec);
@@ -372,6 +404,7 @@ export function buildJumbotronValues(match: MatchState, nowMs: number): BoardVal
   return {
     lines: {
       title: `IRONFALL ARENA 1.0  //  ${MODE_CONFIG[match.mode].label}`,
+      sanctuaryBanner: sanctuary.protected ? SETUP_SANCTUARY_BANNER : null,
       scores: `MILITIA ${match.militiaScore}   —   ${match.apexScore} APEX`,
       boss: bossLine,
       status: `TIME: ${formatTimer(remainingSec)}  |  WEATHER: ${WEATHER_LABELS[match.weather ?? "golden_dusk"]}  |  CAMO: ${MASTERY_CAMO_LABELS[match.activeCamo ?? "standard"]}`,
@@ -380,7 +413,10 @@ export function buildJumbotronValues(match: MatchState, nowMs: number): BoardVal
       feed2: feed[2] ?? null,
     },
     badges: {
-      title: { words: "LIVE 1.0", colour: FOUNDRY_PALETTE.gold },
+      title: {
+        words: sanctuary.protected ? "SANCTUARY" : "LIVE 1.0",
+        colour: sanctuary.protected ? FOUNDRY_PALETTE.cyan : FOUNDRY_PALETTE.gold,
+      },
     },
   };
 }
@@ -415,7 +451,8 @@ export async function createArenaBoards(
   if (commandOpened) {
     const commandLayout: readonly BoardPart[] = [
       { kind: "line", key: "title", variant: "title" },
-      { kind: "line", key: "modeHeader", variant: "heading", gapAbove: 12, badge: true },
+      { kind: "line", key: "sanctuaryBanner", variant: "label", gapAbove: 4 },
+      { kind: "line", key: "modeHeader", variant: "heading", gapAbove: 10, badge: true },
       {
         kind: "choices",
         key: "mode",
@@ -468,6 +505,7 @@ export async function createArenaBoards(
 
   const scoreLayout: readonly BoardPart[] = [
     { kind: "line", key: "title", variant: "title", badge: true },
+    { kind: "line", key: "sanctuaryBanner", variant: "heading", gapAbove: 6 },
     { kind: "line", key: "scores", variant: "display", gapAbove: 10 },
     { kind: "meter", key: "militiaProgress", gapAbove: 6 },
     { kind: "meter", key: "apexProgress", gapAbove: 6 },
@@ -503,6 +541,7 @@ export async function createArenaBoards(
         face: "paper",
         layout: [
           { kind: "line", key: "title", variant: "title", badge: true },
+          { kind: "line", key: "sanctuaryBanner", variant: "heading", gapAbove: 8 },
           { kind: "line", key: "scores", variant: "hero", gapAbove: 14 },
           { kind: "line", key: "boss", variant: "heading", gapAbove: 14 },
           { kind: "line", key: "status", variant: "body-large", gapAbove: 10 },
@@ -535,12 +574,12 @@ export async function createArenaBoards(
     spectatorReady: spectatorBoard !== null,
     jumbotronReady: jumbotronBoard !== null,
     hallReady: hallBoard !== null,
-    update(match, localPlayer, nowMs) {
-      commandBoard?.set(buildCommandValues(match, localPlayer));
-      const scoreValues = buildScoreboardValues(match, nowMs, localPlayer);
+    update(match, localPlayer, nowMs, playerPos) {
+      commandBoard?.set(buildCommandValues(match, localPlayer, nowMs, playerPos));
+      const scoreValues = buildScoreboardValues(match, nowMs, localPlayer, playerPos);
       scoreBoard?.set(scoreValues);
       spectatorBoard?.set(scoreValues);
-      jumbotronBoard?.set(buildJumbotronValues(match, nowMs));
+      jumbotronBoard?.set(buildJumbotronValues(match, nowMs, playerPos));
       hallBoard?.set(buildHallOfLegendsValues(match));
     },
   };

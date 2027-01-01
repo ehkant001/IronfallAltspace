@@ -722,10 +722,19 @@ namespace IronfallAltspace.Editor
         {
             float baseHeight = fbxName.IndexOf("Strider", StringComparison.OrdinalIgnoreCase) >= 0 ? 5.4f : 6.0f;
             float scaleFactor = targetHeight / baseHeight;
+            string idx = dummyName.EndsWith("_2", StringComparison.Ordinal) ? "2" : "1";
+
+            // Anchor pedestal stationary under parent so patrolling Crimson Jaegers stride freely without sliding the dais
+            if (lib.GravityTurntable != null)
+            {
+                var dais = PlaceNormalizedMesh(parent, $"TargetPedestal_{idx}", lib.GravityTurntable, worldPos + new Vector3(0f, 0.35f, 0f), worldRot.eulerAngles, new Vector3(14.5f, 0.70f, 14.5f), palette.Frame, false);
+                dais.isStatic = true;
+            }
 
             var root = new GameObject(dummyName);
             root.transform.SetParent(parent, false);
             root.transform.SetPositionAndRotation(worldPos, worldRot);
+            root.isStatic = false;
             root.AddComponent<BSObjectId>();
 
             var col = root.AddComponent<BoxCollider>();
@@ -733,28 +742,60 @@ namespace IronfallAltspace.Editor
             col.size = new Vector3(9.6f, targetHeight, 8.0f);
             col.isTrigger = false;
 
-            if (lib.GravityTurntable != null)
-                PlaceNormalizedMesh(root.transform, "TargetPedestal", lib.GravityTurntable, new Vector3(0f, 0.35f, 0f), Vector3.zero, new Vector3(14.5f, 0.70f, 14.5f), palette.Frame, false);
-
-            var mechGo = InstantiateBlenderMech(root.transform, fbxName, palette, scaleFactor);
-            if (mechGo != null)
-                mechGo.transform.localPosition += new Vector3(0f, 0.38f, 0f);
-
-            // v16 Dedicated Raycastable Critical Weakpoint Hitboxes with glowing gold target-lock corner brackets!
-            string idx = dummyName.EndsWith("_2", StringComparison.Ordinal) ? "2" : "1";
             var matGold = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_AmberBeacon.mat") ?? palette.Emissive;
             var matTeal = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_TealOptic.mat") ?? palette.Emissive;
-            BuildWeakpointTarget(root.transform, $"Weakpoint_Reactor_{idx}", new Vector3(0f, targetHeight * 0.67f, 4.15f), new Vector3(3.4f, 3.4f, 1.8f), matGold);
-            BuildWeakpointTarget(root.transform, $"Weakpoint_Visor_{idx}", new Vector3(0f, targetHeight * 0.83f, 4.15f), new Vector3(3.0f, 2.2f, 1.8f), matGold);
+            var matCrimson = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_OrangeGlow.mat") ?? palette.Emissive;
+
+            // Articulated waist-level torso pivot for yaw tracking, breathing, stagger, and death collapse
+            float torsoHeight = targetHeight * 0.44f;
+            var torso = CreateArticulatedPivot(root.transform, $"{dummyName}_Torso", new Vector3(0f, torsoHeight, 0f));
+
+            var mechGo = InstantiateBlenderMech(torso.transform, fbxName, palette, scaleFactor);
+            if (mechGo != null)
+            {
+                mechGo.transform.localPosition = new Vector3(0f, -torsoHeight + 0.38f, 0f);
+                SetSubtreeNonStatic(mechGo);
+            }
+
+            // Articulated shoulder weapon-pod pivots for attack wind-up telegraph & recoil
+            var armL = CreateArticulatedPivot(torso.transform, $"{dummyName}_ArmL", new Vector3(-4.1f, targetHeight * 0.24f, 0.6f));
+            var armLPod = MakePrim(armL.transform, PrimitiveType.Cube, "ArmPodL", new Vector3(0f, -0.4f, 1.3f), Vector3.zero, new Vector3(1.1f, 1.2f, 3.0f), palette.Frame, false);
+            armLPod.isStatic = false;
+            var armLMuzzle = MakePrim(armL.transform, PrimitiveType.Cylinder, "ArmMuzzleL", new Vector3(0f, -0.4f, 3.1f), new Vector3(90f, 0f, 0f), new Vector3(0.45f, 0.75f, 0.45f), matCrimson, false);
+            armLMuzzle.isStatic = false;
+
+            var armR = CreateArticulatedPivot(torso.transform, $"{dummyName}_ArmR", new Vector3(4.1f, targetHeight * 0.24f, 0.6f));
+            var armRPod = MakePrim(armR.transform, PrimitiveType.Cube, "ArmPodR", new Vector3(0f, -0.4f, 1.3f), Vector3.zero, new Vector3(1.1f, 1.2f, 3.0f), palette.Frame, false);
+            armRPod.isStatic = false;
+            var armRMuzzle = MakePrim(armR.transform, PrimitiveType.Cylinder, "ArmMuzzleR", new Vector3(0f, -0.4f, 3.1f), new Vector3(90f, 0f, 0f), new Vector3(0.45f, 0.75f, 0.45f), matCrimson, false);
+            armRMuzzle.isStatic = false;
+
+            // Articulated hip stride pivots for patrolling leg motion
+            var legL = CreateArticulatedPivot(root.transform, $"{dummyName}_LegL", new Vector3(-2.1f, torsoHeight * 0.92f, 0f));
+            var legLStrut = MakePrim(legL.transform, PrimitiveType.Cube, "StrideGreaveL", new Vector3(0f, -torsoHeight * 0.46f, 0.25f), Vector3.zero, new Vector3(1.3f, torsoHeight * 0.76f, 1.4f), palette.Frame, false);
+            legLStrut.isStatic = false;
+            var legLTrim = MakePrim(legL.transform, PrimitiveType.Cube, "StrideTrimL", new Vector3(0f, -torsoHeight * 0.46f, 0.98f), Vector3.zero, new Vector3(0.32f, torsoHeight * 0.56f, 0.16f), matCrimson, false);
+            legLTrim.isStatic = false;
+
+            var legR = CreateArticulatedPivot(root.transform, $"{dummyName}_LegR", new Vector3(2.1f, torsoHeight * 0.92f, 0f));
+            var legRStrut = MakePrim(legR.transform, PrimitiveType.Cube, "StrideGreaveR", new Vector3(0f, -torsoHeight * 0.46f, 0.25f), Vector3.zero, new Vector3(1.3f, torsoHeight * 0.76f, 1.4f), palette.Frame, false);
+            legRStrut.isStatic = false;
+            var legRTrim = MakePrim(legR.transform, PrimitiveType.Cube, "StrideTrimR", new Vector3(0f, -torsoHeight * 0.46f, 0.98f), Vector3.zero, new Vector3(0.32f, torsoHeight * 0.56f, 0.16f), matCrimson, false);
+            legRTrim.isStatic = false;
+
+            // v16 Dedicated Raycastable Critical Weakpoint Hitboxes attached to torso so they track torso rotation
+            BuildWeakpointTarget(torso.transform, $"Weakpoint_Reactor_{idx}", new Vector3(0f, targetHeight * 0.67f - torsoHeight, 4.15f), new Vector3(3.4f, 3.4f, 1.8f), matGold);
+            BuildWeakpointTarget(torso.transform, $"Weakpoint_Visor_{idx}", new Vector3(0f, targetHeight * 0.83f - torsoHeight, 4.15f), new Vector3(3.0f, 2.2f, 1.8f), matGold);
 
             // v35 Clickable Glowing Emerald Rodeo Nuclear Power Battery Pack on upper shoulder!
-            BuildRodeoBatteryPack(root.transform, $"RodeoBattery_Dummy{idx}", new Vector3(3.1f, targetHeight * 0.78f, 1.6f), 1.0f, palette.Frame, matTeal);
+            BuildRodeoBatteryPack(torso.transform, $"RodeoBattery_Dummy{idx}", new Vector3(3.1f, targetHeight * 0.78f - torsoHeight, 1.6f), 1.0f, palette.Frame, matTeal);
 
             return root;
         }
 
         /// <summary>
-        /// v38 Colossal 40m Category-IV Mega-Boss Siege Unit with Multi-Phase Weakpoints (KneeL/KneeR/Dorsal/Core) + RodeoBattery_Boss!
+        /// v38 Colossal 40m Category-IV Mega-Boss Siege Unit with articulated sub-pivots,
+        /// Multi-Phase Weakpoints (KneeL/KneeR/Dorsal/Core) + RodeoBattery_Boss!
         /// </summary>
         public static GameObject BuildBossSiegeUnit(
             Transform parent,
@@ -767,9 +808,16 @@ namespace IronfallAltspace.Editor
         {
             float scaleFactor = targetHeight / 6.5f; // Mech_Heavy_Colossus base height = 6.5m
 
+            if (lib.GravityTurntable != null)
+            {
+                var dais = PlaceNormalizedMesh(parent, "BossBreachDais", lib.GravityTurntable, worldPos + new Vector3(0f, 0.55f, 0f), worldRot.eulerAngles, new Vector3(26.0f, 1.1f, 26.0f), palette.Frame, false);
+                dais.isStatic = true;
+            }
+
             var root = new GameObject(bossName);
             root.transform.SetParent(parent, false);
             root.transform.SetPositionAndRotation(worldPos, worldRot);
+            root.isStatic = false;
             root.AddComponent<BSObjectId>();
 
             var col = root.AddComponent<BoxCollider>();
@@ -777,22 +825,79 @@ namespace IronfallAltspace.Editor
             col.size = new Vector3(18.5f, targetHeight, 14.5f);
             col.isTrigger = false;
 
-            if (lib.GravityTurntable != null)
-                PlaceNormalizedMesh(root.transform, "BossBreachDais", lib.GravityTurntable, new Vector3(0f, 0.55f, 0f), Vector3.zero, new Vector3(26.0f, 1.1f, 26.0f), palette.Frame, false);
-
-            var mechGo = InstantiateBlenderMech(root.transform, "Mech_Heavy_Colossus.fbx", palette, scaleFactor);
-            if (mechGo != null)
-                mechGo.transform.localPosition += new Vector3(0f, 0.58f, 0f);
-
             var matGold = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_AmberBeacon.mat") ?? palette.Emissive;
             var matTeal = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_TealOptic.mat") ?? palette.Emissive;
-            BuildWeakpointTarget(root.transform, "Weakpoint_BossCore", new Vector3(0f, targetHeight * 0.67f, 7.2f), new Vector3(6.4f, 6.4f, 2.8f), matGold);
-            BuildWeakpointTarget(root.transform, "Weakpoint_BossKneeL", new Vector3(-5.2f, targetHeight * 0.28f, 5.6f), new Vector3(4.2f, 4.2f, 2.4f), matGold);
-            BuildWeakpointTarget(root.transform, "Weakpoint_BossKneeR", new Vector3(5.2f, targetHeight * 0.28f, 5.6f), new Vector3(4.2f, 4.2f, 2.4f), matGold);
-            BuildWeakpointTarget(root.transform, "Weakpoint_BossDorsal", new Vector3(0f, targetHeight * 0.87f, 6.4f), new Vector3(5.0f, 3.6f, 2.4f), matGold);
-            BuildRodeoBatteryPack(root.transform, "RodeoBattery_Boss", new Vector3(6.4f, targetHeight * 0.78f, 2.8f), 1.65f, palette.Frame, matTeal);
+            var matCrimson = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_OrangeGlow.mat") ?? palette.Emissive;
+
+            float torsoHeight = targetHeight * 0.48f;
+            var torso = CreateArticulatedPivot(root.transform, $"{bossName}_Torso", new Vector3(0f, torsoHeight, 0f));
+
+            var mechGo = InstantiateBlenderMech(torso.transform, "Mech_Heavy_Colossus.fbx", palette, scaleFactor);
+            if (mechGo != null)
+            {
+                mechGo.transform.localPosition = new Vector3(0f, -torsoHeight + 0.58f, 0f);
+                SetSubtreeNonStatic(mechGo);
+            }
+
+            // Articulated dorsal artillery turret for independent target tracking during setup/combat
+            var turret = CreateArticulatedPivot(torso.transform, $"{bossName}_Turret", new Vector3(0f, targetHeight * 0.44f, -1.2f));
+            var turretBody = MakePrim(turret.transform, PrimitiveType.Cube, "DorsalTurretHousing", new Vector3(0f, 0.9f, 0f), Vector3.zero, new Vector3(5.2f, 2.2f, 5.4f), palette.Frame, false);
+            turretBody.isStatic = false;
+            var turretBarrelL = MakePrim(turret.transform, PrimitiveType.Cylinder, "DorsalBarrelL", new Vector3(-1.4f, 1.0f, 4.4f), new Vector3(90f, 0f, 0f), new Vector3(0.65f, 2.6f, 0.65f), matCrimson, false);
+            turretBarrelL.isStatic = false;
+            var turretBarrelR = MakePrim(turret.transform, PrimitiveType.Cylinder, "DorsalBarrelR", new Vector3(1.4f, 1.0f, 4.4f), new Vector3(90f, 0f, 0f), new Vector3(0.65f, 2.6f, 0.65f), matCrimson, false);
+            turretBarrelR.isStatic = false;
+
+            // Articulated shoulder siege arms
+            var armL = CreateArticulatedPivot(torso.transform, $"{bossName}_ArmL", new Vector3(-8.4f, targetHeight * 0.22f, 1.0f));
+            var armLPod = MakePrim(armL.transform, PrimitiveType.Cube, "BossArmPodL", new Vector3(0f, -0.8f, 2.2f), Vector3.zero, new Vector3(2.2f, 2.4f, 5.2f), palette.Frame, false);
+            armLPod.isStatic = false;
+            var armLGlow = MakePrim(armL.transform, PrimitiveType.Cylinder, "BossArmMuzzleL", new Vector3(0f, -0.8f, 5.1f), new Vector3(90f, 0f, 0f), new Vector3(0.85f, 1.2f, 0.85f), matCrimson, false);
+            armLGlow.isStatic = false;
+
+            var armR = CreateArticulatedPivot(torso.transform, $"{bossName}_ArmR", new Vector3(8.4f, targetHeight * 0.22f, 1.0f));
+            var armRPod = MakePrim(armR.transform, PrimitiveType.Cube, "BossArmPodR", new Vector3(0f, -0.8f, 2.2f), Vector3.zero, new Vector3(2.2f, 2.4f, 5.2f), palette.Frame, false);
+            armRPod.isStatic = false;
+            var armRGlow = MakePrim(armR.transform, PrimitiveType.Cylinder, "BossArmMuzzleR", new Vector3(0f, -0.8f, 5.1f), new Vector3(90f, 0f, 0f), new Vector3(0.85f, 1.2f, 0.85f), matCrimson, false);
+            armRGlow.isStatic = false;
+
+            // Articulated leg/knee pivots for knee-buckle stagger
+            var legL = CreateArticulatedPivot(root.transform, $"{bossName}_LegL", new Vector3(-5.2f, targetHeight * 0.28f, 0f));
+            var legLGuard = MakePrim(legL.transform, PrimitiveType.Cube, "BossKneeGuardL", new Vector3(0f, -1.8f, 1.6f), Vector3.zero, new Vector3(2.6f, 6.4f, 2.4f), palette.Frame, false);
+            legLGuard.isStatic = false;
+            BuildWeakpointTarget(legL.transform, "Weakpoint_BossKneeL", new Vector3(0f, 0f, 5.6f), new Vector3(4.2f, 4.2f, 2.4f), matGold);
+
+            var legR = CreateArticulatedPivot(root.transform, $"{bossName}_LegR", new Vector3(5.2f, targetHeight * 0.28f, 0f));
+            var legRGuard = MakePrim(legR.transform, PrimitiveType.Cube, "BossKneeGuardR", new Vector3(0f, -1.8f, 1.6f), Vector3.zero, new Vector3(2.6f, 6.4f, 2.4f), palette.Frame, false);
+            legRGuard.isStatic = false;
+            BuildWeakpointTarget(legR.transform, "Weakpoint_BossKneeR", new Vector3(0f, 0f, 5.6f), new Vector3(4.2f, 4.2f, 2.4f), matGold);
+
+            BuildWeakpointTarget(torso.transform, "Weakpoint_BossCore", new Vector3(0f, targetHeight * 0.67f - torsoHeight, 7.2f), new Vector3(6.4f, 6.4f, 2.8f), matGold);
+            BuildWeakpointTarget(torso.transform, "Weakpoint_BossDorsal", new Vector3(0f, targetHeight * 0.87f - torsoHeight, 6.4f), new Vector3(5.0f, 3.6f, 2.4f), matGold);
+            BuildRodeoBatteryPack(torso.transform, "RodeoBattery_Boss", new Vector3(6.4f, targetHeight * 0.78f - torsoHeight, 2.8f), 1.65f, palette.Frame, matTeal);
 
             return root;
+        }
+
+        private static GameObject CreateArticulatedPivot(Transform parent, string name, Vector3 localPos)
+        {
+            var pivot = new GameObject(name);
+            pivot.transform.SetParent(parent, false);
+            pivot.transform.localPosition = localPos;
+            pivot.transform.localRotation = Quaternion.identity;
+            pivot.isStatic = false;
+            pivot.AddComponent<BSObjectId>();
+            return pivot;
+        }
+
+        private static void SetSubtreeNonStatic(GameObject root)
+        {
+            if (root == null) return;
+            foreach (var tr in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (tr != null && tr.gameObject != null)
+                    tr.gameObject.isStatic = false;
+            }
         }
 
         private static void BuildRodeoBatteryPack(Transform parent, string name, Vector3 localPos, float scale, Material frameMat, Material emeraldMat)
