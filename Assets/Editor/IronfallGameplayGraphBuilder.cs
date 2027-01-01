@@ -21,6 +21,9 @@ namespace IronfallAltspace.Editor
         public const string MechDriveLightPath = "Assets/Graphs/MechDrive_Light.asset";
         public const string MechDriveMediumPath = "Assets/Graphs/MechDrive_Medium.asset";
         public const string MechDriveHeavyPath = "Assets/Graphs/MechDrive_Heavy.asset";
+        public const string MechDriveSniperPath = "Assets/Graphs/MechDrive_Sniper.asset";
+        public const string MechDriveSupportPath = "Assets/Graphs/MechDrive_Support.asset";
+        public const string MechDriveTriArmPath = "Assets/Graphs/MechDrive_TriArm.asset";
         public const string MechConsoleFirePath = "Assets/Graphs/MechConsoleFire.asset";
         public const string MechConsoleOrdnancePath = "Assets/Graphs/MechConsoleOrdnance.asset";
         public const string MechConsoleCorePath = "Assets/Graphs/MechConsoleCore.asset";
@@ -39,6 +42,9 @@ namespace IronfallAltspace.Editor
             BuildTitanDriveAndFireGraph(MechDriveLightPath, "MechDrive_Light", 22.0f, 95f, "mech_light");
             BuildTitanDriveAndFireGraph(MechDriveMediumPath, "MechDrive_Medium", 17.0f, 75f, "mech_medium");
             BuildTitanDriveAndFireGraph(MechDriveHeavyPath, "MechDrive_Heavy", 13.0f, 55f, "mech_heavy");
+            BuildTitanDriveAndFireGraph(MechDriveSniperPath, "MechDrive_Sniper", 19.0f, 88f, "mech_sniper");
+            BuildTitanDriveAndFireGraph(MechDriveSupportPath, "MechDrive_Support", 15.0f, 68f, "mech_support");
+            BuildTitanDriveAndFireGraph(MechDriveTriArmPath, "MechDrive_TriArm", 18.5f, 90f, "mech_triarm");
             BuildMechConsoleFireGraph();
             BuildMechConsoleOrdnanceGraph();
             BuildMechConsoleCoreGraph();
@@ -49,7 +55,7 @@ namespace IronfallAltspace.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallGameplayGraphBuilder] Built all 12 allow-listed Visual Scripting graphs in Assets/Graphs/.");
+            Debug.Log("[IronfallGameplayGraphBuilder] Built all 15 allow-listed Visual Scripting graphs in Assets/Graphs/.");
         }
 
         public static ScriptGraphAsset LoadGraph(string assetPath)

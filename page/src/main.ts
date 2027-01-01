@@ -12,9 +12,11 @@ import {
   activateSupplyPod,
   addDropMeter,
   addWeaponHeat,
+  ALL_MECH_WEIGHT_KEYS,
   applyBossDamage,
   applyCombatHit,
   applyLoadoutPreset,
+  applyMeleeClash,
   applyOrdnanceStrike,
   applyWeakpointOrTargetHit,
   BRAND_SPECS,
@@ -69,6 +71,7 @@ import {
   tickWeaponHeat,
   triggerFuelCellExplosion,
   triggerJaegerDrop,
+  triggerNuclearEject,
   updateComfortSettings,
 } from "./rules.ts";
 import { SCENE_IDS } from "./sceneIds.ts";
@@ -129,11 +132,21 @@ function hydrateMatch(raw: unknown): MatchState | null {
   if (!parsed.rangeTelemetry) {
     parsed.rangeTelemetry = createInitialRangeTelemetry();
   }
+  const defaultDash = createInitialMechDash();
   if (!parsed.mechDash) {
-    parsed.mechDash = createInitialMechDash();
+    parsed.mechDash = defaultDash;
+  } else {
+    for (const k of ALL_MECH_WEIGHT_KEYS) {
+      if (!parsed.mechDash[k]) parsed.mechDash[k] = defaultDash[k];
+    }
   }
+  const defaultVitals = createInitialMechVitals();
   if (!parsed.mechVitals) {
-    parsed.mechVitals = createInitialMechVitals();
+    parsed.mechVitals = defaultVitals;
+  } else {
+    for (const k of ALL_MECH_WEIGHT_KEYS) {
+      if (!parsed.mechVitals[k]) parsed.mechVitals[k] = defaultVitals[k];
+    }
   }
   if (!parsed.hardpoints) {
     parsed.hardpoints = createInitialHardpoints();
@@ -445,6 +458,28 @@ async function bootWorld(): Promise<void> {
       }
       return { onSpectatorBalcony };
     },
+    applyMeleeClash: async (weight: MechWeightKey, targetId?: string) => {
+      const target = targetId ?? selectNextLiveRangeTarget(match) ?? "";
+      const res = applyMeleeClash(match, weight, target, meUid, Date.now());
+      if (res.hit) {
+        blasts.burstAt({ x: 16, y: 5, z: 0 });
+        await persistMatch();
+      }
+      return res;
+    },
+    triggerNuclearEject: async (weight: MechWeightKey) => {
+      const res = triggerNuclearEject(match, weight, meUid, Date.now());
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        blasts.burstAt({ x: Math.cos(angle) * 16, y: 4, z: Math.sin(angle) * 16 });
+      }
+      await persistMatch();
+      await scene.TeleportTo?.(new BS.Vector3(-16, 18.0, -10), 90, true).catch(() => undefined);
+      await scene
+        .ShowToast?.(`[NUCLEAR EJECT DETONATED!] ${res.callsign} (${res.totalDamage} DMG)`)
+        .catch(() => undefined);
+      return res;
+    },
     onShot: async (
       weaponKind: unknown,
       hitName: unknown,
@@ -617,7 +652,8 @@ async function bootWorld(): Promise<void> {
     onConsoleAction: async (weight: MechWeightKey, action: ConsoleAction) => {
       const spec = MECH_CONSOLE_SPECS[weight];
       const mechSpec = MECH_SPECS[spec.mechClass];
-      const capWeight = weight.charAt(0).toUpperCase() + weight.slice(1);
+      const capWeight =
+        weight === "triarm" ? "TriArm" : weight.charAt(0).toUpperCase() + weight.slice(1);
       const now = Date.now();
 
       if (action === "fire") {
@@ -808,8 +844,8 @@ async function bootWorld(): Promise<void> {
     },
   };
 
-  // Bind optional clickable in-cockpit console buttons (MechConsole_<Light|Medium|Heavy>_<Fire|Ordnance|Core|Boost|Eject>)
-  const consoleWeights: readonly MechWeightKey[] = ["light", "medium", "heavy"];
+  // Bind optional clickable in-cockpit console buttons for all 6 Jaeger classes (30 buttons total)
+  const consoleWeights: readonly MechWeightKey[] = ALL_MECH_WEIGHT_KEYS;
   const consoleActions: readonly ConsoleAction[] = ["fire", "ordnance", "core", "boost", "eject"];
   await Promise.all(
     consoleWeights.flatMap((weight) =>

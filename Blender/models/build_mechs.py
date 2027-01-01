@@ -992,7 +992,222 @@ def build_heavy_colossus(mats):
     return jb.finalize_and_export(6.50, os.path.join(OUT_DIR, "Mech_Heavy_Colossus.fbx"))
 
 
+# =============================================================================
+# 4. Mech_Sniper_Phantom (5.6m) — Stealth Recon Railgun Jaeger + Open Cockpit
+# =============================================================================
+def build_sniper_phantom(mats):
+    jb = JaegerBuilder("Mech_Sniper_Phantom", mats)
+
+    # Tall, razor-sleek recon-sniper proportions
+    jb.add_jaeger_leg(-1, -0.54, 3.00, bulk=0.88)
+    jb.add_jaeger_leg( 1,  0.54, 3.00, bulk=0.88)
+    jb.add_jaeger_torso(0.54, 3.00, 4.28, 4.74, bulk=0.88, turbine_r=0.30)
+    jb.add_open_conn_pod_cockpit("PhantomPod", 4.74, bulk=0.88, style="aero")
+
+    # Swept stealth aero wing-shrouds + glowing dorsal optical-cloak emitter pods
+    for sx in (-1, 1):
+        shroud_secs = [
+            jb.stealth_ring((sx * 0.46, 0.56, 4.56), 0.06, 0.36, crest_front=0.35),
+            jb.stealth_ring((sx * 1.18, 1.06, 5.10), 0.04, 0.42, crest_front=0.35),
+            jb.stealth_ring((sx * 1.68, 1.48, 5.56), 0.02, 0.16, crest_front=0.35),
+        ]
+        jb.add_stealth_loft(f"StealthWingShroud_{sx}", shroud_secs, "Armor_Primary", subsurf=1, ridge_crease=0.95, bevel=0.008)
+        # Glowing optical-cloak emitter strip along wing leading edge
+        jb.add_cylinder(
+            f"CloakEmitter_{sx}",
+            Vector((sx * 0.56, 0.48, 4.72)),
+            Vector((sx * 1.42, 1.24, 5.44)),
+            0.036, 0.022, segs=8, mat_name="Optic_Emissive", bevel=0.0,
+        )
+
+    # Dorsal stealth cloak spine fin
+    jb.add_stealth_plate("CloakSpineFin", (0, 0.92, 4.92), 0.18, 1.08, 0.14, (24, 0, 0), "Armor_Secondary", thickness=0.06)
+
+    # Left arm: 5-fingered hand + forearm laser target-designator pod
+    sh_l, el_l, wr_l, f_dir_l = jb.add_jaeger_arm(-1, (-0.98, 0.0, 4.56), bulk=0.86, pauldron_style="aero", add_hand=True, insignia=False)
+    jb.add_cylinder("TargetDesignator", el_l.lerp(wr_l, 0.45) + Vector((-0.24, -0.06, 0.04)), wr_l + f_dir_l * 0.38 + Vector((-0.20, -0.10, 0.04)), 0.055, 0.042, segs=8, mat_name="Frame_Gunmetal")
+    jb.add_cylinder("TargetLens", wr_l + f_dir_l * 0.36 + Vector((-0.20, -0.10, 0.04)), wr_l + f_dir_l * 0.44 + Vector((-0.20, -0.10, 0.04)), 0.036, 0.030, segs=8, mat_name="Optic_Emissive", bevel=0.0)
+
+    # Right arm: Colossal Long-Barrel Electromagnetic Railgun (signature Phantom weapon!)
+    sh_r, el_r, wr_r, f_dir_r = jb.add_jaeger_arm(1, (0.98, 0.0, 4.56), bulk=0.86, pauldron_style="aero", add_hand=False, insignia=True)
+    q_r = Vector((0, 0, -1)).rotation_difference(f_dir_r)
+    rot_r = tuple(math.degrees(a) for a in q_r.to_euler('XYZ'))
+    rot_m = q_r.to_matrix()
+
+    # Sleek armored railgun breech receiver
+    rg_secs = [
+        jb.stealth_ring(wr_r - f_dir_r * 0.24, 0.20, 0.24, crest_front=0.28, rot_deg=rot_r),
+        jb.stealth_ring(wr_r + f_dir_r * 0.42, 0.22, 0.28, crest_front=0.30, rot_deg=rot_r),
+        jb.stealth_ring(wr_r + f_dir_r * 0.88, 0.16, 0.20, crest_front=0.28, rot_deg=rot_r),
+    ]
+    jb.add_stealth_loft("RailgunReceiver", rg_secs, "Armor_Secondary", subsurf=1, ridge_crease=0.94, bevel=0.010)
+
+    # Twin long parallel electromagnetic accelerator rails (~2.4m reach!)
+    for side_off in (-0.095, 0.095):
+        off_v = rot_m @ Vector((side_off, 0.0, 0.0))
+        rail_secs = [
+            jb.stealth_ring(wr_r + f_dir_r * 0.62 + off_v, 0.048, 0.095, crest_front=0.25, rot_deg=rot_r),
+            jb.stealth_ring(wr_r + f_dir_r * 2.38 + off_v, 0.032, 0.068, crest_front=0.25, rot_deg=rot_r),
+        ]
+        jb.add_stealth_loft(f"RailBlade_{int(side_off*100)}", rail_secs, "Hydraulic_Chrome", subsurf=0, bevel=0.004)
+
+    # Glowing central plasma accelerator core channel running full barrel length
+    jb.add_cylinder("RailgunPlasmaCore", wr_r + f_dir_r * 0.56, wr_r + f_dir_r * 2.32, 0.042, 0.032, segs=8, mat_name="Optic_Emissive", bevel=0.0)
+    # Top sniper targeting scope + 2 rail stabilizer collars
+    scope_off = rot_m @ Vector((0.0, -0.22, 0.0))
+    jb.add_cylinder("RailgunScope", wr_r + f_dir_r * 0.18 + scope_off, wr_r + f_dir_r * 0.92 + scope_off, 0.056, 0.066, segs=10, mat_name="Frame_Gunmetal")
+    jb.add_cylinder("RailgunScopeLens", wr_r + f_dir_r * 0.90 + scope_off, wr_r + f_dir_r * 0.96 + scope_off, 0.050, 0.048, segs=10, mat_name="Optic_Emissive", bevel=0.0)
+    for ci, dist in enumerate((1.22, 1.92)):
+        jb.add_cylinder(f"RailCollar_{ci}", wr_r + f_dir_r * (dist - 0.04), wr_r + f_dir_r * (dist + 0.04), 0.14, 0.14, segs=10, mat_name="Frame_Gunmetal", bevel=0.004)
+
+    return jb.finalize_and_export(5.60, os.path.join(OUT_DIR, "Mech_Sniper_Phantom.fbx"))
+
+
+# =============================================================================
+# 5. Mech_Support_AegisPrime (6.2m) — Guardian Shield-Dome & Repair Beam Jaeger
+# =============================================================================
+def build_support_aegis_prime(mats):
+    jb = JaegerBuilder("Mech_Support_AegisPrime", mats)
+
+    # Broad, noble guardian proportions
+    jb.add_jaeger_leg(-1, -0.64, 3.24, bulk=1.12)
+    jb.add_jaeger_leg( 1,  0.64, 3.24, bulk=1.12)
+    jb.add_jaeger_torso(0.64, 3.24, 4.70, 5.22, bulk=1.12, turbine_r=0.40)
+    jb.add_open_conn_pod_cockpit("AegisPod", 5.22, bulk=1.12, style="hero")
+
+    # Signature Twin Towering Shoulder Energy Dome Shield Emitters!
+    for sx in (-1, 1):
+        pylon_base = Vector((sx * 0.98, 0.08, 5.34))
+        pylon_top  = Vector((sx * 1.24, 0.02, 6.26))
+        # Armored shield-emitter pylon rising cleanly above each shoulder
+        p_secs = [
+            jb.stealth_ring(pylon_base, 0.24, 0.30, crest_front=0.22),
+            jb.stealth_ring(pylon_base.lerp(pylon_top, 0.55), 0.20, 0.26, crest_front=0.24),
+            jb.stealth_ring(pylon_top, 0.26, 0.26, crest_front=0.20),
+        ]
+        jb.add_stealth_loft(f"ShieldPylon_{sx}", p_secs, "Armor_Secondary", subsurf=1, ridge_crease=0.92, bevel=0.010)
+        # Hollow concentric emitter projector rings + blazing plasma shield orb!
+        jb.add_hollow_ring(f"DomeEmitterRing_{sx}", pylon_top + Vector((0, -0.14, 0.08)), 0.16, 0.28, 0.12, (-18, sx * -16, 0), "Frame_Gunmetal", segs=16, bevel=0.005)
+        jb.add_cylinder(
+            f"DomeEmitterCore_{sx}",
+            pylon_top + Vector((0, -0.06, 0.08)),
+            pylon_top + Vector((0, -0.24, 0.14)),
+            0.15, 0.11, segs=12, mat_name="Optic_Emissive", bevel=0.002,
+        )
+
+    # Left arm: Articulated 5-fingered hand + sleek curved Aegis Forearm Barrier Emitter
+    sh_l, el_l, wr_l, f_dir_l = jb.add_jaeger_arm(-1, (-1.22, 0.0, 5.02), bulk=1.10, pauldron_style="heavy", add_hand=True, insignia=False)
+    sh_pos = el_l.lerp(wr_l, 0.55) + Vector((-0.38, -0.18, 0.04))
+    jb.add_stealth_plate("AegisBarrierFrame", sh_pos, 0.96, 1.56, 0.26, (-6, 0, 32), "Armor_Secondary", thickness=0.065, taper_top=0.86)
+    jb.add_stealth_plate("AegisBarrierGlow", sh_pos + Vector((-0.10, -0.12, 0.0)), 0.68, 1.18, 0.22, (-6, 0, 32), "Optic_Emissive", thickness=0.03, bevel=0.004)
+
+    # Right arm: Forearm Ally Repair Beam Caster (twin chrome emitter prongs + glowing projector core!)
+    sh_r, el_r, wr_r, f_dir_r = jb.add_jaeger_arm(1, (1.22, 0.0, 5.02), bulk=1.10, pauldron_style="heavy", add_hand=False, insignia=True)
+    q_r = Vector((0, 0, -1)).rotation_difference(f_dir_r)
+    rot_r = tuple(math.degrees(a) for a in q_r.to_euler('XYZ'))
+    rot_m = q_r.to_matrix()
+
+    rc_secs = [
+        jb.stealth_ring(wr_r - f_dir_r * 0.14, 0.26, 0.28, crest_front=0.26, rot_deg=rot_r),
+        jb.stealth_ring(wr_r + f_dir_r * 0.42, 0.30, 0.32, crest_front=0.28, rot_deg=rot_r),
+        jb.stealth_ring(wr_r + f_dir_r * 0.78, 0.24, 0.26, crest_front=0.26, rot_deg=rot_r),
+    ]
+    jb.add_stealth_loft("RepairCasterHousing", rc_secs, "Armor_Primary", subsurf=1, ridge_crease=0.92, bevel=0.012)
+    # 3 radial chrome focusing prongs surrounding a glowing central repair-beam projector core
+    for pi in range(3):
+        a = (pi / 3.0) * math.tau + 0.52
+        rad = rot_m @ Vector((math.cos(a) * 0.18, math.sin(a) * 0.18, 0.0))
+        rad_tip = rot_m @ Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, 0.0))
+        jb.add_cylinder(f"RepairProng_{pi}", wr_r + f_dir_r * 0.64 + rad, wr_r + f_dir_r * 1.28 + rad_tip, 0.048, 0.028, segs=8, mat_name="Hydraulic_Chrome", bevel=0.003)
+    jb.add_cylinder("RepairCoreBeam", wr_r + f_dir_r * 0.58, wr_r + f_dir_r * 1.16, 0.11, 0.085, segs=12, mat_name="Optic_Emissive", bevel=0.002)
+
+    return jb.finalize_and_export(6.20, os.path.join(OUT_DIR, "Mech_Support_AegisPrime.fbx"))
+
+
+# =============================================================================
+# 6. Mech_TriArm_TyphoonX (5.8m) — Crimson Typhoon TRIPLE-ARM Plasma Saw Jaeger
+# =============================================================================
+def build_triarm_typhoon_x(mats):
+    jb = JaegerBuilder("Mech_TriArm_TyphoonX", mats)
+
+    # Agile predatory Crimson Typhoon proportions
+    jb.add_jaeger_leg(-1, -0.58, 3.06, bulk=0.96)
+    jb.add_jaeger_leg( 1,  0.58, 3.06, bulk=0.96)
+    jb.add_jaeger_torso(0.58, 3.06, 4.40, 4.90, bulk=0.96, turbine_r=0.38)
+    jb.add_open_conn_pod_cockpit("TyphoonPod", 4.90, bulk=0.96, style="aero")
+
+    # Triple-ring nuclear chest turbine accent rings!
+    jb.add_hollow_ring("TriRingOuter", (0, -0.70, 4.42), 0.41, 0.46, 0.05, (-8, 0, 0), "Optic_Emissive", segs=18, bevel=0.002)
+
+    def add_rotary_plasma_saw(prefix, wr_pos, arm_dir):
+        """Builds an unmistakable glowing rotary Plasma Saw-Blade mounted on a right forearm."""
+        q_a = Vector((0, 0, -1)).rotation_difference(arm_dir)
+        rot_m = q_a.to_matrix()
+        saw_c = wr_pos + arm_dir * 0.46
+        # Armored saw-guard cuff
+        jb.add_cylinder(prefix + "_SawCuff", wr_pos, wr_pos + arm_dir * 0.28, 0.19, 0.22, segs=10, mat_name="Armor_Secondary", bevel=0.006)
+        # Spinning chrome central saw rotor hub
+        jb.add_cylinder(prefix + "_SawHub", saw_c - rot_m @ Vector((0.08, 0, 0)), saw_c + rot_m @ Vector((0.08, 0, 0)), 0.22, 0.22, segs=14, mat_name="Hydraulic_Chrome", bevel=0.004)
+        # Glowing outer plasma saw-ring
+        jb.add_cylinder(prefix + "_SawDisc", saw_c - rot_m @ Vector((0.035, 0, 0)), saw_c + rot_m @ Vector((0.035, 0, 0)), 0.46, 0.46, segs=16, mat_name="Optic_Emissive", bevel=0.002)
+        # 8 serrated glowing plasma saw-teeth around perimeter
+        for ti in range(8):
+            a = (ti / 8.0) * math.tau
+            p0 = saw_c + rot_m @ Vector((0.0, math.cos(a) * 0.40, math.sin(a) * 0.40))
+            p1 = saw_c + rot_m @ Vector((0.0, math.cos(a + 0.14) * 0.58, math.sin(a + 0.14) * 0.58))
+            jb.add_cylinder(f"{prefix}_Tooth_{ti}", p0, p1, 0.055, 0.015, segs=6, mat_name="Optic_Emissive", bevel=0.0)
+
+    # UPPER RIGHT ARM (Arm #1) + Rotary Plasma Saw-Blade!
+    sh_r1, el_r1, wr_r1, dir_r1 = jb.add_jaeger_arm(1, (1.12, -0.04, 4.92), bulk=0.92, pauldron_style="hero", add_hand=False, insignia=True)
+    add_rotary_plasma_saw("UpperSaw", wr_r1, dir_r1)
+
+    # LOWER RIGHT ARM (Arm #2 — iconic Crimson Typhoon dual right-arm rig!) + Second Rotary Plasma Saw-Blade!
+    sh_r2 = Vector((1.06, -0.14, 4.02))
+    el_r2 = sh_r2 + Vector((0.28, -0.06, -0.78))
+    wr_r2 = el_r2 + Vector((-0.04, -0.62, -0.44))
+    dir_r2 = (wr_r2 - el_r2).normalized()
+    q_r2 = Vector((0, 0, -1)).rotation_difference(dir_r2)
+    euler_r2 = tuple(math.degrees(a) for a in q_r2.to_euler('XYZ'))
+
+    # Secondary sub-shoulder housing & armored upper/lower arm segments
+    jb.add_cylinder("SubShoulderSocket", Vector((0.72, -0.12, 4.02)), sh_r2, 0.22, 0.20, segs=10, mat_name="Frame_Gunmetal")
+    jb.add_stealth_plate("SubShoulderGuard", sh_r2 + Vector((0.18, -0.04, 0.06)), 0.52, 0.54, 0.14, (0, -20, 90), "Armor_Secondary", thickness=0.05)
+    jb.add_cylinder("LowerRightHumerus", sh_r2, el_r2, 0.13, 0.12, segs=10, mat_name="Frame_Gunmetal")
+    jb.add_hydraulic_tendon("LowerRightPiston", sh_r2 + Vector((0, 0.16, -0.08)), el_r2 + Vector((0, 0.14, 0.08)), r_sleeve=0.042, r_rod=0.026)
+    jb.add_cylinder("LowerRightElbow", el_r2 + Vector((-0.18, 0, 0)), el_r2 + Vector((0.18, 0, 0)), 0.15, 0.15, segs=10, mat_name="Frame_Gunmetal")
+    fa2_secs = [
+        jb.stealth_ring(el_r2.lerp(wr_r2, 0.12), 0.18, 0.20, crest_front=0.28, rot_deg=euler_r2),
+        jb.stealth_ring(el_r2.lerp(wr_r2, 0.55), 0.22, 0.24, crest_front=0.30, rot_deg=euler_r2),
+        jb.stealth_ring(el_r2.lerp(wr_r2, 0.94), 0.16, 0.18, crest_front=0.26, rot_deg=euler_r2),
+    ]
+    jb.add_stealth_loft("LowerRightGauntlet", fa2_secs, "Armor_Primary", subsurf=1, ridge_crease=0.92, bevel=0.010)
+    add_rotary_plasma_saw("LowerSaw", wr_r2, dir_r2)
+
+    # HEAVY LEFT ARM (Arm #3): Oversized Integrated Plasma Cannon Arm!
+    sh_l, el_l, wr_l, dir_l = jb.add_jaeger_arm(-1, (-1.12, 0.0, 4.78), bulk=1.08, pauldron_style="heavy", add_hand=False, insignia=False)
+    q_l = Vector((0, 0, -1)).rotation_difference(dir_l)
+    rot_l = tuple(math.degrees(a) for a in q_l.to_euler('XYZ'))
+
+    pc_secs = [
+        jb.stealth_ring(wr_l - dir_l * 0.18, 0.28, 0.30, crest_front=0.26, rot_deg=rot_l),
+        jb.stealth_ring(wr_l + dir_l * 0.48, 0.34, 0.36, crest_front=0.28, rot_deg=rot_l),
+        jb.stealth_ring(wr_l + dir_l * 1.12, 0.24, 0.26, crest_front=0.26, rot_deg=rot_l),
+    ]
+    jb.add_stealth_loft("TyphoonPlasmaCannon", pc_secs, "Armor_Secondary", subsurf=1, ridge_crease=0.92, bevel=0.012)
+    for ci, dist in enumerate((0.40, 0.72, 1.04)):
+        jb.add_cylinder(
+            f"TyphoonCoil_{ci}",
+            wr_l + dir_l * (dist - 0.05),
+            wr_l + dir_l * (dist + 0.05),
+            0.29 - ci * 0.025, 0.29 - ci * 0.025, segs=12, mat_name="Optic_Emissive", bevel=0.002,
+        )
+    jb.add_cylinder("TyphoonMuzzleCore", wr_l + dir_l * 0.56, wr_l + dir_l * 1.32, 0.13, 0.10, segs=12, mat_name="Hydraulic_Chrome", bevel=0.004)
+
+    return jb.finalize_and_export(5.80, os.path.join(OUT_DIR, "Mech_TriArm_TyphoonX.fbx"))
+
+
 def main():
+    specialists_only = "--specialists-only" in sys.argv
     log_path = os.path.join(PROJECT_ROOT, "Blender", "models", "build_mechs.log")
     with open(log_path, "w", encoding="utf-8") as log_f:
         old_out, old_err = sys.stdout, sys.stderr
@@ -1000,19 +1215,26 @@ def main():
         sys.stderr = log_f
         try:
             os.makedirs(OUT_DIR, exist_ok=True)
-            reset_scene()
-            mats = create_materials()
-            build_light_strider(mats)
+            if not specialists_only:
+                reset_scene()
+                build_light_strider(create_materials())
+
+                reset_scene()
+                build_medium_vanguard(create_materials())
+
+                reset_scene()
+                build_heavy_colossus(create_materials())
 
             reset_scene()
-            mats = create_materials()
-            build_medium_vanguard(mats)
+            build_sniper_phantom(create_materials())
 
             reset_scene()
-            mats = create_materials()
-            build_heavy_colossus(mats)
+            build_support_aegis_prime(create_materials())
 
-            print("[build_mechs] ALL 3 v11 DENSE OPEN-COCKPIT JAEGER FBXs EXPORTED SUCCESSFULLY.")
+            reset_scene()
+            build_triarm_typhoon_x(create_materials())
+
+            print("[build_mechs] EXPORT COMPLETED SUCCESSFULLY.")
         except Exception:
             import traceback
             traceback.print_exc()

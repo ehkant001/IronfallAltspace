@@ -51,8 +51,15 @@ namespace IronfallAltspace.Editor
             WriteWav("repair_bay.wav", GenerateRepairBay());
             WriteWav("boss_siren.wav", GenerateBossSiren());
 
+            // v23–v27 Chapter 1 Specialist Jaeger Weapons, Melee Clash & Nuclear Eject Audio
+            WriteWav("railgun_crack.wav", GenerateRailgunCrack());
+            WriteWav("sawblade_clash.wav", GenerateSawbladeClash());
+            WriteWav("shield_dome.wav", GenerateShieldDome());
+            WriteWav("nuclear_eject.wav", GenerateNuclearEject());
+            WriteWav("doom_klaxon.wav", GenerateDoomKlaxon());
+
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallAudioGenerator] Generated 22 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
+            Debug.Log("[IronfallAudioGenerator] Generated 27 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
         }
 
         private static void EnsureFolder(string path)
@@ -705,6 +712,119 @@ namespace IronfallAltspace.Editor
                 buf[i] = SoftClip(brass * 1.35f);
             }
             return FinalizeClip(buf, 0.95f);
+        }
+
+        // 23. railgun_crack.wav — Phantom Electromagnetic Railgun supersonic whip-crack
+        private static float[] GenerateRailgunCrack()
+        {
+            int count = (int)(SampleRate * 0.55f);
+            float[] buf = new float[count];
+            var rng = new System.Random(2301);
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float f = 2200f * Mathf.Exp(-t * 18f) + 95f;
+                phase += 2f * Mathf.PI * f / SampleRate;
+                float whip = Mathf.Sin(phase) * Mathf.Exp(-t * 10f) * 1.1f;
+                float snap = white * Mathf.Exp(-t * 36f) * 0.95f;
+                float ring = Mathf.Sin(2f * Mathf.PI * 1420f * t) * Mathf.Exp(-t * 8f) * 0.25f;
+                buf[i] = SoftClip((whip + snap + ring) * 1.45f);
+            }
+            return FinalizeClip(buf, 0.95f);
+        }
+
+        // 24. sawblade_clash.wav — Typhoon-X rotary plasma saw-blade metallic shriek & impact
+        private static float[] GenerateSawbladeClash()
+        {
+            int count = (int)(SampleRate * 0.65f);
+            float[] buf = new float[count];
+            var rng = new System.Random(2401);
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float f = 460f + 220f * Mathf.Sin(2f * Mathf.PI * 24f * t);
+                phase += 2f * Mathf.PI * f / SampleRate;
+                float saw = (Mathf.Sin(phase) + 0.5f * Mathf.Sin(phase * 2f) + 0.35f * Mathf.Sin(phase * 3f)) * Mathf.Exp(-t * 4.5f);
+                float sparks = white * Mathf.Exp(-t * 14f) * 0.65f;
+                float thud = Mathf.Sin(2f * Mathf.PI * 75f * t) * Mathf.Exp(-t * 12f) * 0.85f;
+                buf[i] = SoftClip((saw * 0.7f + sparks + thud) * 1.35f);
+            }
+            return FinalizeClip(buf, 0.94f);
+        }
+
+        // 25. shield_dome.wav — Aegis-Prime Energy Dome deploy resonance hum
+        private static float[] GenerateShieldDome()
+        {
+            int count = (int)(SampleRate * 0.90f);
+            float[] buf = new float[count];
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float f = Mathf.Lerp(140f, 520f, Mathf.Clamp01(t / 0.30f));
+                phase += 2f * Mathf.PI * f / SampleRate;
+                float env = Mathf.Clamp01(t * 25f) * Mathf.Exp(-t * 2.6f);
+                float hum = (Mathf.Sin(phase) * 0.6f + Mathf.Sin(phase * 2.0f) * 0.3f + Mathf.Sin(phase * 3.0f) * 0.15f) * env;
+                buf[i] = SoftClip(hum * 1.35f);
+            }
+            return FinalizeClip(buf, 0.92f);
+        }
+
+        // 26. nuclear_eject.wav — Rising meltdown whine + catastrophic nuclear detonation shockwave
+        private static float[] GenerateNuclearEject()
+        {
+            int count = (int)(SampleRate * 2.00f);
+            float[] buf = new float[count];
+            var rng = new System.Random(2601);
+            float lp = 0f;
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.88f + white * 0.12f;
+
+                float sample = 0f;
+                if (t < 0.55f)
+                {
+                    float u = t / 0.55f;
+                    float f = Mathf.Lerp(220f, 2200f, u * u);
+                    phase += 2f * Mathf.PI * f / SampleRate;
+                    sample = Mathf.Sin(phase) * (0.25f + 0.75f * u);
+                }
+                else
+                {
+                    float dt = t - 0.55f;
+                    float f = 92f * Mathf.Exp(-dt * 3.2f) + 20f;
+                    phase += 2f * Mathf.PI * f / SampleRate;
+                    sample = Mathf.Sin(phase) * Mathf.Exp(-dt * 1.4f) * 1.25f + lp * Mathf.Exp(-dt * 2.0f) * 1.05f;
+                }
+                buf[i] = SoftClip(sample * 1.45f);
+            }
+            return FinalizeClip(buf, 0.96f);
+        }
+
+        // 27. doom_klaxon.wav — Urgent double-pulse cockpit critical hull warning klaxon
+        private static float[] GenerateDoomKlaxon()
+        {
+            int count = (int)(SampleRate * 0.80f);
+            float[] buf = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float pulse = (t < 0.30f || (t > 0.42f && t < 0.72f)) ? 1f : 0f;
+                float tone = (Mathf.Sin(2f * Mathf.PI * 640f * t) + 0.45f * Mathf.Sin(2f * Mathf.PI * 960f * t)) * pulse;
+                buf[i] = SoftClip(tone * 1.25f);
+            }
+            return FinalizeClip(buf, 0.92f);
         }
 
         private static float SoftClip(float x) => (float)Math.Tanh(x);

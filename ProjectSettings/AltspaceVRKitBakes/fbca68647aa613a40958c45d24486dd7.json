@@ -1,7 +1,7 @@
 {
     "lightmaps": [
-        "file:73fe13a55e62b4d99627f0512d8cfdd0",
-        "file:33b45ea066e14d9609898b59be56ee6c"
+        "file:ea81c13309e668221939109e274d9188",
+        "file:215e05239aa76adc0e214b587535d190"
     ],
     "baked": [
         {
@@ -662,99 +662,195 @@
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayDeckPlate",
-            "state": "-66.00 0.16 -38.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
+            "state": "-72.00 0.16 -42.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayGlowRim_0",
-            "state": "-66.00 0.34 -28.95 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-72.00 0.34 -32.95 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayGlowRim_1",
-            "state": "-56.95 0.34 -38.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-62.95 0.34 -42.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayGlowRim_2",
-            "state": "-66.00 0.34 -47.05 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-72.00 0.34 -51.05 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayGlowRim_3",
-            "state": "-75.05 0.34 -38.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-81.05 0.34 -42.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay01/SignBacking",
-            "state": "-66.00 26.50 -38.00 0.000 0.707 0.000 0.707 18.00 3.00 0.30 mesh Cube 24"
+            "state": "-72.00 26.50 -42.00 0.000 0.707 0.000 0.707 18.00 3.00 0.30 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay01/TopGlowBar",
-            "state": "-66.00 28.08 -38.00 0.000 0.707 0.000 0.707 18.24 0.18 0.36 mesh Cube 24"
+            "state": "-72.00 28.08 -42.00 0.000 0.707 0.000 0.707 18.24 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay01/BotGlowBar",
-            "state": "-66.00 24.92 -38.00 0.000 0.707 0.000 0.707 18.24 0.18 0.36 mesh Cube 24"
+            "state": "-72.00 24.92 -42.00 0.000 0.707 0.000 0.707 18.24 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayDeckPlate",
-            "state": "-66.00 0.16 0.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
+            "state": "-72.00 0.16 0.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayGlowRim_0",
-            "state": "-66.00 0.34 9.05 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-72.00 0.34 9.05 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayGlowRim_1",
-            "state": "-56.95 0.34 0.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-62.95 0.34 0.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayGlowRim_2",
-            "state": "-66.00 0.34 -9.05 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-72.00 0.34 -9.05 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Medium/BayGlowRim_3",
-            "state": "-75.05 0.34 0.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-81.05 0.34 0.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay02/SignBacking",
-            "state": "-66.00 29.00 0.00 0.000 0.707 0.000 0.707 19.00 3.00 0.30 mesh Cube 24"
+            "state": "-72.00 29.00 0.00 0.000 0.707 0.000 0.707 19.00 3.00 0.30 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay02/TopGlowBar",
-            "state": "-66.00 30.58 0.00 0.000 0.707 0.000 0.707 19.24 0.18 0.36 mesh Cube 24"
+            "state": "-72.00 30.58 0.00 0.000 0.707 0.000 0.707 19.24 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay02/BotGlowBar",
-            "state": "-66.00 27.42 0.00 0.000 0.707 0.000 0.707 19.24 0.18 0.36 mesh Cube 24"
+            "state": "-72.00 27.42 0.00 0.000 0.707 0.000 0.707 19.24 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayDeckPlate",
-            "state": "-66.00 0.16 38.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
+            "state": "-72.00 0.16 42.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayGlowRim_0",
-            "state": "-66.00 0.34 47.05 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-72.00 0.34 51.05 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayGlowRim_1",
-            "state": "-56.95 0.34 38.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-62.95 0.34 42.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayGlowRim_2",
-            "state": "-66.00 0.34 28.95 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-72.00 0.34 32.95 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Heavy/BayGlowRim_3",
-            "state": "-75.05 0.34 38.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+            "state": "-81.05 0.34 42.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay03/SignBacking",
-            "state": "-66.00 31.50 38.00 0.000 0.707 0.000 0.707 19.50 3.00 0.30 mesh Cube 24"
+            "state": "-72.00 31.50 42.00 0.000 0.707 0.000 0.707 19.50 3.00 0.30 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay03/TopGlowBar",
-            "state": "-66.00 33.08 38.00 0.000 0.707 0.000 0.707 19.74 0.18 0.36 mesh Cube 24"
+            "state": "-72.00 33.08 42.00 0.000 0.707 0.000 0.707 19.74 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay03/BotGlowBar",
-            "state": "-66.00 29.92 38.00 0.000 0.707 0.000 0.707 19.74 0.18 0.36 mesh Cube 24"
+            "state": "-72.00 29.92 42.00 0.000 0.707 0.000 0.707 19.74 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Sniper/BayDeckPlate",
+            "state": "-34.00 0.16 54.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Sniper/BayGlowRim_0",
+            "state": "-34.00 0.34 63.05 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Sniper/BayGlowRim_1",
+            "state": "-24.95 0.34 54.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Sniper/BayGlowRim_2",
+            "state": "-34.00 0.34 44.95 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Sniper/BayGlowRim_3",
+            "state": "-43.05 0.34 54.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay04/SignBacking",
+            "state": "-34.00 27.50 54.00 0.000 -1.000 0.000 0.000 18.50 3.00 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay04/TopGlowBar",
+            "state": "-34.00 29.08 54.00 0.000 -1.000 0.000 0.000 18.74 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay04/BotGlowBar",
+            "state": "-34.00 25.92 54.00 0.000 -1.000 0.000 0.000 18.74 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Support/BayDeckPlate",
+            "state": "0.00 0.16 54.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Support/BayGlowRim_0",
+            "state": "0.00 0.34 63.05 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Support/BayGlowRim_1",
+            "state": "9.05 0.34 54.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Support/BayGlowRim_2",
+            "state": "0.00 0.34 44.95 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Support/BayGlowRim_3",
+            "state": "-9.05 0.34 54.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay05/SignBacking",
+            "state": "0.00 30.00 54.00 0.000 -1.000 0.000 0.000 20.50 3.00 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay05/TopGlowBar",
+            "state": "0.00 31.58 54.00 0.000 -1.000 0.000 0.000 20.74 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay05/BotGlowBar",
+            "state": "0.00 28.42 54.00 0.000 -1.000 0.000 0.000 20.74 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_TriArm/BayDeckPlate",
+            "state": "34.00 0.16 54.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_TriArm/BayGlowRim_0",
+            "state": "34.00 0.34 63.05 0.000 0.000 0.000 1.000 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_TriArm/BayGlowRim_1",
+            "state": "43.05 0.34 54.00 0.000 0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_TriArm/BayGlowRim_2",
+            "state": "34.00 0.34 44.95 0.000 -1.000 0.000 0.000 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_TriArm/BayGlowRim_3",
+            "state": "24.95 0.34 54.00 0.000 -0.707 0.000 0.707 7.40 0.10 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay06/SignBacking",
+            "state": "34.00 28.50 54.00 0.000 -1.000 0.000 0.000 19.50 3.00 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay06/TopGlowBar",
+            "state": "34.00 30.08 54.00 0.000 -1.000 0.000 0.000 19.74 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/WestJaegerHangar/Sign_Bay06/BotGlowBar",
+            "state": "34.00 26.92 54.00 0.000 -1.000 0.000 0.000 19.74 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/WestHangarStudioLighting/HangarGantryPillar_S",

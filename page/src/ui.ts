@@ -13,6 +13,7 @@ import {
   computeEarnedMedals,
   computePilotRank,
   type GameMode,
+  getDamageState,
   getMechSpecForTitan,
   LOADOUT_PRESETS,
   MEDAL_LABELS,
@@ -251,7 +252,9 @@ export function buildScoreboardValues(
   } else {
     const dashStr = dashState ? `DASH: ${dashState.charges}/${dashState.maxCharges}` : `DASH: ${mech.dashes}/${mech.dashes}`;
     const corePct = Math.round(player?.coreMeter ?? 0);
-    const hullStr = vitals ? `HULL: ${Math.round(vitals.hull)}/${vitals.maxHull}` : `HULL: ${mech.maxHp}`;
+    const hullStr = vitals
+      ? `HULL: ${Math.round(vitals.hull)}/${vitals.maxHull} [${getDamageState(vitals.hull, vitals.maxHull).toUpperCase()}]`
+      : `HULL: ${mech.maxHp} [NOMINAL]`;
     const shdStr = vitals
       ? `SHD: ${Math.round(vitals.shield + vitals.overshield)}/${vitals.maxShield}`
       : `SHD: ${mech.maxShield}`;

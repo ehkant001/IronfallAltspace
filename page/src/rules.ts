@@ -12,11 +12,24 @@ export type GameMode =
 export type RoundLifecyclePhase = "lobby" | "active" | "postmatch";
 export type HardpointId = "Hardpoint_Alpha" | "Hardpoint_Bravo" | "Hardpoint_Charlie";
 export type TitanClass = "vanguard" | "striker" | "heavy";
-export type MechClass = "strider" | "vanguard" | "colossus";
-export type MechWeightKey = "light" | "medium" | "heavy";
+export type MechClass = "strider" | "vanguard" | "colossus" | "phantom" | "aegisPrime" | "typhoonX";
+export type MechWeightKey = "light" | "medium" | "heavy" | "sniper" | "support" | "triarm";
 export type ConsoleAction = "fire" | "ordnance" | "core" | "boost" | "eject";
-export type OrdnanceId = "chain_blade" | "missile_salvo" | "seismic_slam";
-export type CoreUltimateId = "sword_core" | "salvo_core" | "siege_core";
+export type HullDamageState = "nominal" | "sparks" | "critical" | "doomed";
+export type OrdnanceId =
+  | "chain_blade"
+  | "missile_salvo"
+  | "seismic_slam"
+  | "optical_cloak"
+  | "energy_dome"
+  | "plasma_saw_cleave";
+export type CoreUltimateId =
+  | "sword_core"
+  | "salvo_core"
+  | "siege_core"
+  | "rail_core"
+  | "aegis_core"
+  | "sawstorm_core";
 export type BrandId = "valkyrie" | "aegis" | "ironforge" | "apex" | "hyperion";
 export type PilotRank = "CADET" | "VANGUARD PILOT" | "ACE MARSHAL" | "SHATTERDOME LEGEND";
 export type MedalId =
@@ -38,7 +51,10 @@ export type WeaponId =
   | "archer_rocket"
   | "mech_light"
   | "mech_medium"
-  | "mech_heavy";
+  | "mech_heavy"
+  | "mech_sniper"
+  | "mech_support"
+  | "mech_triarm";
 export type GauntletGate = "start" | "finish";
 
 export interface BrandSpec {
@@ -85,7 +101,7 @@ export interface MechVitalsState {
 export interface MechSpec {
   id: MechClass;
   titanClass: TitanClass;
-  weightClass: "LIGHT" | "MEDIUM" | "HEAVY";
+  weightClass: "LIGHT" | "MEDIUM" | "HEAVY" | "SNIPER" | "SUPPORT" | "TRI-ARM";
   callsign: string;
   defaultBrand: BrandId;
   label: string;
@@ -269,6 +285,15 @@ export const WEAKPOINT_CRIT_MULTIPLIER = 1.75;
 export const WEAKPOINT_CORE_BONUS = 15;
 export const ANTI_TITAN_BONUS_MULTIPLIER = 1.5;
 
+export const ALL_MECH_WEIGHT_KEYS: readonly MechWeightKey[] = [
+  "light",
+  "medium",
+  "heavy",
+  "sniper",
+  "support",
+  "triarm",
+];
+
 export const MECH_COMBAT_POOLS: Record<
   MechWeightKey,
   {
@@ -307,6 +332,33 @@ export const MECH_COMBAT_POOLS: Record<
     coolPerSec: 18,
     coreId: "siege_core",
     coreLabel: "SIEGE CORE",
+  },
+  sniper: {
+    maxHull: 880,
+    maxShield: 380,
+    shieldRegenPerSec: 50,
+    heatPerShot: 24,
+    coolPerSec: 22,
+    coreId: "rail_core",
+    coreLabel: "RAIL CORE",
+  },
+  support: {
+    maxHull: 1280,
+    maxShield: 620,
+    shieldRegenPerSec: 75,
+    heatPerShot: 14,
+    coolPerSec: 24,
+    coreId: "aegis_core",
+    coreLabel: "AEGIS CORE",
+  },
+  triarm: {
+    maxHull: 1040,
+    maxShield: 400,
+    shieldRegenPerSec: 52,
+    heatPerShot: 15,
+    coolPerSec: 21,
+    coreId: "sawstorm_core",
+    coreLabel: "SAWSTORM CORE",
   },
 };
 
@@ -610,6 +662,105 @@ export const MECH_SPECS: Record<MechClass, MechSpec> = {
     },
     coreName: "Smart Core",
   },
+  phantom: {
+    id: "phantom",
+    titanClass: "striker",
+    weightClass: "SNIPER",
+    callsign: "VKD-04 PHANTOM",
+    defaultBrand: "valkyrie",
+    label: "PHANTOM",
+    sceneId: SCENE_IDS.mechs.phantom,
+    topSpeedMps: 10.2,
+    turnRateDegPerSec: 95,
+    dashImpulse: 15,
+    dashRechargeMs: 3800,
+    fireRateRps: 1.5,
+    damagePerShot: 165,
+    primaryBurstCount: 1,
+    theoreticalDps: Math.round(1.5 * 165),
+    maxHp: 880,
+    maxShield: 380,
+    doomedHp: 190,
+    dashes: 2,
+    primaryWeapon: "Electromagnetic Railgun",
+    ordnance: "Optical Cloak",
+    ordnanceSpec: {
+      id: "optical_cloak",
+      label: "Optical Cloak + Rail Overcharge",
+      projectiles: 2,
+      damagePerHit: 145,
+      splashRadiusM: 8,
+      cooldownMs: 6000,
+      coreGain: 20,
+    },
+    coreName: "Rail Core",
+  },
+  aegisPrime: {
+    id: "aegisPrime",
+    titanClass: "vanguard",
+    weightClass: "SUPPORT",
+    callsign: "ADS-05 AEGIS-PRIME",
+    defaultBrand: "aegis",
+    label: "AEGIS-PRIME",
+    sceneId: SCENE_IDS.mechs.aegisPrime,
+    topSpeedMps: 7.8,
+    turnRateDegPerSec: 72,
+    dashImpulse: 11,
+    dashRechargeMs: 4500,
+    fireRateRps: 4.0,
+    damagePerShot: 52,
+    primaryBurstCount: 2,
+    theoreticalDps: Math.round(4.0 * 52),
+    maxHp: 1280,
+    maxShield: 620,
+    doomedHp: 240,
+    dashes: 2,
+    primaryWeapon: "Ally Repair Beam Caster",
+    ordnance: "Energy Dome Shield",
+    ordnanceSpec: {
+      id: "energy_dome",
+      label: "Energy Dome Shield",
+      projectiles: 2,
+      damagePerHit: 75,
+      splashRadiusM: 22,
+      cooldownMs: 7000,
+      coreGain: 22,
+    },
+    coreName: "Aegis Core",
+  },
+  typhoonX: {
+    id: "typhoonX",
+    titanClass: "striker",
+    weightClass: "TRI-ARM",
+    callsign: "AVS-06 TYPHOON-X",
+    defaultBrand: "apex",
+    label: "TYPHOON-X",
+    sceneId: SCENE_IDS.mechs.typhoonX,
+    topSpeedMps: 9.6,
+    turnRateDegPerSec: 102,
+    dashImpulse: 14,
+    dashRechargeMs: 3400,
+    fireRateRps: 6.5,
+    damagePerShot: 46,
+    primaryBurstCount: 3,
+    theoreticalDps: Math.round(6.5 * 46),
+    maxHp: 1040,
+    maxShield: 400,
+    doomedHp: 210,
+    dashes: 3,
+    primaryWeapon: "Twin Plasma Saw-Blades + Plasma Cannon",
+    ordnance: "Thundercloud Saw Cleave",
+    ordnanceSpec: {
+      id: "plasma_saw_cleave",
+      label: "Thundercloud Saw Cleave",
+      projectiles: 4,
+      damagePerHit: 95,
+      splashRadiusM: 20,
+      cooldownMs: 5500,
+      coreGain: 24,
+    },
+    coreName: "Sawstorm Core",
+  },
 };
 
 export interface ConsoleCommandSpec {
@@ -641,6 +792,27 @@ export const MECH_CONSOLE_SPECS: Record<MechWeightKey, ConsoleCommandSpec> = {
     weaponKind: "mech_heavy",
     sceneId: SCENE_IDS.mechs.colossus,
     dashImpulse: MECH_SPECS.colossus.dashImpulse,
+  },
+  sniper: {
+    weight: "sniper",
+    mechClass: "phantom",
+    weaponKind: "mech_sniper",
+    sceneId: SCENE_IDS.mechs.phantom,
+    dashImpulse: MECH_SPECS.phantom.dashImpulse,
+  },
+  support: {
+    weight: "support",
+    mechClass: "aegisPrime",
+    weaponKind: "mech_support",
+    sceneId: SCENE_IDS.mechs.aegisPrime,
+    dashImpulse: MECH_SPECS.aegisPrime.dashImpulse,
+  },
+  triarm: {
+    weight: "triarm",
+    mechClass: "typhoonX",
+    weaponKind: "mech_triarm",
+    sceneId: SCENE_IDS.mechs.typhoonX,
+    dashImpulse: MECH_SPECS.typhoonX.dashImpulse,
   },
 };
 
@@ -694,6 +866,27 @@ export function createInitialMechDash(): Record<MechWeightKey, DashChargeState> 
       nextRechargeAtMs: 0,
       ordnanceReadyAtMs: 0,
     },
+    sniper: {
+      charges: MECH_SPECS.phantom.dashes,
+      maxCharges: MECH_SPECS.phantom.dashes,
+      rechargeMs: MECH_SPECS.phantom.dashRechargeMs,
+      nextRechargeAtMs: 0,
+      ordnanceReadyAtMs: 0,
+    },
+    support: {
+      charges: MECH_SPECS.aegisPrime.dashes,
+      maxCharges: MECH_SPECS.aegisPrime.dashes,
+      rechargeMs: MECH_SPECS.aegisPrime.dashRechargeMs,
+      nextRechargeAtMs: 0,
+      ordnanceReadyAtMs: 0,
+    },
+    triarm: {
+      charges: MECH_SPECS.typhoonX.dashes,
+      maxCharges: MECH_SPECS.typhoonX.dashes,
+      rechargeMs: MECH_SPECS.typhoonX.dashRechargeMs,
+      nextRechargeAtMs: 0,
+      ordnanceReadyAtMs: 0,
+    },
   };
 }
 
@@ -701,8 +894,9 @@ export function tickDashRecharge(state: MatchState, nowMs: number): void {
   if (!state.mechDash) {
     state.mechDash = createInitialMechDash();
   }
-  for (const key of ["light", "medium", "heavy"] as const) {
+  for (const key of ALL_MECH_WEIGHT_KEYS) {
     const dash = state.mechDash[key];
+    if (!dash) continue;
     while (dash.charges < dash.maxCharges && dash.nextRechargeAtMs > 0 && nowMs >= dash.nextRechargeAtMs) {
       dash.charges += 1;
       dash.nextRechargeAtMs =
@@ -856,6 +1050,9 @@ export const WEAPON_DAMAGE: Record<WeaponId, number> = {
   mech_light: MECH_SPECS.strider.damagePerShot,
   mech_medium: MECH_SPECS.vanguard.damagePerShot,
   mech_heavy: MECH_SPECS.colossus.damagePerShot,
+  mech_sniper: MECH_SPECS.phantom.damagePerShot,
+  mech_support: MECH_SPECS.aegisPrime.damagePerShot,
+  mech_triarm: MECH_SPECS.typhoonX.damagePerShot,
 };
 
 export function isPilotAntiTitanWeapon(weapon: WeaponId): boolean {
@@ -1331,40 +1528,141 @@ export function createInitialRangeTelemetry(): RangeTelemetry {
 }
 
 export function createInitialMechVitals(): Record<MechWeightKey, MechVitalsState> {
+  const result = {} as Record<MechWeightKey, MechVitalsState>;
+  for (const weight of ALL_MECH_WEIGHT_KEYS) {
+    const pool = MECH_COMBAT_POOLS[weight];
+    result[weight] = {
+      hull: pool.maxHull,
+      maxHull: pool.maxHull,
+      shield: pool.maxShield,
+      maxShield: pool.maxShield,
+      overshield: 0,
+      lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
+      weaponHeat: 0,
+      overheated: false,
+      lastFiredAtMs: 0,
+    };
+  }
+  return result;
+}
+
+export function getDamageState(hull: number, maxHull: number): HullDamageState {
+  if (hull <= 0 || maxHull <= 0) return "doomed";
+  const ratio = hull / maxHull;
+  if (ratio < 0.25) return "critical";
+  if (ratio < 0.5) return "sparks";
+  return "nominal";
+}
+
+export interface MeleeClashResult {
+  hit: boolean;
+  attackerWeight: MechWeightKey;
+  targetId: string;
+  damage: number;
+  knockbackMetres: number;
+  destroyed: boolean;
+}
+
+export function applyMeleeClash(
+  state: MatchState,
+  attackerWeight: MechWeightKey,
+  targetId: string,
+  attackerUid?: string,
+  nowMs = 0,
+): MeleeClashResult {
+  const uid = attackerUid ?? Object.keys(state.players)[0] ?? "local-pilot";
+  const spec = MECH_SPECS[MECH_CONSOLE_SPECS[attackerWeight].mechClass];
+  const damage = attackerWeight === "triarm" ? 220 : attackerWeight === "heavy" ? 190 : 150;
+  const knockbackMetres = attackerWeight === "heavy" ? 20 : attackerWeight === "triarm" ? 18 : 14;
+
+  let hit = false;
+  let destroyed = false;
+  if (targetId === SCENE_IDS.bossSiegeUnit || targetId === SCENE_IDS.weakpointBossCore) {
+    const bossRes = applyBossDamage(state, damage, false, uid, nowMs);
+    hit = bossRes.hit;
+    destroyed = bossRes.defeated;
+  } else {
+    const res = applyDroneHit(state, uid, targetId, damage, nowMs);
+    hit = res.hit;
+    destroyed = res.destroyed;
+    if (hit) recordRangeShot(state, true, damage, destroyed, nowMs);
+  }
+
+  const attacker = state.players[uid];
+  if (hit && attacker) {
+    attacker.coreMeter = Math.min(100, attacker.coreMeter + 10);
+    pushKillFeed(state, `[MELEE CLASH] ${spec.callsign} -> ${targetId} (${damage} DMG | ${knockbackMetres}m)`);
+  }
+
+  return { hit, attackerWeight, targetId, damage: hit ? damage : 0, knockbackMetres, destroyed };
+}
+
+export interface NuclearEjectResult {
+  detonated: boolean;
+  weight: MechWeightKey;
+  callsign: string;
+  radialDamagePerTarget: number;
+  hits: number;
+  totalDamage: number;
+  targetsDestroyed: number;
+}
+
+export function triggerNuclearEject(
+  state: MatchState,
+  weight: MechWeightKey,
+  attackerUid?: string,
+  nowMs = 0,
+): NuclearEjectResult {
+  if (!state.mechVitals) state.mechVitals = createInitialMechVitals();
+  const uid = attackerUid ?? Object.keys(state.players)[0] ?? "local-pilot";
+  const spec = MECH_SPECS[MECH_CONSOLE_SPECS[weight].mechClass];
+  const radialDamage = 600;
+
+  let hits = 0;
+  let totalDamage = 0;
+  let targetsDestroyed = 0;
+
+  const liveTargets = listLiveRangeTargets(state).slice(0, 4);
+  for (const targetId of liveTargets) {
+    const res = applyDroneHit(state, uid, targetId, radialDamage, nowMs);
+    if (res.hit) {
+      hits += 1;
+      totalDamage += radialDamage;
+      if (res.destroyed) targetsDestroyed += 1;
+      recordRangeShot(state, true, radialDamage, res.destroyed, nowMs);
+    }
+  }
+
+  if (state.breach?.bossActive && state.breach.bossHp > 0) {
+    const bossRes = applyBossDamage(state, radialDamage, false, uid, nowMs);
+    if (bossRes.hit) {
+      hits += 1;
+      totalDamage += bossRes.finalDamage;
+      if (bossRes.defeated) targetsDestroyed += 1;
+    }
+  }
+
+  const v = state.mechVitals[weight];
+  v.hull = 0;
+  v.shield = 0;
+  v.overshield = 0;
+  v.weaponHeat = 0;
+  v.overheated = false;
+
+  const player = state.players[uid];
+  if (player) {
+    ejectFromTitan(player);
+  }
+  pushKillFeed(state, `[NUCLEAR EJECT DETONATED!] ${spec.callsign} (${totalDamage} RADIAL DMG)`);
+
   return {
-    light: {
-      hull: MECH_COMBAT_POOLS.light.maxHull,
-      maxHull: MECH_COMBAT_POOLS.light.maxHull,
-      shield: MECH_COMBAT_POOLS.light.maxShield,
-      maxShield: MECH_COMBAT_POOLS.light.maxShield,
-      overshield: 0,
-      lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
-      weaponHeat: 0,
-      overheated: false,
-      lastFiredAtMs: 0,
-    },
-    medium: {
-      hull: MECH_COMBAT_POOLS.medium.maxHull,
-      maxHull: MECH_COMBAT_POOLS.medium.maxHull,
-      shield: MECH_COMBAT_POOLS.medium.maxShield,
-      maxShield: MECH_COMBAT_POOLS.medium.maxShield,
-      overshield: 0,
-      lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
-      weaponHeat: 0,
-      overheated: false,
-      lastFiredAtMs: 0,
-    },
-    heavy: {
-      hull: MECH_COMBAT_POOLS.heavy.maxHull,
-      maxHull: MECH_COMBAT_POOLS.heavy.maxHull,
-      shield: MECH_COMBAT_POOLS.heavy.maxShield,
-      maxShield: MECH_COMBAT_POOLS.heavy.maxShield,
-      overshield: 0,
-      lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
-      weaponHeat: 0,
-      overheated: false,
-      lastFiredAtMs: 0,
-    },
+    detonated: true,
+    weight,
+    callsign: spec.callsign,
+    radialDamagePerTarget: radialDamage,
+    hits,
+    totalDamage,
+    targetsDestroyed,
   };
 }
 
@@ -1433,9 +1731,9 @@ export function tickShieldRegen(state: MatchState, nowMs: number, dtMs: number):
     state.mechVitals = createInitialMechVitals();
   }
   const dtSec = dtMs / 1000;
-  for (const weight of ["light", "medium", "heavy"] as const) {
+  for (const weight of ALL_MECH_WEIGHT_KEYS) {
     const v = state.mechVitals[weight];
-    if (v.hull <= 0 || v.shield >= v.maxShield) continue;
+    if (!v || v.hull <= 0 || v.shield >= v.maxShield) continue;
     if (nowMs - v.lastDamagedAtMs >= SHIELD_REGEN_DELAY_MS) {
       const gain = MECH_COMBAT_POOLS[weight].shieldRegenPerSec * dtSec;
       v.shield = Math.min(v.maxShield, Math.round((v.shield + gain) * 10) / 10);
@@ -1471,9 +1769,9 @@ export function tickWeaponHeat(state: MatchState, _nowMs: number, dtMs: number):
     state.mechVitals = createInitialMechVitals();
   }
   const dtSec = dtMs / 1000;
-  for (const weight of ["light", "medium", "heavy"] as const) {
+  for (const weight of ALL_MECH_WEIGHT_KEYS) {
     const v = state.mechVitals[weight];
-    if (v.weaponHeat <= 0) continue;
+    if (!v || v.weaponHeat <= 0) continue;
     const drop = MECH_COMBAT_POOLS[weight].coolPerSec * dtSec;
     v.weaponHeat = Math.max(0, Math.round((v.weaponHeat - drop) * 10) / 10);
     if (v.overheated && v.weaponHeat <= 25) {
@@ -1637,7 +1935,7 @@ export function activateReactorCore(
       }
       if (res.destroyed) targetsDestroyed += 1;
     }
-  } else {
+  } else if (weight === "heavy") {
     // COLOSSUS: SIEGE CORE (overcharged beam + +400 overshield + massive shockwave)
     waves = 6;
     overshieldGranted = 400;
@@ -1645,6 +1943,62 @@ export function activateReactorCore(
     const live = listLiveRangeTargets(state).slice(0, waves);
     for (const targetId of live) {
       const dmg = 140;
+      const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
+      recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
+      if (res.hit) {
+        hits += 1;
+        totalDamage += dmg;
+        hitTargetIds.push(targetId);
+      }
+      if (res.destroyed) targetsDestroyed += 1;
+    }
+  } else if (weight === "sniper") {
+    // PHANTOM: RAIL CORE (3 piercing hypersonic rail shots)
+    waves = 3;
+    for (let w = 0; w < waves; w++) {
+      const live = listLiveRangeTargets(state);
+      if (live.length === 0) break;
+      const targetId = live[w % live.length];
+      const dmg = 260;
+      const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
+      recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
+      if (res.hit) {
+        hits += 1;
+        totalDamage += dmg;
+        hitTargetIds.push(targetId);
+      }
+      if (res.destroyed) targetsDestroyed += 1;
+    }
+  } else if (weight === "support") {
+    // AEGIS-PRIME: AEGIS CORE (+500 overshield + full hull restore + pulse)
+    waves = 4;
+    overshieldGranted = 500;
+    state.mechVitals.support.overshield += overshieldGranted;
+    state.mechVitals.support.hull = state.mechVitals.support.maxHull;
+    state.mechVitals.support.shield = state.mechVitals.support.maxShield;
+    const live = listLiveRangeTargets(state).slice(0, waves);
+    for (const targetId of live) {
+      const dmg = 110;
+      const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
+      recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
+      if (res.hit) {
+        hits += 1;
+        totalDamage += dmg;
+        hitTargetIds.push(targetId);
+      }
+      if (res.destroyed) targetsDestroyed += 1;
+    }
+  } else {
+    // TYPHOON-X: SAWSTORM CORE (6-hit triple-arm whirlwind + 3/3 dash refill)
+    waves = 6;
+    state.mechDash.triarm.charges = state.mechDash.triarm.maxCharges;
+    state.mechDash.triarm.nextRechargeAtMs = 0;
+    dashesRefilled = true;
+    for (let w = 0; w < waves; w++) {
+      const live = listLiveRangeTargets(state);
+      if (live.length === 0) break;
+      const targetId = live[w % live.length];
+      const dmg = 135;
       const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
       recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
       if (res.hit) {
@@ -1941,6 +2295,12 @@ export function parseShotPayload(
     weapon = "mech_medium";
   } else if (rawWeapon === "mech_heavy" || rawWeapon === "colossus" || rawWeapon === "minigun") {
     weapon = "mech_heavy";
+  } else if (rawWeapon === "mech_sniper" || rawWeapon === "phantom" || rawWeapon === "railgun") {
+    weapon = "mech_sniper";
+  } else if (rawWeapon === "mech_support" || rawWeapon === "aegis" || rawWeapon === "repairbeam") {
+    weapon = "mech_support";
+  } else if (rawWeapon === "mech_triarm" || rawWeapon === "typhoon" || rawWeapon === "sawblade") {
+    weapon = "mech_triarm";
   }
 
   const cleanHit = typeof hitName === "string" ? hitName.trim() : "";
@@ -1954,7 +2314,12 @@ export function parseShotPayload(
           : false;
 
   const isMechWeapon =
-    weapon === "mech_light" || weapon === "mech_medium" || weapon === "mech_heavy";
+    weapon === "mech_light" ||
+    weapon === "mech_medium" ||
+    weapon === "mech_heavy" ||
+    weapon === "mech_sniper" ||
+    weapon === "mech_support" ||
+    weapon === "mech_triarm";
   const antiTitan = antiTitanFlag || isPilotAntiTitanWeapon(weapon) || isMechWeapon;
 
   return {

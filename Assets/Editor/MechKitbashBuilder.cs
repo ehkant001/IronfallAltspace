@@ -13,7 +13,10 @@ namespace IronfallAltspace.Editor
     {
         LightStrider,
         MediumVanguard,
-        HeavyColossus
+        HeavyColossus,
+        SniperPhantom,
+        SupportAegisPrime,
+        TriArmTyphoonX
     }
 
     public struct MechBrandPalette
@@ -131,20 +134,45 @@ namespace IronfallAltspace.Editor
             AudioClip stompClip = null,
             AudioClip coreClip = null)
         {
-            float moveSpeed = mechClass == MechClass.LightStrider ? 22.0f : (mechClass == MechClass.HeavyColossus ? 13.0f : 17.0f);
-            float turnSpeed = mechClass == MechClass.LightStrider ? 95f : (mechClass == MechClass.HeavyColossus ? 55f : 75f);
-            string weaponKind = mechClass == MechClass.LightStrider ? "mech_light" : (mechClass == MechClass.HeavyColossus ? "mech_heavy" : "mech_medium");
-            string fbxName = mechClass == MechClass.LightStrider
-                ? "Mech_Light_Strider.fbx"
-                : (mechClass == MechClass.HeavyColossus ? "Mech_Heavy_Colossus.fbx" : "Mech_Medium_Vanguard.fbx");
-            string pilotLabel = mechClass == MechClass.LightStrider
-                ? "STRIDER"
-                : (mechClass == MechClass.HeavyColossus ? "COLOSSUS" : "VANGUARD");
+            float moveSpeed = 17.0f;
+            float turnSpeed = 75f;
+            string weaponKind = "mech_medium";
+            string fbxName = "Mech_Medium_Vanguard.fbx";
+            string pilotLabel = "VANGUARD";
+            float targetHeight = 23.0f;
+            float baseHeight = 6.0f;
+            float mass = 380f;
+            float capRadius = 4.30f;
+            string classToken = "Medium";
 
-            // Skyscraper Pacific Rim VR Jaeger heights (7–8 stories tall! 20m / 23m / 26m)
-            // CRITICAL: root.transform.localScale stays Vector3.one so Conn-Pod Cockpit Interior stays 1:1 human VR hand scale!
-            float targetHeight = mechClass == MechClass.LightStrider ? 20.0f : (mechClass == MechClass.HeavyColossus ? 26.0f : 23.0f);
-            float baseHeight = mechClass == MechClass.LightStrider ? 5.4f : (mechClass == MechClass.HeavyColossus ? 6.5f : 6.0f);
+            switch (mechClass)
+            {
+                case MechClass.LightStrider:
+                    moveSpeed = 22.0f; turnSpeed = 95f; weaponKind = "mech_light";
+                    fbxName = "Mech_Light_Strider.fbx"; pilotLabel = "STRIDER";
+                    targetHeight = 20.0f; baseHeight = 5.4f; mass = 280f; capRadius = 3.90f; classToken = "Light";
+                    break;
+                case MechClass.HeavyColossus:
+                    moveSpeed = 13.0f; turnSpeed = 55f; weaponKind = "mech_heavy";
+                    fbxName = "Mech_Heavy_Colossus.fbx"; pilotLabel = "COLOSSUS";
+                    targetHeight = 26.0f; baseHeight = 6.5f; mass = 520f; capRadius = 4.80f; classToken = "Heavy";
+                    break;
+                case MechClass.SniperPhantom:
+                    moveSpeed = 19.0f; turnSpeed = 88f; weaponKind = "mech_sniper";
+                    fbxName = "Mech_Sniper_Phantom.fbx"; pilotLabel = "PHANTOM";
+                    targetHeight = 21.0f; baseHeight = 5.6f; mass = 310f; capRadius = 4.00f; classToken = "Sniper";
+                    break;
+                case MechClass.SupportAegisPrime:
+                    moveSpeed = 15.0f; turnSpeed = 68f; weaponKind = "mech_support";
+                    fbxName = "Mech_Support_AegisPrime.fbx"; pilotLabel = "AEGIS-PRIME";
+                    targetHeight = 24.0f; baseHeight = 6.2f; mass = 460f; capRadius = 4.55f; classToken = "Support";
+                    break;
+                case MechClass.TriArmTyphoonX:
+                    moveSpeed = 18.5f; turnSpeed = 90f; weaponKind = "mech_triarm";
+                    fbxName = "Mech_TriArm_TyphoonX.fbx"; pilotLabel = "TYPHOON-X";
+                    targetHeight = 22.0f; baseHeight = 5.8f; mass = 360f; capRadius = 4.25f; classToken = "TriArm";
+                    break;
+            }
             float scaleFactor = targetHeight / baseHeight;
 
             var root = new GameObject(mechName);
@@ -154,7 +182,7 @@ namespace IronfallAltspace.Editor
             root.AddComponent<BSObjectId>();
 
             var rb = root.AddComponent<Rigidbody>();
-            rb.mass = mechClass == MechClass.HeavyColossus ? 520f : (mechClass == MechClass.LightStrider ? 280f : 380f);
+            rb.mass = mass;
             rb.linearDamping = 2.4f;
             rb.angularDamping = 4.0f;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
@@ -162,7 +190,7 @@ namespace IronfallAltspace.Editor
 
             var cap = root.AddComponent<CapsuleCollider>();
             cap.center = new Vector3(0f, targetHeight * 0.5f, 0f);
-            cap.radius = mechClass == MechClass.HeavyColossus ? 4.80f : (mechClass == MechClass.LightStrider ? 3.90f : 4.30f);
+            cap.radius = capRadius;
             cap.height = targetHeight;
 
             var synced = root.AddComponent<BSSyncedObject>();
@@ -251,7 +279,6 @@ namespace IronfallAltspace.Editor
             }
 
             // Build 1:1 Human-Scale Conn-Pod Cockpit 2.0 (5-Button Tactical Row, Telemetry Wings, Radar Scope, Targeting Reticle)
-            string classToken = mechClass == MechClass.LightStrider ? "Light" : (mechClass == MechClass.HeavyColossus ? "Heavy" : "Medium");
             BuildConnPodCockpitInterior(seatGo.transform, mechClass, classToken, pilotLabel, callsign, palette, ordnanceClip, dashClip, coreClip);
 
             // Visual Ground-Level Glowing EMBARK Pad + Human-Scale Safety Railings & Service Crates for awe-inspiring scale!
@@ -303,14 +330,28 @@ namespace IronfallAltspace.Editor
             var matTealGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_TealOptic.mat") ?? palette.Emissive;
             var matCyanGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_CyanRail.mat") ?? palette.Emissive;
 
-            string weightLower = mechClass == MechClass.LightStrider ? "light" : (mechClass == MechClass.HeavyColossus ? "heavy" : "medium");
-            string ordnanceLabel = mechClass == MechClass.LightStrider
-                ? "[ ORDNANCE ]\nCHAIN-BLADE"
-                : (mechClass == MechClass.HeavyColossus ? "[ ORDNANCE ]\nSEISMIC SLAM" : "[ ORDNANCE ]\n6x SALVO");
-            string coreLabel = mechClass == MechClass.LightStrider
-                ? "[ REACTOR CORE ]\nSWORD CORE"
-                : (mechClass == MechClass.HeavyColossus ? "[ REACTOR CORE ]\nSIEGE CORE" : "[ REACTOR CORE ]\nSALVO CORE");
-            int dashPips = mechClass == MechClass.LightStrider ? 3 : (mechClass == MechClass.HeavyColossus ? 1 : 2);
+            string weightLower = "medium";
+            string ordnanceLabel = "[ ORDNANCE ]\n6x SALVO";
+            string coreLabel = "[ REACTOR CORE ]\nSALVO CORE";
+            int dashPips = 2;
+            switch (mechClass)
+            {
+                case MechClass.LightStrider:
+                    weightLower = "light"; ordnanceLabel = "[ ORDNANCE ]\nCHAIN-BLADE"; coreLabel = "[ REACTOR CORE ]\nSWORD CORE"; dashPips = 3;
+                    break;
+                case MechClass.HeavyColossus:
+                    weightLower = "heavy"; ordnanceLabel = "[ ORDNANCE ]\nSEISMIC SLAM"; coreLabel = "[ REACTOR CORE ]\nSIEGE CORE"; dashPips = 1;
+                    break;
+                case MechClass.SniperPhantom:
+                    weightLower = "sniper"; ordnanceLabel = "[ ORDNANCE ]\nOPTICAL CLOAK"; coreLabel = "[ REACTOR CORE ]\nRAIL CORE"; dashPips = 2;
+                    break;
+                case MechClass.SupportAegisPrime:
+                    weightLower = "support"; ordnanceLabel = "[ ORDNANCE ]\nENERGY DOME"; coreLabel = "[ REACTOR CORE ]\nAEGIS CORE"; dashPips = 1;
+                    break;
+                case MechClass.TriArmTyphoonX:
+                    weightLower = "triarm"; ordnanceLabel = "[ ORDNANCE ]\nTWIN SAW-CLASH"; coreLabel = "[ REACTOR CORE ]\nSAWSTORM CORE"; dashPips = 3;
+                    break;
+            }
 
             // 1. Angled Pilot Instrument Console Dashboard (5-Button Tactical Row, 1:1 human VR hand scale!)
             var dash = new GameObject("PilotConsoleDashboard");

@@ -11,6 +11,7 @@ import {
   applyDroneHit,
   applyLoadoutPreset,
   applyMechDamage,
+  applyMeleeClash,
   applyOrdnanceStrike,
   applyWeakpointOrTargetHit,
   BOSS_MAX_HP,
@@ -31,6 +32,7 @@ import {
   endRoundToPostmatch,
   ensurePlayer,
   FUEL_CELL_RESPAWN_MS,
+  getDamageState,
   handleGauntletGate,
   LOADOUT_PRESETS,
   MECH_COMBAT_POOLS,
@@ -54,6 +56,7 @@ import {
   tickWeaponHeat,
   triggerFuelCellExplosion,
   triggerJaegerDrop,
+  triggerNuclearEject,
   updateComfortSettings,
   WEAKPOINT_CORE_BONUS,
   WEAKPOINT_CRIT_MULTIPLIER,
@@ -92,6 +95,14 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "Mech_Light_Strider",
       "Mech_Medium_Vanguard",
       "Mech_Heavy_Colossus",
+      "Mech_Sniper_Phantom",
+      "Mech_Support_AegisPrime",
+      "Mech_TriArm_TyphoonX",
+      "MechConsole_Sniper_Fire",
+      "MechConsole_Sniper_Core",
+      "MechConsole_Support_Ordnance",
+      "MechConsole_TriArm_Fire",
+      "MechConsole_TriArm_Eject",
       "MechPad_Light",
       "MechPad_Medium",
       "MechPad_Heavy",
@@ -754,6 +765,56 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     cycleComfortSettings(match);
     assert.equal(match.comfort.turnMode, "snap");
     assert.equal(match.comfort.audioMix, "full");
+  });
+
+  it("supports all 6 Specialist Jaegers, Dynamic Damage States, Melee Clash, and Nuclear Eject", () => {
+    const match = createInitialMatch("attrition", 0);
+    const p1 = ensurePlayer(match, "u1", "TriPilot", "militia");
+    startRound(match, "attrition", 1000);
+
+    // Verify 3 new specialist Jaegers + Core Ultimates
+    assert.equal(MECH_SPECS.phantom.callsign, "VKD-04 PHANTOM");
+    assert.equal(MECH_SPECS.aegisPrime.callsign, "ADS-05 AEGIS-PRIME");
+    assert.equal(MECH_SPECS.typhoonX.callsign, "AVS-06 TYPHOON-X");
+
+    p1.coreMeter = 100;
+    const rail = activateReactorCore(match, "sniper", "u1", 2000);
+    assert.equal(rail.coreName, "RAIL CORE");
+    assert.equal(rail.activated, true);
+
+    p1.coreMeter = 100;
+    const aegis = activateReactorCore(match, "support", "u1", 2500);
+    assert.equal(aegis.coreName, "AEGIS CORE");
+    assert.equal(aegis.overshieldGranted, 500);
+
+    p1.coreMeter = 100;
+    const saw = activateReactorCore(match, "triarm", "u1", 3000);
+    assert.equal(saw.coreName, "SAWSTORM CORE");
+    assert.equal(saw.dashesRefilled, true);
+
+    // Dynamic Hull Damage States
+    assert.equal(getDamageState(1000, 1000), "nominal");
+    assert.equal(getDamageState(499, 1000), "sparks");
+    assert.equal(getDamageState(240, 1000), "critical");
+    assert.equal(getDamageState(0, 1000), "doomed");
+
+    // Melee Clash & Knockback (TYPHOON-X twin saw-blades deal 220 dmg)
+    resetRangeTargets(match);
+    const clash = applyMeleeClash(match, "triarm", "ArmoredMechDummy_1", "u1", 4000);
+    assert.equal(clash.hit, true);
+    assert.equal(clash.damage, 220);
+    assert.equal(clash.knockbackMetres, 18);
+
+    // Nuclear Eject deals 600 radial blast damage and safely ejects pilot
+    p1.titanMeter = 100;
+    callTitanfall(p1);
+    const nuke = triggerNuclearEject(match, "heavy", "u1", 5000);
+    assert.equal(nuke.detonated, true);
+    assert.equal(nuke.radialDamagePerTarget, 600);
+    assert.ok(nuke.totalDamage >= 600);
+    assert.equal(p1.inTitan, false);
+    assert.equal(match.mechVitals.heavy.hull, 0);
+    assert.ok(match.killFeed[0].includes("[NUCLEAR EJECT DETONATED!]"));
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

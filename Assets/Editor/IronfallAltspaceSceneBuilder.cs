@@ -135,39 +135,82 @@ namespace IronfallAltspace.Editor
             var lightGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechDriveLightPath);
             var medGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechDriveMediumPath);
             var heavyGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechDriveHeavyPath);
+            var sniperGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechDriveSniperPath);
+            var supportGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechDriveSupportPath);
+            var triArmGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechDriveTriArmPath);
+
             var pulseClip = LoadAudio("weapon_pulse.wav") ?? LoadAudio("titan_cannon.wav");
             var plasmaClip = LoadAudio("weapon_plasmacaster.wav") ?? LoadAudio("titan_cannon.wav");
             var rotaryClip = LoadAudio("weapon_rotary.wav") ?? LoadAudio("titan_cannon.wav");
+            var railgunClip = LoadAudio("railgun_crack.wav") ?? LoadAudio("titan_cannon.wav");
+            var shieldDomeClip = LoadAudio("shield_dome.wav") ?? LoadAudio("repair_bay.wav");
+            var sawbladeClip = LoadAudio("sawblade_clash.wav") ?? LoadAudio("titan_cannon.wav");
             var salvoClip = LoadAudio("weapon_missile_salvo.wav") ?? LoadAudio("launcher.wav");
             var dashClip = LoadAudio("jaeger_dash.wav") ?? LoadAudio("embark.wav");
             var stompClip = LoadAudio("jaeger_stomp.wav");
             var coreClip = LoadAudio("core_ultimate.wav") ?? LoadAudio("titanfall_boom.wav");
 
             Quaternion faceEast = Quaternion.Euler(0f, 90f, 0f);
+            Quaternion faceSouth = Quaternion.Euler(0f, 180f, 0f);
 
-            // Bay 01: STRIDER [20m] at (-66, 0, -38) — Twin Plasma Pulse Repeaters + Chain-Blade + Sword Core + 3x Dash
-            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Light", new Vector3(-66f, 0f, -38f), rideLib, matSteel, matHull, matCyanGlow);
+            // WEST HANGAR (Bays 01–03 at X=-72, Z=-42/0/+42, facing +X East!)
+            // Bay 01: STRIDER [20m]
+            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Light", new Vector3(-72f, 0f, -42f), rideLib, matSteel, matHull, matCyanGlow);
             MechKitbashBuilder.BuildDriveableMech(
                 mechBay.transform, "Mech_Light_Strider", MechClass.LightStrider,
-                new Vector3(-66f, 0.34f, -38f), faceEast,
+                new Vector3(-72f, 0.34f, -42f), faceEast,
                 rideLib, lightPalette, lightGraph, pulseClip, "VKD-01", salvoClip, dashClip, stompClip, coreClip);
-            BuildOverheadSign(mechBay.transform, "Sign_Bay01", new Vector3(-66f, 26.5f, -38f), faceEast, "BAY 01: STRIDER [20m]", 18.0f, matHull, matCyanGlow, 3.0f, 9.5f);
+            BuildOverheadSign(mechBay.transform, "Sign_Bay01", new Vector3(-72f, 26.5f, -42f), faceEast, "BAY 01: STRIDER [20m]", 18.0f, matHull, matCyanGlow, 3.0f, 9.5f);
 
-            // Bay 02: VANGUARD [23m] at (-66, 0, 0) — I-19 Plasmacaster + 6-Tube Micro-Missile Salvo + Salvo Core + 2x Dash
-            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Medium", new Vector3(-66f, 0f, 0f), rideLib, matSteel, matHull, matTealGlow);
+            // Bay 02: VANGUARD [23m]
+            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Medium", new Vector3(-72f, 0f, 0f), rideLib, matSteel, matHull, matTealGlow);
             MechKitbashBuilder.BuildDriveableMech(
                 mechBay.transform, "Mech_Medium_Vanguard", MechClass.MediumVanguard,
-                new Vector3(-66f, 0.34f, 0f), faceEast,
+                new Vector3(-72f, 0.34f, 0f), faceEast,
                 rideLib, mediumPalette, medGraph, plasmaClip, "ADS-02", salvoClip, dashClip, stompClip, coreClip);
-            BuildOverheadSign(mechBay.transform, "Sign_Bay02", new Vector3(-66f, 29.0f, 0f), faceEast, "BAY 02: VANGUARD [23m]", 19.0f, matHull, matTealGlow, 3.0f, 9.5f);
+            BuildOverheadSign(mechBay.transform, "Sign_Bay02", new Vector3(-72f, 29.0f, 0f), faceEast, "BAY 02: VANGUARD [23m]", 19.0f, matHull, matTealGlow, 3.0f, 9.5f);
 
-            // Bay 03: COLOSSUS [26m] at (-66, 0, +38) — 6-Barrel Rotary Autocannon + Seismic Ground Slam + Siege Core + 1x Heavy Surge
-            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Heavy", new Vector3(-66f, 0f, 38f), rideLib, matSteel, matHull, matOrangeGlow);
+            // Bay 03: COLOSSUS [26m]
+            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Heavy", new Vector3(-72f, 0f, 42f), rideLib, matSteel, matHull, matOrangeGlow);
             MechKitbashBuilder.BuildDriveableMech(
                 mechBay.transform, "Mech_Heavy_Colossus", MechClass.HeavyColossus,
-                new Vector3(-66f, 0.34f, 38f), faceEast,
+                new Vector3(-72f, 0.34f, 42f), faceEast,
                 rideLib, heavyPalette, heavyGraph, rotaryClip, "IFH-03", salvoClip, dashClip, stompClip, coreClip);
-            BuildOverheadSign(mechBay.transform, "Sign_Bay03", new Vector3(-66f, 31.5f, 38f), faceEast, "BAY 03: COLOSSUS [26m]", 19.5f, matHull, matOrangeGlow, 3.0f, 9.5f);
+            BuildOverheadSign(mechBay.transform, "Sign_Bay03", new Vector3(-72f, 31.5f, 42f), faceEast, "BAY 03: COLOSSUS [26m]", 19.5f, matHull, matOrangeGlow, 3.0f, 9.5f);
+
+            // NORTH SPECIALIST HANGAR WING (Bays 04–06 at Z=+54, X=-34/0/+34, facing -Z South into Grand War Floor!)
+            var sniperPalette = LoadBrandPalette("HyperionLabs", 1, matCobalt, matHull, matChrome, matCyanGlow);
+            var supportPalette = LoadBrandPalette("AegisDefense", 3, matOlive, matHull, matChrome, matTealGlow);
+            var triArmPalette = LoadBrandPalette("ApexSyndicate", 2, matDrone, matOchre, matChrome, matAmberGlow);
+
+            // Bay 04: PHANTOM [21m] — Stealth Railgun Sniper Jaeger
+            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Sniper", new Vector3(-34f, 0f, 54f), rideLib, matSteel, matHull, matCyanGlow);
+            MechKitbashBuilder.BuildDriveableMech(
+                mechBay.transform, "Mech_Sniper_Phantom", MechClass.SniperPhantom,
+                new Vector3(-34f, 0.34f, 54f), faceSouth,
+                rideLib, sniperPalette, sniperGraph, railgunClip, "HPL-04", salvoClip, dashClip, stompClip, coreClip);
+            BuildOverheadSign(mechBay.transform, "Sign_Bay04", new Vector3(-34f, 27.5f, 54f), faceSouth, "BAY 04: PHANTOM [21m]", 18.5f, matHull, matCyanGlow, 3.0f, 9.0f);
+
+            // Bay 05: AEGIS-PRIME [24m] — Guardian Shield & Repair Support Jaeger
+            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Support", new Vector3(0f, 0f, 54f), rideLib, matSteel, matHull, matTealGlow);
+            MechKitbashBuilder.BuildDriveableMech(
+                mechBay.transform, "Mech_Support_AegisPrime", MechClass.SupportAegisPrime,
+                new Vector3(0f, 0.34f, 54f), faceSouth,
+                rideLib, supportPalette, supportGraph, plasmaClip, "ADS-05", shieldDomeClip, dashClip, stompClip, coreClip);
+            BuildOverheadSign(mechBay.transform, "Sign_Bay05", new Vector3(0f, 30.0f, 54f), faceSouth, "BAY 05: AEGIS-PRIME [24m]", 20.5f, matHull, matTealGlow, 3.0f, 9.0f);
+
+            // Bay 06: TYPHOON-X [22m] — Iconic Triple-Arm Rotary Saw-Blade Jaeger
+            MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_TriArm", new Vector3(34f, 0f, 54f), rideLib, matSteel, matHull, matAmberGlow);
+            MechKitbashBuilder.BuildDriveableMech(
+                mechBay.transform, "Mech_TriArm_TyphoonX", MechClass.TriArmTyphoonX,
+                new Vector3(34f, 0.34f, 54f), faceSouth,
+                rideLib, triArmPalette, triArmGraph, sawbladeClip, "APX-06", sawbladeClip, dashClip, stompClip, coreClip);
+            BuildOverheadSign(mechBay.transform, "Sign_Bay06", new Vector3(34f, 28.5f, 54f), faceSouth, "BAY 06: TYPHOON-X [22m]", 19.5f, matHull, matAmberGlow, 3.0f, 9.0f);
+
+            // Dedicated Studio Lighting for North Specialist Hangar Bays 04–06!
+            AddStudioPointLight(mechBay.transform, "SpecialistFill_04", new Vector3(-34f, 18f, 32f), Hex("#E2F5FF"), 190f, 55f);
+            AddStudioPointLight(mechBay.transform, "SpecialistFill_05", new Vector3(0f, 20f, 32f), Hex("#E6FFF6"), 210f, 58f);
+            AddStudioPointLight(mechBay.transform, "SpecialistFill_06", new Vector3(34f, 19f, 32f), Hex("#FFE7C8"), 205f, 56f);
 
             // Monumental 32m Shatterdome Hangar Gantry & Studio Lighting
             BuildWestHangarStudioLights(mechBay.transform, matSteel, matCyanGlow, matAmberGlow);
@@ -1350,34 +1393,26 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1 (v22 Gold Master): Exact Standing Eye-Level POV (Y=24.1m = 1.75m above balcony deck) from the Glass Spectator Balcony
-            // looking cleanly OVER the waist-high glass rail across the ENTIRE 220m Shatterdome War Arena!
+            // Shot 1 (Chapter 1 v27): Hero showcase of the 3 brand-new Specialist Jaegers (PHANTOM 21m, AEGIS-PRIME 24m, Triple-Arm TYPHOON-X 22m)!
             CaptureOffscreenShot(
-                new Vector3(0f, 24.10f, -93.6f),
-                new Vector3(0f, 12.0f, 12f),
-                66f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\v22_spectator_vista.png");
+                new Vector3(0f, 10.5f, 0f),
+                new Vector3(0f, 14.5f, 54f),
+                74f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch1_v27_six_jaegers.png");
 
-            // Shot 2 (v22 Gold Master): Exact First-Person Conn-Pod 2.0 POV from ~19m high inside VANGUARD (23m)
-            // aiming straight downrange at the COLOSSAL 32m Apex Titan Breach Boss!
-            var vanguardSeat = GameObject.Find("FrontierFoundryArena/WestJaegerHangar/Mech_Medium_Vanguard/CockpitSeat");
-            if (vanguardSeat != null)
-            {
-                Vector3 eyePos = vanguardSeat.transform.position + vanguardSeat.transform.TransformDirection(new Vector3(0f, 0.08f, -0.05f));
-                Vector3 lookTarget = eyePos + vanguardSeat.transform.forward * 60f + new Vector3(0f, -3.2f, 0f);
-                CaptureOffscreenShot(
-                    eyePos,
-                    lookTarget,
-                    78f,
-                    @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\v22_gold_cockpit.png");
-            }
+            // Shot 2 (Chapter 1 v27): Wide elevated Shatterdome vista showing ALL 6 towering 20m-26m Jaegers in Bays 01-06!
+            CaptureOffscreenShot(
+                new Vector3(44f, 44f, -88f),
+                new Vector3(-20f, 12f, 22f),
+                66f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch1_v27_hangar_wide.png");
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] v22 Gold Master Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] Chapter 1 (v23-v27) 6-Jaeger Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)
