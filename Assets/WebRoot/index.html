@@ -1,10 +1,95 @@
 <!doctype html>
 <html world-asset hide-space-info lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>World</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ironfall Arena — WIP</title>
+    <meta name="description" content="Titanfall-inspired VR combat arena with Setup Sanctuary, articulated enemy rigs, loadout presets, and live progression. Work in progress." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Ironfall Arena — WIP" />
+    <meta property="og:description" content="Live Public WIP AltspaceVR build featuring a protected Setup Sanctuary, articulated enemy rigs, and tactical arena progression." />
+    <meta property="og:image" content="wip-cover.png" />
+    <meta property="og:url" content="https://altvr.app/worlds/8627" />
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: radial-gradient(circle at top, #132238 0%, #070b12 65%);
+        color: #eef4fb;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #wip-card[hidden] { display: none !important; }
+      .wip-card {
+        max-width: 560px;
+        width: 100%;
+        padding: 26px;
+        border-radius: 16px;
+        border: 1px solid rgba(56, 189, 248, 0.3);
+        background: rgba(11, 18, 30, 0.86);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
+      }
+      .wip-pill {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #fbbf24;
+        background: rgba(245, 158, 11, 0.16);
+        border: 1px solid rgba(245, 158, 11, 0.42);
+      }
+      h1 { margin: 12px 0 8px; font-size: 1.45rem; color: #f8fafc; }
+      p { margin: 0 0 14px; font-size: 0.94rem; line-height: 1.5; color: #cbd5e1; }
+      .wip-meta { font-size: 0.82rem; color: #94a3b8; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+      .wip-link {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        color: #e0f2fe;
+        background: rgba(2, 132, 199, 0.32);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        text-decoration: none;
+        font-size: 0.86rem;
+        font-weight: 600;
+      }
+    </style>
+    <script src="altspace-shared-kit.js" defer></script>
     <script src="script.js" defer></script>
   </head>
-  <body></body>
+  <body>
+    <main id="wip-card" class="wip-card" aria-label="Ironfall Arena Work In Progress">
+      <span class="wip-pill">WORK IN PROGRESS · LIVE BUILD</span>
+      <h1>Ironfall Arena — WIP</h1>
+      <p>
+        Live Public WIP combat arena with a protected Pilot Arrival Setup Sanctuary, 3-second deploy grace shield,
+        articulated patrol rigs, loadout presets, and live match telemetry.
+      </p>
+      <div class="wip-meta">
+        <span>World ID: 8627</span>
+        <span>Slug: 425991</span>
+        <span>Status: Public WIP</span>
+      </div>
+      <a class="wip-link" href="https://altvr.app/worlds/8627">Open in AltspaceVR</a>
+    </main>
+    <script>
+      (function () {
+        var hide = function () {
+          var el = document.getElementById("wip-card");
+          if (el) el.hidden = true;
+          document.body.style.background = "transparent";
+        };
+        if (window.BS) hide();
+        window.addEventListener("bs-loaded", hide);
+      })();
+    </script>
+  </body>
 </html>

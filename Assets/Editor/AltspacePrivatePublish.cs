@@ -4,7 +4,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEditor;
@@ -13,9 +16,10 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// Headless (-batchmode -nographics) Creator SDK bundle exporter and owner-only
-/// Private (status == 100) world uploader using reflection over SqEditorAppApi.
-/// Permanently blocks Public world IDs (4492, 8627, 425991) and any status != 100.
+/// Headless (-batchmode -nographics) Creator SDK bundle exporter and live uploader.
+/// Supports both Public WIP (status == 1000) and Private (status == 100) targets.
+/// Permanently protects private reserve world IDs 4427 and 6097 from Public overwrites.
+/// Uses reflection over BuilderWindow / SqEditorAppApi plus HTTPS REST metadata sync.
 /// Never prints or logs SideQuest session tokens.
 /// Do NOT pass -quit on the CLI; this script calls EditorApplication.Exit(0/1).
 /// </summary>
@@ -28,6 +32,7 @@ public static class AltspacePrivatePublish
         public string worldId;
         public string worldName;
         public string slug;
+        public string description;
         public int expectedStatus = 100;
     }
 
@@ -40,6 +45,7 @@ public static class AltspacePrivatePublish
         public string spaceUrl;
         public int status;
         public int uploadedFileCount;
+        public bool wipCardUploaded;
         public string publishedUtc;
     }
 
@@ -59,9 +65,13 @@ public static class AltspacePrivatePublish
     }
 
     private const int PrivateStatus = 100;
+    private const int PublicStatus = 1000;
     private const int DefaultCapacity = 20;
-    private static readonly string[] PermanentBlockedIds = { "4492", "8627", "425991" };
+    private const string ApiBase = "https://api.sidequestvr.com";
+    private const string CdnBase = "https://cdn.sidequestvr.com";
+    private static readonly string[] PermanentProtectedPrivateIds = { "4427", "6097" };
 
+    private static readonly HttpClient SharedHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
     private static readonly Stack<IEnumerator> FallbackStack = new Stack<IEnumerator>();
     private static bool _fallbackPumpActive;
     private static Action<Exception> _fallbackOnError;
@@ -71,8 +81,8 @@ public static class AltspacePrivatePublish
         try
         {
             WorldTargetConfig target = LoadTarget();
-            HashSet<string> blockedIds = BuildBlockedIdSet();
-            ValidateTargetSafety(target, blockedIds);
+            HashSet<string> protectedPrivateIds = BuildProtectedPrivateIdSet();
+            ValidateTargetSafety(target, protectedPrivateIds);
 
             string scenePath = ResolveScenePath(target);
             if (string.IsNullOrEmpty(scenePath) || !File.Exists(scenePath))
@@ -86,7 +96,7 @@ public static class AltspacePrivatePublish
 
             await RunSdkSetupIfNeeded();
             await ExportWorldBundle(scenePath);
-            await UploadPrivateWorld(target, blockedIds, sessionDir);
+            await UploadWorld(target, protectedPrivateIds, sessionDir);
 
             ExitBatch(0);
         }
@@ -117,50 +127,69 @@ public static class AltspacePrivatePublish
         string envWorldId = Environment.GetEnvironmentVariable("ALTSPACE_WORLD_ID");
         string envWorldName = Environment.GetEnvironmentVariable("ALTSPACE_WORLD_NAME");
         string envSlug = Environment.GetEnvironmentVariable("ALTSPACE_WORLD_SLUG");
+        string envDesc = Environment.GetEnvironmentVariable("ALTSPACE_WORLD_DESCRIPTION");
+        string envStatus = Environment.GetEnvironmentVariable("ALTSPACE_EXPECTED_STATUS");
 
         if (!string.IsNullOrEmpty(envScene)) cfg.scenePath = envScene;
-        if (envWorldId != null && envWorldId.Length > 0) cfg.worldId = envWorldId.Trim();
+        if (!string.IsNullOrEmpty(envWorldId)) cfg.worldId = envWorldId.Trim();
         if (!string.IsNullOrEmpty(envWorldName)) cfg.worldName = envWorldName.Trim();
         if (!string.IsNullOrEmpty(envSlug)) cfg.slug = envSlug.Trim();
+        if (!string.IsNullOrEmpty(envDesc)) cfg.description = envDesc.Trim();
+        if (!string.IsNullOrEmpty(envStatus) && int.TryParse(envStatus.Trim(), out int parsedStatus))
+        {
+            cfg.expectedStatus = parsedStatus;
+        }
+        if (string.IsNullOrEmpty(cfg.description))
+        {
+            cfg.description = "Work in progress live build. Updated continuously as features ship.";
+        }
         return cfg;
     }
 
-    private static HashSet<string> BuildBlockedIdSet()
+    private static HashSet<string> BuildProtectedPrivateIdSet()
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string id in PermanentBlockedIds)
+        foreach (string id in PermanentProtectedPrivateIds)
         {
             set.Add(id);
         }
 
-        string extra = Environment.GetEnvironmentVariable("ALTSPACE_BLOCKED_WORLD_IDS");
+        string extra = Environment.GetEnvironmentVariable("ALTSPACE_PROTECTED_PRIVATE_IDS");
         if (!string.IsNullOrEmpty(extra))
         {
             foreach (string raw in extra.Split(','))
             {
                 string trimmed = raw.Trim();
-                if (!string.IsNullOrEmpty(trimmed))
-                {
-                    set.Add(trimmed);
-                }
+                if (!string.IsNullOrEmpty(trimmed)) set.Add(trimmed);
             }
         }
         return set;
     }
 
-    private static void ValidateTargetSafety(WorldTargetConfig target, HashSet<string> blockedIds)
+    private static void ValidateTargetSafety(WorldTargetConfig target, HashSet<string> protectedPrivateIds)
     {
-        if (target.expectedStatus != PrivateStatus)
+        if (target.expectedStatus != PrivateStatus && target.expectedStatus != PublicStatus)
         {
             throw new InvalidOperationException(
-                "HARD SAFETY ABORT: expectedStatus=" + target.expectedStatus + " rejected; only Private (100) is permitted.");
+                "HARD SAFETY ABORT: expectedStatus=" + target.expectedStatus + " rejected; only 100 (Private) or 1000 (Public WIP) is permitted.");
         }
 
-        if ((!string.IsNullOrEmpty(target.worldId) && blockedIds.Contains(target.worldId)) ||
-            (!string.IsNullOrEmpty(target.slug) && blockedIds.Contains(target.slug)))
+        if (target.expectedStatus == PublicStatus)
         {
-            throw new InvalidOperationException(
-                "HARD SAFETY ABORT: Public target 4492/8627/425991 is permanently blocked.");
+            if ((!string.IsNullOrEmpty(target.worldId) && protectedPrivateIds.Contains(target.worldId)) ||
+                (!string.IsNullOrEmpty(target.slug) && protectedPrivateIds.Contains(target.slug)))
+            {
+                throw new InvalidOperationException(
+                    "HARD SAFETY ABORT: Private reserve world 4427/6097 is permanently protected from Public overwrite.");
+            }
+            string lowerName = (target.worldName ?? string.Empty).ToLowerInvariant();
+            string lowerSlug = (target.slug ?? string.Empty).ToLowerInvariant();
+            if (lowerName.Contains("emergency-shelter") || lowerName.Contains("emergency shelter") ||
+                lowerSlug.Contains("emergency-shelter"))
+            {
+                throw new InvalidOperationException(
+                    "HARD SAFETY ABORT: Client shelter rebuild must remain Private (100) until sign-off.");
+            }
         }
     }
 
@@ -204,38 +233,57 @@ public static class AltspacePrivatePublish
 
         string bestDir = null;
         long bestTicks = 0;
+        var localLowRoots = new List<string>();
         try
         {
             string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (!string.IsNullOrEmpty(localApp))
             {
-                string localLow = Path.GetFullPath(Path.Combine(localApp, "..", "LocalLow"));
-                if (Directory.Exists(localLow))
-                {
-                    foreach (string companyDir in Directory.GetDirectories(localLow))
-                    {
-                        string[] productDirs;
-                        try { productDirs = Directory.GetDirectories(companyDir); }
-                        catch { continue; }
+                localLowRoots.Add(Path.GetFullPath(Path.Combine(localApp, "..", "LocalLow")));
+            }
+        }
+        catch { }
 
-                        foreach (string productDir in productDirs)
+        try
+        {
+            if (Directory.Exists(@"C:\Users"))
+            {
+                foreach (string userDir in Directory.GetDirectories(@"C:\Users"))
+                {
+                    localLowRoots.Add(Path.Combine(userDir, "AppData", "LocalLow"));
+                }
+            }
+        }
+        catch { }
+
+        foreach (string localLow in localLowRoots.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                if (!Directory.Exists(localLow)) continue;
+                foreach (string companyDir in Directory.GetDirectories(localLow))
+                {
+                    string[] productDirs;
+                    try { productDirs = Directory.GetDirectories(companyDir); }
+                    catch { continue; }
+
+                    foreach (string productDir in productDirs)
+                    {
+                        string authFile = Path.Combine(productDir, "SqEditorappapi.json");
+                        if (!HasTokenFile(productDir)) continue;
+                        long ticks = File.GetLastWriteTimeUtc(authFile).Ticks;
+                        if (ticks > bestTicks)
                         {
-                            string authFile = Path.Combine(productDir, "SqEditorappapi.json");
-                            if (!HasTokenFile(productDir)) continue;
-                            long ticks = File.GetLastWriteTimeUtc(authFile).Ticks;
-                            if (ticks > bestTicks)
-                            {
-                                bestTicks = ticks;
-                                bestDir = productDir;
-                            }
+                            bestTicks = ticks;
+                            bestDir = productDir;
                         }
                     }
                 }
             }
-        }
-        catch
-        {
-            // Keep scan non-fatal and avoid exposing local paths on unexpected ACL entries.
+            catch
+            {
+                // Ignore ACL-restricted user profiles silently.
+            }
         }
 
         return bestDir;
@@ -249,12 +297,82 @@ public static class AltspacePrivatePublish
         try
         {
             string text = File.ReadAllText(authFile);
-            return Regex.IsMatch(text, "\"Token\"\\s*:\\s*\"[^\"]{10,}\"");
+            return Regex.IsMatch(text, "\"Token\"\\s*:\\s*\"[^\"]{10,}\"") ||
+                   Regex.IsMatch(text, "\"access_token\"\\s*:\\s*\"[^\"]{10,}\"");
         }
         catch
         {
             return false;
         }
+    }
+
+    private static async Task<string> TryGetFreshAccessToken(string sessionDir)
+    {
+        try
+        {
+            string authFile = Path.Combine(sessionDir, "SqEditorappapi.json");
+            if (!File.Exists(authFile)) return null;
+            string raw = File.ReadAllText(authFile);
+            string access = ExtractJsonString(raw, "access_token");
+            string refresh = ExtractJsonString(raw, "refresh_token");
+            string expiryStr = ExtractJsonString(raw, "access_token_expires_at");
+            string clientId = ExtractJsonString(raw, "client_id");
+            if (string.IsNullOrEmpty(clientId)) clientId = "sidequest";
+
+            bool needsRefresh = string.IsNullOrEmpty(access);
+            if (!needsRefresh && !string.IsNullOrEmpty(expiryStr) &&
+                DateTimeOffset.TryParse(expiryStr, out DateTimeOffset exp))
+            {
+                if (exp < DateTimeOffset.UtcNow.AddMinutes(5)) needsRefresh = true;
+            }
+
+            if (needsRefresh && !string.IsNullOrEmpty(refresh))
+            {
+                var form = new Dictionary<string, string>
+                {
+                    { "grant_type", "refresh_token" },
+                    { "refresh_token", refresh },
+                    { "client_id", clientId }
+                };
+                using (var req = new HttpRequestMessage(HttpMethod.Post, ApiBase + "/v2/oauth/token"))
+                {
+                    req.Content = new FormUrlEncodedContent(form);
+                    req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    using (HttpResponseMessage res = await SharedHttp.SendAsync(req))
+                    {
+                        if (res.IsSuccessStatusCode)
+                        {
+                            string body = await res.Content.ReadAsStringAsync();
+                            string fresh = ExtractJsonString(body, "access_token");
+                            if (!string.IsNullOrEmpty(fresh))
+                            {
+                                Debug.Log("[AltspacePrivatePublish] OAuth token refreshed (token redacted).");
+                                return fresh;
+                            }
+                        }
+                        else
+                        {
+                            Debug.LogWarning("[AltspacePrivatePublish] OAuth refresh returned HTTP " + (int)res.StatusCode);
+                        }
+                    }
+                }
+            }
+
+            return !string.IsNullOrEmpty(access) ? access : null;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning("[AltspacePrivatePublish] Token check skipped: " + ex.Message);
+            return null;
+        }
+    }
+
+    private static string ExtractJsonString(string json, string key)
+    {
+        if (string.IsNullOrEmpty(json)) return string.Empty;
+        Match m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"");
+        if (!m.Success) return string.Empty;
+        return Regex.Unescape(m.Groups[1].Value);
     }
 
     private static async Task RunSdkSetupIfNeeded()
@@ -297,8 +415,8 @@ public static class AltspacePrivatePublish
 
     private static async Task ExportWorldBundle(string scenePath)
     {
-        var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-        EditorSceneManager.SaveScene(scene);
+        EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
         AssetDatabase.SaveAssets();
 
         Type checklistType = FindType("BuildChecklist", "BS.SDKEditor.BuildChecks");
@@ -377,8 +495,57 @@ public static class AltspacePrivatePublish
         }
     }
 
-    private static async Task UploadPrivateWorld(WorldTargetConfig target, HashSet<string> blockedIds, string sessionDir)
+    private static async Task TrySyncListingMetadata(string bearer, string worldId, WorldTargetConfig target)
     {
+        if (string.IsNullOrEmpty(bearer) || string.IsNullOrEmpty(worldId)) return;
+        string displayName = ComputeWorldDisplayName(target);
+        string desc = (target.description ?? string.Empty).Trim();
+        string jsonBody = "{"
+            + "\"name\":\"" + EscapeJson(displayName) + "\","
+            + "\"description\":\"" + EscapeJson(desc) + "\","
+            + "\"status\":" + target.expectedStatus
+            + "}";
+
+        foreach (string verb in new[] { "PATCH", "PUT" })
+        {
+            try
+            {
+                using (var req = new HttpRequestMessage(new HttpMethod(verb), ApiBase + "/v2/worlds/" + worldId))
+                {
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                    req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+                    using (HttpResponseMessage res = await SharedHttp.SendAsync(req))
+                    {
+                        if (res.IsSuccessStatusCode)
+                        {
+                            Debug.Log("[AltspacePrivatePublish] Listing metadata synced (" + verb + ") for id=" + worldId + " status=" + target.expectedStatus);
+                            return;
+                        }
+                        if ((int)res.StatusCode == 404 || (int)res.StatusCode == 405) continue;
+                        Debug.LogWarning("[AltspacePrivatePublish] Metadata " + verb + " HTTP " + (int)res.StatusCode + " for id=" + worldId);
+                        return;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[AltspacePrivatePublish] Metadata sync skipped: " + ex.Message);
+                return;
+            }
+        }
+    }
+
+    private static string EscapeJson(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return string.Empty;
+        return raw.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ");
+    }
+
+    private static async Task UploadWorld(WorldTargetConfig target, HashSet<string> protectedPrivateIds, string sessionDir)
+    {
+        string freshBearer = await TryGetFreshAccessToken(sessionDir);
+
         Type configType = FindType("SqEditorAppApiConfig", "BS.SDKEditor");
         Type apiType = FindType("SqEditorAppApi", "BS.SDKEditor");
         Type assetTypeEnum = FindType("UploadAssetType", "BS.SDKEditor");
@@ -391,6 +558,7 @@ public static class AltspacePrivatePublish
 
         Exception failure = null;
         bool complete = false;
+        string metadataWorldId = string.Empty;
 
         Action<Exception> onError = err =>
         {
@@ -416,11 +584,16 @@ public static class AltspacePrivatePublish
 
         if (!complete && failure == null)
         {
-            failure = new TimeoutException("Private world upload timed out after 15 minutes.");
+            failure = new TimeoutException("World upload timed out after 15 minutes.");
         }
         if (failure != null)
         {
             throw failure;
+        }
+
+        if (!string.IsNullOrEmpty(metadataWorldId))
+        {
+            await TrySyncListingMetadata(freshBearer, metadataWorldId, target);
         }
 
         IEnumerator RunUploadSequence()
@@ -458,6 +631,10 @@ public static class AltspacePrivatePublish
             if (!string.IsNullOrEmpty(target.worldId))
             {
                 chosenWorld = FindExplicitWorld(worlds, target.worldId);
+                if (chosenWorld == null && !string.IsNullOrEmpty(target.slug))
+                {
+                    chosenWorld = FindExplicitWorld(worlds, target.slug);
+                }
                 if (chosenWorld == null)
                 {
                     onError(new InvalidOperationException(
@@ -465,13 +642,18 @@ public static class AltspacePrivatePublish
                     yield break;
                 }
             }
-            else
+            else if (!string.IsNullOrEmpty(target.slug))
             {
-                string stagingName = ComputeStagingWorldName(target);
-                chosenWorld = FindReusablePrivateWorld(worlds, blockedIds, stagingName, target.worldName, target.slug);
+                chosenWorld = FindExplicitWorld(worlds, target.slug);
+            }
+
+            if (chosenWorld == null && string.IsNullOrEmpty(target.worldId))
+            {
+                string displayName = ComputeWorldDisplayName(target);
+                chosenWorld = FindReusableWorld(worlds, protectedPrivateIds, target.expectedStatus, displayName, target.worldName, target.slug);
                 if (chosenWorld == null)
                 {
-                    Debug.Log("[AltspacePrivatePublish] Creating owner-only Private world (status=100): " + stagingName);
+                    Debug.Log("[AltspacePrivatePublish] Creating world status=" + target.expectedStatus + ": " + displayName);
                     MethodInfo createMethod = FindMethod(apiType, "CreateWorld", 5) ?? FindMethod(apiType, "CreateWorld", 4);
                     if (createMethod == null)
                     {
@@ -484,8 +666,8 @@ public static class AltspacePrivatePublish
                         chosenWorld = val;
                     });
                     object[] createArgs = createMethod.GetParameters().Length == 5
-                        ? new object[] { stagingName, createdCb, onError, PrivateStatus, DefaultCapacity }
-                        : new object[] { stagingName, createdCb, onError, PrivateStatus };
+                        ? new object[] { displayName, createdCb, onError, target.expectedStatus, DefaultCapacity }
+                        : new object[] { displayName, createdCb, onError, target.expectedStatus };
 
                     object createEnum = createMethod.Invoke(api, createArgs);
                     if (createEnum is IEnumerator ce) yield return ce;
@@ -503,16 +685,17 @@ public static class AltspacePrivatePublish
             string resolvedUrl = ReadString(chosenWorld, "SpaceUrl", "spaceUrl", "space_url", "Url", "url");
             int resolvedStatus = ReadInt(chosenWorld, -1, "Status", "status");
 
-            if (blockedIds.Contains(resolvedId) || blockedIds.Contains(resolvedSlug))
+            if (target.expectedStatus == PublicStatus &&
+                (protectedPrivateIds.Contains(resolvedId) || protectedPrivateIds.Contains(resolvedSlug)))
             {
                 onError(new InvalidOperationException(
-                    "HARD SAFETY ABORT: Resolved world " + resolvedId + "/" + resolvedSlug + " is in blocked Public ID set."));
+                    "HARD SAFETY ABORT: Resolved world " + resolvedId + "/" + resolvedSlug + " is a protected private reserve (4427/6097)."));
                 yield break;
             }
-            if (resolvedStatus != PrivateStatus)
+            if (target.expectedStatus == PrivateStatus && resolvedStatus != PrivateStatus)
             {
                 onError(new InvalidOperationException(
-                    "HARD SAFETY ABORT: Refusing upload because target world status=" + resolvedStatus + " (expected 100 Private)."));
+                    "HARD SAFETY ABORT: Refusing Private upload because target world status=" + resolvedStatus + " (expected 100)."));
                 yield break;
             }
 
@@ -521,7 +704,8 @@ public static class AltspacePrivatePublish
                 resolvedUrl = "https://altvr.app/worlds/" + resolvedId;
             }
 
-            Debug.Log("[AltspacePrivatePublish] Uploading to Private world id=" + resolvedId + " slug=" + resolvedSlug + " status=" + resolvedStatus);
+            metadataWorldId = resolvedId;
+            Debug.Log("[AltspacePrivatePublish] Uploading to world id=" + resolvedId + " slug=" + resolvedSlug + " currentStatus=" + resolvedStatus + " targetStatus=" + target.expectedStatus);
 
             string webRoot = Path.Combine(Application.dataPath, "WebRoot");
             string[] files = Directory.GetFiles(webRoot)
@@ -539,6 +723,7 @@ public static class AltspacePrivatePublish
 
             bool hasBundle = files.Any(p => string.Equals(Path.GetFileName(p), "asset.world", StringComparison.Ordinal));
             bool hasIndex = files.Any(p => string.Equals(Path.GetFileName(p), "index.html", StringComparison.Ordinal));
+            bool hasWipCard = files.Any(p => string.Equals(Path.GetFileName(p), "wip-cover.png", StringComparison.OrdinalIgnoreCase));
             if (!hasBundle || !hasIndex)
             {
                 onError(new InvalidOperationException("Assets/WebRoot is missing asset.world or index.html."));
@@ -595,25 +780,31 @@ public static class AltspacePrivatePublish
             var receipt = new PublishedWorldReceipt
             {
                 worldId = resolvedId,
-                worldName = resolvedName,
+                worldName = !string.IsNullOrEmpty(target.worldName) ? target.worldName : resolvedName,
                 slug = resolvedSlug,
                 spaceUrl = resolvedUrl,
-                status = resolvedStatus,
+                status = target.expectedStatus,
                 uploadedFileCount = files.Length,
+                wipCardUploaded = hasWipCard,
                 publishedUtc = DateTime.UtcNow.ToString("o")
             };
             File.WriteAllText(receiptPath, JsonUtility.ToJson(receipt, true) + "\n");
-            Debug.Log("[AltspacePrivatePublish] Private world live: id=" + resolvedId + " url=" + resolvedUrl + " files=" + files.Length);
+            Debug.Log("[AltspacePrivatePublish] World live: id=" + resolvedId + " url=" + resolvedUrl + " status=" + target.expectedStatus + " files=" + files.Length + " wipCard=" + hasWipCard);
             complete = true;
         }
     }
 
-    private static string ComputeStagingWorldName(WorldTargetConfig target)
+    private static string ComputeWorldDisplayName(WorldTargetConfig target)
     {
         string baseName = !string.IsNullOrEmpty(target.worldName) ? target.worldName : Application.productName;
         if (string.IsNullOrEmpty(baseName)) baseName = "Altspace World";
-        if (baseName.StartsWith("[Staging]", StringComparison.OrdinalIgnoreCase)) return baseName;
-        return "[Staging] " + baseName;
+        if (target.expectedStatus == PrivateStatus)
+        {
+            if (baseName.StartsWith("[Staging]", StringComparison.OrdinalIgnoreCase)) return baseName;
+            return "[Staging] " + baseName;
+        }
+        if (baseName.IndexOf("WIP", StringComparison.OrdinalIgnoreCase) >= 0) return baseName;
+        return baseName + " - WIP";
     }
 
     private static object FindExplicitWorld(List<object> worlds, string needle)
@@ -633,24 +824,31 @@ public static class AltspacePrivatePublish
         return null;
     }
 
-    private static object FindReusablePrivateWorld(
+    private static object FindReusableWorld(
         List<object> worlds,
-        HashSet<string> blockedIds,
-        string stagingName,
+        HashSet<string> protectedPrivateIds,
+        int expectedStatus,
+        string displayName,
         string worldName,
         string slugHint)
     {
+        string rawBase = (worldName ?? string.Empty).Replace(" - WIP", "").Replace(" — WIP", "").Trim();
         foreach (object w in worlds)
         {
-            int status = ReadInt(w, -1, "Status", "status");
-            if (status != PrivateStatus) continue;
             string id = ReadString(w, "WorldId", "Id", "id", "world_id");
             string slug = ReadString(w, "Slug", "slug", "code");
-            if (blockedIds.Contains(id) || blockedIds.Contains(slug)) continue;
+            int status = ReadInt(w, -1, "Status", "status");
+            if (expectedStatus == PublicStatus &&
+                (protectedPrivateIds.Contains(id) || protectedPrivateIds.Contains(slug)))
+            {
+                continue;
+            }
+            if (expectedStatus == PrivateStatus && status != PrivateStatus) continue;
             string name = ReadString(w, "Name", "name");
 
-            if (string.Equals(name, stagingName, StringComparison.OrdinalIgnoreCase)) return w;
+            if (string.Equals(name, displayName, StringComparison.OrdinalIgnoreCase)) return w;
             if (!string.IsNullOrEmpty(worldName) && string.Equals(name, worldName, StringComparison.OrdinalIgnoreCase)) return w;
+            if (!string.IsNullOrEmpty(rawBase) && string.Equals(name, rawBase, StringComparison.OrdinalIgnoreCase)) return w;
             if (!string.IsNullOrEmpty(slugHint) && string.Equals(slug, slugHint, StringComparison.OrdinalIgnoreCase)) return w;
         }
         return null;

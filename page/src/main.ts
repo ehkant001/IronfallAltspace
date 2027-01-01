@@ -410,6 +410,32 @@ async function bootWorld(): Promise<void> {
   // Step 2: Wait for Unity scene load before touching scene objects
   await scene.WaitForUnityLoaded();
 
+  // Surface 3 in-world WIP arrival plaque (waist-high, side-offset right of center sightline)
+  try {
+    const sharedKit = (globalThis as unknown as {
+      AltspaceSharedKit?: {
+        createWipArrivalPlaque?: (opts: Record<string, unknown>) => {
+          mountBs?: (bs: unknown, sc: unknown) => Promise<unknown>;
+        };
+      };
+    }).AltspaceSharedKit;
+    if (sharedKit?.createWipArrivalPlaque) {
+      const plaque = sharedKit.createWipArrivalPlaque({
+        title: "Ironfall Arena — WIP",
+        badge: "WORK IN PROGRESS · LIVE BUILD",
+        notes: "Setup Sanctuary active. Configure loadout before starting round.",
+        revision: "live-8627",
+        x: 3.2,
+        y: 0.98,
+        z: -80.5,
+        yawDeg: -22,
+      });
+      await plaque.mountBs?.(BS, scene);
+    }
+  } catch {
+    // Non-fatal if BS.GameObject differs in older runtimes.
+  }
+
   const meUid = getLocalUid(scene);
   const meName = getLocalName(scene);
   ensurePlayer(match, meUid, meName);

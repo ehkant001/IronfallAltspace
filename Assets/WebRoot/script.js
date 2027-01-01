@@ -5509,6 +5509,23 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       match = existing;
     }
     await scene.WaitForUnityLoaded();
+    try {
+      const sharedKit = globalThis.AltspaceSharedKit;
+      if (sharedKit?.createWipArrivalPlaque) {
+        const plaque = sharedKit.createWipArrivalPlaque({
+          title: "Ironfall Arena — WIP",
+          badge: "WORK IN PROGRESS · LIVE BUILD",
+          notes: "Setup Sanctuary active. Configure loadout before starting round.",
+          revision: "live-8627",
+          x: 3.2,
+          y: 0.98,
+          z: -80.5,
+          yawDeg: -22
+        });
+        await plaque.mountBs?.(BS, scene);
+      }
+    } catch {
+    }
     const meUid = getLocalUid(scene);
     const meName = getLocalName(scene);
     ensurePlayer(match, meUid, meName);
