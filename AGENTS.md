@@ -18,3 +18,10 @@ use and how it works, and let the creator choose.
   - No scene cameras drawing to screen and no `AudioListener` components (supplied by Altspace client).
   - `Assets/WebRoot/index.html` must keep bare `world-asset` on `<html>`.
   - On `altvr.app` Edit World settings: enable **Scripts may move players** and **Scripts may change physics** (Any script) for Titanfall embark/eject, parkour speed zones, and round spawns.
+
+## Fleet Role & Shared Kit
+- **Antigravity:** Lead programmer (C# Editor builders, Blender `bpy`, `page/` runtime, lean PRs).
+- **`KL1` ChatGPT / Codex:** Automation & testing ONLY (Git sync, headless `IronfallHeadlessPublish.BuildAndUpload`, Quest 2 checks).
+- **`KL3`:** Headless Blender / MCP asset fidelity & QA verification.
+- **Control Plane & Shared Resources:** `ehkant001/trustedops-gaming-house` (`SHARED_RESOURCES.md`, `lanes/worlds.json`).
+

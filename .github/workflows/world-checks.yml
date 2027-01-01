@@ -1,0 +1,16 @@
+# AltspaceVR-Kit CI workflow pinned to v0.80.0
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: Guappa/AltspaceVR-Kit/.github/workflows/world-checks.yml@v0.80.0
+  secrets:
+    uses: Guappa/AltspaceVR-Kit/.github/workflows/secret-scan.yml@v0.80.0
