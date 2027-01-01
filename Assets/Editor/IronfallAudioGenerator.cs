@@ -37,8 +37,12 @@ namespace IronfallAltspace.Editor
             WriteWav("weapon_rotary.wav", GenerateWeaponRotary());
             WriteWav("weapon_missile_salvo.wav", GenerateWeaponMissileSalvo());
 
+            // v15 + v16 Reactor Core Ultimate & Critical Weakpoint Audio
+            WriteWav("core_ultimate.wav", GenerateCoreUltimate());
+            WriteWav("weakpoint_crit.wav", GenerateWeakpointCrit());
+
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallAudioGenerator] Generated 14 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
+            Debug.Log("[IronfallAudioGenerator] Generated 16 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
         }
 
         private static void EnsureFolder(string path)
@@ -491,6 +495,66 @@ namespace IronfallAltspace.Editor
                 buf[i] = SoftClip(sample * 1.3f);
             }
             return FinalizeClip(buf, 0.93f);
+        }
+
+        // 15. core_ultimate.wav — Massive nuclear reactor turbine spin-up + seismic sub-bass core surge
+        private static float[] GenerateCoreUltimate()
+        {
+            int count = (int)(SampleRate * 1.65f);
+            float[] buf = new float[count];
+            var rng = new System.Random(1601);
+            float lp = 0f;
+            float turbinePhase = 0f;
+            float subPhase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.86f + white * 0.14f;
+
+                float sample = 0f;
+                if (t < 0.42f)
+                {
+                    float u = t / 0.42f;
+                    float freq = Mathf.Lerp(160f, 1420f, u * u);
+                    turbinePhase += 2f * Mathf.PI * freq / SampleRate;
+                    sample = (Mathf.Sin(turbinePhase) * 0.65f + Mathf.Sin(turbinePhase * 1.5f) * 0.30f) * (0.25f + 0.75f * u);
+                }
+                else
+                {
+                    float dt = t - 0.42f;
+                    float subF = 110f * Mathf.Exp(-dt * 3.8f) + 28f;
+                    subPhase += 2f * Mathf.PI * subF / SampleRate;
+                    float drop = Mathf.Sin(subPhase) * Mathf.Exp(-dt * 1.8f) * 1.15f;
+                    float roar = lp * Mathf.Exp(-dt * 2.4f) * 0.85f;
+                    float shimmer = Mathf.Sin(2f * Mathf.PI * (660f + 120f * Mathf.Sin(dt * 18f)) * dt) * Mathf.Exp(-dt * 3.2f) * 0.32f;
+                    sample = drop + roar + shimmer;
+                }
+                buf[i] = SoftClip(sample * 1.35f);
+            }
+            return FinalizeClip(buf, 0.95f);
+        }
+
+        // 16. weakpoint_crit.wav — High-energy armor-shatter + crystalline critical hit chime
+        private static float[] GenerateWeakpointCrit()
+        {
+            int count = (int)(SampleRate * 0.32f);
+            float[] buf = new float[count];
+            var rng = new System.Random(1602);
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float shatter = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 65f) * 0.55f;
+                float chime1 = (Mathf.Sin(2f * Mathf.PI * 1568f * t) + 0.4f * Mathf.Sin(2f * Mathf.PI * 3136f * t)) * Mathf.Exp(-t * 16f) * 0.70f;
+                float dt = t - 0.04f;
+                float chime2 = dt > 0f
+                    ? (Mathf.Sin(2f * Mathf.PI * 2349f * dt) + 0.35f * Mathf.Sin(2f * Mathf.PI * 4698f * dt)) * Mathf.Exp(-dt * 12f) * 0.85f
+                    : 0f;
+                buf[i] = SoftClip((shatter + chime1 + chime2) * 1.25f);
+            }
+            return FinalizeClip(buf, 0.92f);
         }
 
         private static float SoftClip(float x) => (float)Math.Tanh(x);

@@ -128,7 +128,8 @@ namespace IronfallAltspace.Editor
             string callsign,
             AudioClip ordnanceClip = null,
             AudioClip dashClip = null,
-            AudioClip stompClip = null)
+            AudioClip stompClip = null,
+            AudioClip coreClip = null)
         {
             float moveSpeed = mechClass == MechClass.LightStrider ? 22.0f : (mechClass == MechClass.HeavyColossus ? 13.0f : 17.0f);
             float turnSpeed = mechClass == MechClass.LightStrider ? 95f : (mechClass == MechClass.HeavyColossus ? 55f : 75f);
@@ -249,9 +250,9 @@ namespace IronfallAltspace.Editor
                 }
             }
 
-            // Build 1:1 Human-Scale First-Person Tactical 4-Button Conn-Pod Cockpit Interior
+            // Build 1:1 Human-Scale Conn-Pod Cockpit 2.0 (5-Button Tactical Row, Telemetry Wings, Radar Scope, Targeting Reticle)
             string classToken = mechClass == MechClass.LightStrider ? "Light" : (mechClass == MechClass.HeavyColossus ? "Heavy" : "Medium");
-            BuildConnPodCockpitInterior(seatGo.transform, mechClass, classToken, pilotLabel, callsign, palette, ordnanceClip, dashClip);
+            BuildConnPodCockpitInterior(seatGo.transform, mechClass, classToken, pilotLabel, callsign, palette, ordnanceClip, dashClip, coreClip);
 
             // Visual Ground-Level Glowing EMBARK Pad + Human-Scale Safety Railings & Service Crates for awe-inspiring scale!
             BuildEmbarkConsoleVisual(root.transform, new Vector3(0f, 0f, embarkWorldZ), pilotLabel, targetHeight, palette.Frame, palette.Emissive);
@@ -283,7 +284,8 @@ namespace IronfallAltspace.Editor
             string callsign,
             MechBrandPalette palette,
             AudioClip ordnanceClip,
-            AudioClip dashClip)
+            AudioClip dashClip,
+            AudioClip coreClip)
         {
             var interior = new GameObject("ConnPodCockpitInterior");
             interior.transform.SetParent(seatRoot, false);
@@ -292,132 +294,206 @@ namespace IronfallAltspace.Editor
 
             var fireGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechConsoleFirePath);
             var ordnanceGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechConsoleOrdnancePath);
+            var coreGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechConsoleCorePath);
             var boostGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechConsoleBoostPath);
             var ejectGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.MechConsoleEjectPath);
+
+            var matGoldGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_AmberBeacon.mat") ?? palette.Emissive;
+            var matOrangeGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_OrangeSignal.mat") ?? palette.Emissive;
+            var matTealGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_TealOptic.mat") ?? palette.Emissive;
+            var matCyanGlow = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_CyanRail.mat") ?? palette.Emissive;
 
             string weightLower = mechClass == MechClass.LightStrider ? "light" : (mechClass == MechClass.HeavyColossus ? "heavy" : "medium");
             string ordnanceLabel = mechClass == MechClass.LightStrider
                 ? "[ ORDNANCE ]\nCHAIN-BLADE"
                 : (mechClass == MechClass.HeavyColossus ? "[ ORDNANCE ]\nSEISMIC SLAM" : "[ ORDNANCE ]\n6x SALVO");
+            string coreLabel = mechClass == MechClass.LightStrider
+                ? "[ REACTOR CORE ]\nSWORD CORE"
+                : (mechClass == MechClass.HeavyColossus ? "[ REACTOR CORE ]\nSIEGE CORE" : "[ REACTOR CORE ]\nSALVO CORE");
             int dashPips = mechClass == MechClass.LightStrider ? 3 : (mechClass == MechClass.HeavyColossus ? 1 : 2);
 
-            // 1. Angled Pilot Instrument Console Dashboard (0.78m forward, -0.34m below eye level, tilted -25° toward pilot)
+            // 1. Angled Pilot Instrument Console Dashboard (5-Button Tactical Row, 1:1 human VR hand scale!)
             var dash = new GameObject("PilotConsoleDashboard");
             dash.transform.SetParent(interior.transform, false);
-            dash.transform.localPosition = new Vector3(0f, -0.34f, 0.78f);
+            dash.transform.localPosition = new Vector3(0f, -0.35f, 0.80f);
             dash.transform.localRotation = Quaternion.Euler(-25f, 0f, 0f);
 
-            MakePrim(dash.transform, PrimitiveType.Cube, "DashMainDeck", Vector3.zero, Vector3.zero, new Vector3(1.76f, 0.14f, 0.46f), palette.Frame, false);
-            MakePrim(dash.transform, PrimitiveType.Cube, "DashFrontGlowTrim", new Vector3(0f, 0.08f, 0.21f), Vector3.zero, new Vector3(1.78f, 0.025f, 0.035f), palette.Emissive, false);
-            MakePrim(dash.transform, PrimitiveType.Cube, "DashRearTrim", new Vector3(0f, 0.08f, -0.21f), Vector3.zero, new Vector3(1.72f, 0.025f, 0.03f), palette.HydraulicChrome, false);
+            MakePrim(dash.transform, PrimitiveType.Cube, "DashMainDeck", Vector3.zero, Vector3.zero, new Vector3(1.94f, 0.14f, 0.46f), palette.Frame, false);
+            MakePrim(dash.transform, PrimitiveType.Cube, "DashFrontGlowTrim", new Vector3(0f, 0.08f, 0.21f), Vector3.zero, new Vector3(1.96f, 0.024f, 0.035f), palette.Emissive, false);
+            MakePrim(dash.transform, PrimitiveType.Cube, "DashRearTrim", new Vector3(0f, 0.08f, -0.21f), Vector3.zero, new Vector3(1.90f, 0.024f, 0.03f), palette.HydraulicChrome, false);
 
-            // Dash Charge Pips (left front bevel: 3 for Strider, 2 for Vanguard, 1 wide bar for Colossus)
-            float pipWidth = dashPips == 1 ? 0.36f : (dashPips == 2 ? 0.16f : 0.105f);
+            // Dash Charge Pips (left front bevel)
+            float pipWidth = dashPips == 1 ? 0.34f : (dashPips == 2 ? 0.15f : 0.10f);
             for (int p = 0; p < dashPips; p++)
             {
-                float px = -0.68f + p * (pipWidth + 0.03f);
-                MakePrim(dash.transform, PrimitiveType.Cube, $"DashChargePip_{p}", new Vector3(px, 0.095f, 0.155f), Vector3.zero, new Vector3(pipWidth, 0.022f, 0.045f), palette.Emissive, false);
+                float px = -0.78f + p * (pipWidth + 0.03f);
+                MakePrim(dash.transform, PrimitiveType.Cube, $"DashChargePip_{p}", new Vector3(px, 0.095f, 0.155f), Vector3.zero, new Vector3(pipWidth, 0.022f, 0.042f), matCyanGlow, false);
             }
 
-            // Reactor Core Status Bar (right front bevel: 5 glowing core charge segments)
+            // Reactor Core Status Bar (right front bevel: 5 gold core segments)
             for (int c = 0; c < 5; c++)
             {
-                float cx = 0.22f + c * 0.115f;
-                MakePrim(dash.transform, PrimitiveType.Cube, $"ReactorCoreSeg_{c}", new Vector3(cx, 0.095f, 0.155f), Vector3.zero, new Vector3(0.09f, 0.022f, 0.045f), palette.Emissive, false);
+                float cx = 0.28f + c * 0.115f;
+                MakePrim(dash.transform, PrimitiveType.Cube, $"ReactorCoreSeg_{c}", new Vector3(cx, 0.095f, 0.155f), Vector3.zero, new Vector3(0.09f, 0.022f, 0.042f), matGoldGlow, false);
             }
 
-            // Reactor Core Telemetry Wing Bars (left & right angled side wings)
-            for (int side = -1; side <= 1; side += 2)
-            {
-                string tag = side < 0 ? "L" : "R";
-                MakePrim(dash.transform, PrimitiveType.Cube, $"DashWing_{tag}", new Vector3(side * 1.02f, 0.03f, -0.14f), new Vector3(0f, side * -28f, 0f), new Vector3(0.40f, 0.12f, 0.36f), palette.Frame, false);
-                for (int b = 0; b < 4; b++)
-                {
-                    float barH = 0.04f + b * 0.015f;
-                    MakePrim(dash.transform, PrimitiveType.Cube, $"ReactorBar_{tag}_{b}", new Vector3(side * (0.90f + b * 0.055f), 0.10f, -0.12f), Vector3.zero, new Vector3(0.032f, barH, 0.12f), palette.Emissive, false);
-                }
-            }
-
-            // 4 Interactive Clickable Cockpit Console Buttons (Layer 5 UI, BoxCollider, BSObjectId, TMP label + VS Graph)
+            // 5 Interactive Clickable Cockpit Console Buttons (Layer 5 UI, BoxCollider, BSObjectId, TMP label + VS Graph)
             BuildCockpitConsoleButton(
                 dash.transform,
                 $"MechConsole_{classToken}_Fire",
-                new Vector3(-0.60f, 0.10f, -0.02f),
+                new Vector3(-0.74f, 0.10f, -0.02f),
                 "[ PRIMARY FIRE ]",
                 new Color(1.0f, 0.36f, 0.18f, 1f),
                 palette.Frame,
-                palette.Emissive,
+                matOrangeGlow,
                 fireGraph,
                 weightLower,
-                null);
+                null,
+                0.33f);
 
             BuildCockpitConsoleButton(
                 dash.transform,
                 $"MechConsole_{classToken}_Ordnance",
-                new Vector3(-0.20f, 0.10f, -0.02f),
+                new Vector3(-0.37f, 0.10f, -0.02f),
                 ordnanceLabel,
                 new Color(0.78f, 0.45f, 1.0f, 1f),
                 palette.Frame,
                 palette.Emissive,
                 ordnanceGraph,
                 weightLower,
-                ordnanceClip);
+                ordnanceClip,
+                0.33f);
+
+            BuildCockpitConsoleButton(
+                dash.transform,
+                $"MechConsole_{classToken}_Core",
+                new Vector3(0.00f, 0.105f, -0.02f),
+                coreLabel,
+                new Color(1.0f, 0.86f, 0.25f, 1f),
+                palette.Frame,
+                matGoldGlow,
+                coreGraph,
+                weightLower,
+                coreClip,
+                0.35f);
 
             BuildCockpitConsoleButton(
                 dash.transform,
                 $"MechConsole_{classToken}_Boost",
-                new Vector3(0.20f, 0.10f, -0.02f),
+                new Vector3(0.37f, 0.10f, -0.02f),
                 $"[ THRUST DASH ]\n{dashPips}x CHARGE",
                 new Color(0.16f, 0.90f, 1.0f, 1f),
                 palette.Frame,
-                palette.Emissive,
+                matCyanGlow,
                 boostGraph,
                 weightLower,
-                dashClip);
+                dashClip,
+                0.33f);
 
             BuildCockpitConsoleButton(
                 dash.transform,
                 $"MechConsole_{classToken}_Eject",
-                new Vector3(0.60f, 0.10f, -0.02f),
+                new Vector3(0.74f, 0.10f, -0.02f),
                 "[ EJECT ]",
-                new Color(1.0f, 0.78f, 0.22f, 1f),
+                new Color(1.0f, 0.72f, 0.24f, 1f),
                 palette.Frame,
-                palette.Emissive,
+                matGoldGlow,
                 ejectGraph,
                 weightLower,
-                null);
+                null,
+                0.33f);
 
-            // 2. Twin Pilot Control Joysticks / Hand Grips (flanking outside all 4 console buttons so everything is 100% clear!)
+            // 2. Angled Left & Right Diegetic Telemetry Wing Panels (Conn-Pod 2.0!)
+            // Left Wing: HULL (emerald), SHIELD (cyan), HEAT (orange) live bars + crisp TMP labels
+            var wingL = new GameObject("TelemetryWing_L");
+            wingL.transform.SetParent(interior.transform, false);
+            wingL.transform.localPosition = new Vector3(-0.88f, 0.08f, 0.76f);
+            wingL.transform.localRotation = Quaternion.Euler(0f, -32f, 0f);
+            MakePrim(wingL.transform, PrimitiveType.Cube, "WingPanelL", Vector3.zero, Vector3.zero, new Vector3(0.42f, 0.44f, 0.04f), palette.Frame, false);
+            MakePrim(wingL.transform, PrimitiveType.Cube, "WingBorderL", new Vector3(0f, 0.225f, 0f), Vector3.zero, new Vector3(0.43f, 0.018f, 0.046f), matCyanGlow, false);
+            MakePrim(wingL.transform, PrimitiveType.Cube, "HullBar", new Vector3(-0.11f, -0.01f, -0.028f), Vector3.zero, new Vector3(0.065f, 0.26f, 0.012f), matTealGlow, false);
+            MakePrim(wingL.transform, PrimitiveType.Cube, "ShieldBar", new Vector3(0.00f, -0.01f, -0.028f), Vector3.zero, new Vector3(0.065f, 0.26f, 0.012f), matCyanGlow, false);
+            MakePrim(wingL.transform, PrimitiveType.Cube, "HeatBar", new Vector3(0.11f, -0.07f, -0.028f), Vector3.zero, new Vector3(0.065f, 0.14f, 0.012f), matOrangeGlow, false);
+
+            var wingLTxt = new GameObject("WingLabelsL_TMP");
+            wingLTxt.transform.SetParent(wingL.transform, false);
+            wingLTxt.transform.localPosition = new Vector3(0f, 0.165f, -0.030f);
+            var tmpL = wingLTxt.AddComponent<TextMeshPro>();
+            tmpL.text = "HULL   SHLD   HEAT";
+            tmpL.fontSize = 0.24f;
+            tmpL.fontStyle = FontStyles.Bold;
+            tmpL.alignment = TextAlignmentOptions.Center;
+            tmpL.color = Color.white;
+            tmpL.rectTransform.sizeDelta = new Vector2(0.40f, 0.08f);
+
+            // Right Wing: TACTICAL RADAR SCOPE (glowing circular ring + sweep + enemy blips) + CORE STATUS
+            var wingR = new GameObject("TelemetryWing_R");
+            wingR.transform.SetParent(interior.transform, false);
+            wingR.transform.localPosition = new Vector3(0.88f, 0.08f, 0.76f);
+            wingR.transform.localRotation = Quaternion.Euler(0f, 32f, 0f);
+            MakePrim(wingR.transform, PrimitiveType.Cube, "WingPanelR", Vector3.zero, Vector3.zero, new Vector3(0.42f, 0.44f, 0.04f), palette.Frame, false);
+            MakePrim(wingR.transform, PrimitiveType.Cube, "WingBorderR", new Vector3(0f, 0.225f, 0f), Vector3.zero, new Vector3(0.43f, 0.018f, 0.046f), matGoldGlow, false);
+            MakePrim(wingR.transform, PrimitiveType.Cylinder, "RadarRingOuter", new Vector3(0f, -0.02f, -0.025f), new Vector3(90f, 0f, 0f), new Vector3(0.26f, 0.008f, 0.26f), matCyanGlow, false);
+            MakePrim(wingR.transform, PrimitiveType.Cylinder, "RadarRingInner", new Vector3(0f, -0.02f, -0.031f), new Vector3(90f, 0f, 0f), new Vector3(0.22f, 0.008f, 0.22f), palette.Frame, false);
+            MakePrim(wingR.transform, PrimitiveType.Cube, "RadarSweep", new Vector3(0.035f, 0.015f, -0.036f), new Vector3(0f, 0f, -42f), new Vector3(0.10f, 0.010f, 0.008f), matTealGlow, false);
+            MakePrim(wingR.transform, PrimitiveType.Cube, "RadarBlip_1", new Vector3(-0.045f, 0.035f, -0.038f), Vector3.zero, new Vector3(0.026f, 0.026f, 0.010f), matOrangeGlow, false);
+            MakePrim(wingR.transform, PrimitiveType.Cube, "RadarBlip_2", new Vector3(0.045f, 0.035f, -0.038f), Vector3.zero, new Vector3(0.026f, 0.026f, 0.010f), matOrangeGlow, false);
+
+            var wingRTxt = new GameObject("WingLabelsR_TMP");
+            wingRTxt.transform.SetParent(wingR.transform, false);
+            wingRTxt.transform.localPosition = new Vector3(0f, 0.165f, -0.030f);
+            var tmpR = wingRTxt.AddComponent<TextMeshPro>();
+            tmpR.text = "RADAR  |  CORE 100%";
+            tmpR.fontSize = 0.24f;
+            tmpR.fontStyle = FontStyles.Bold;
+            tmpR.alignment = TextAlignmentOptions.Center;
+            tmpR.color = new Color(1.0f, 0.88f, 0.35f, 1f);
+            tmpR.rectTransform.sizeDelta = new Vector2(0.40f, 0.08f);
+
+            // 3. Subtle Open Center Visor Targeting Reticle (4 thin corner brackets, zero center obstruction!)
+            var reticle = new GameObject("VisorTargetingReticle");
+            reticle.transform.SetParent(interior.transform, false);
+            reticle.transform.localPosition = new Vector3(0f, 0.06f, 1.18f);
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                for (int sy = -1; sy <= 1; sy += 2)
+                {
+                    MakePrim(reticle.transform, PrimitiveType.Cube, $"RetH_{sx}_{sy}", new Vector3(sx * 0.11f, sy * 0.13f, 0f), Vector3.zero, new Vector3(0.055f, 0.007f, 0.005f), matCyanGlow, false);
+                    MakePrim(reticle.transform, PrimitiveType.Cube, $"RetV_{sx}_{sy}", new Vector3(sx * 0.135f, sy * 0.105f, 0f), Vector3.zero, new Vector3(0.007f, 0.055f, 0.005f), matCyanGlow, false);
+                }
+            }
+
+            // 4. Twin Pilot Control Joysticks / Hand Grips (flanking cleanly outside all 5 buttons!)
             for (int side = -1; side <= 1; side += 2)
             {
                 string tag = side < 0 ? "L" : "R";
                 var stick = new GameObject($"PilotJoystick_{tag}");
                 stick.transform.SetParent(interior.transform, false);
-                stick.transform.localPosition = new Vector3(side * 0.88f, -0.36f, 0.54f);
+                stick.transform.localPosition = new Vector3(side * 0.94f, -0.37f, 0.56f);
 
-                MakePrim(stick.transform, PrimitiveType.Cylinder, "GimbalBase", Vector3.zero, Vector3.zero, new Vector3(0.12f, 0.03f, 0.12f), palette.HydraulicChrome, false);
-                MakePrim(stick.transform, PrimitiveType.Cylinder, "StickShaft", new Vector3(0f, 0.11f, 0.02f), new Vector3(12f, 0f, side * -8f), new Vector3(0.038f, 0.12f, 0.038f), palette.Frame, false);
-                MakePrim(stick.transform, PrimitiveType.Cube, "GripHead", new Vector3(side * 0.015f, 0.21f, 0.05f), new Vector3(16f, 0f, 0f), new Vector3(0.068f, 0.075f, 0.075f), palette.Armor, false);
-                MakePrim(stick.transform, PrimitiveType.Cube, "TriggerGlow", new Vector3(side * 0.015f, 0.22f, 0.09f), Vector3.zero, new Vector3(0.04f, 0.035f, 0.025f), palette.Emissive, false);
+                MakePrim(stick.transform, PrimitiveType.Cylinder, "GimbalBase", Vector3.zero, Vector3.zero, new Vector3(0.11f, 0.03f, 0.11f), palette.HydraulicChrome, false);
+                MakePrim(stick.transform, PrimitiveType.Cylinder, "StickShaft", new Vector3(0f, 0.10f, 0.02f), new Vector3(12f, 0f, side * -8f), new Vector3(0.036f, 0.11f, 0.036f), palette.Frame, false);
+                MakePrim(stick.transform, PrimitiveType.Cube, "GripHead", new Vector3(side * 0.015f, 0.19f, 0.05f), new Vector3(16f, 0f, 0f), new Vector3(0.064f, 0.072f, 0.072f), palette.Armor, false);
+                MakePrim(stick.transform, PrimitiveType.Cube, "TriggerGlow", new Vector3(side * 0.015f, 0.20f, 0.09f), Vector3.zero, new Vector3(0.038f, 0.032f, 0.024f), palette.Emissive, false);
             }
 
-            // 3. Panoramic Upper Visor HUD Frame & Side A-Pillar Canopy Struts (wide clear center sightline!)
-            MakePrim(interior.transform, PrimitiveType.Cube, "VisorTopBar", new Vector3(0f, 0.55f, 0.96f), new Vector3(8f, 0f, 0f), new Vector3(1.94f, 0.17f, 0.10f), palette.Frame, false);
-            MakePrim(interior.transform, PrimitiveType.Cube, "VisorTopGlow", new Vector3(0f, 0.455f, 0.94f), Vector3.zero, new Vector3(1.86f, 0.025f, 0.04f), palette.Emissive, false);
-            MakePrim(interior.transform, PrimitiveType.Cube, "VisorPillar_L", new Vector3(-0.96f, 0.08f, 0.90f), new Vector3(6f, 0f, -6f), new Vector3(0.08f, 0.96f, 0.10f), palette.Frame, false);
-            MakePrim(interior.transform, PrimitiveType.Cube, "VisorPillar_R", new Vector3(0.96f, 0.08f, 0.90f), new Vector3(6f, 0f, 6f), new Vector3(0.08f, 0.96f, 0.10f), palette.Frame, false);
+            // 5. Panoramic Upper Visor HUD Frame & Side A-Pillar Canopy Struts
+            MakePrim(interior.transform, PrimitiveType.Cube, "VisorTopBar", new Vector3(0f, 0.56f, 0.98f), new Vector3(8f, 0f, 0f), new Vector3(2.10f, 0.17f, 0.10f), palette.Frame, false);
+            MakePrim(interior.transform, PrimitiveType.Cube, "VisorTopGlow", new Vector3(0f, 0.465f, 0.96f), Vector3.zero, new Vector3(2.02f, 0.025f, 0.04f), palette.Emissive, false);
+            MakePrim(interior.transform, PrimitiveType.Cube, "VisorPillar_L", new Vector3(-1.05f, 0.08f, 0.92f), new Vector3(6f, 0f, -6f), new Vector3(0.08f, 0.98f, 0.10f), palette.Frame, false);
+            MakePrim(interior.transform, PrimitiveType.Cube, "VisorPillar_R", new Vector3(1.05f, 0.08f, 0.92f), new Vector3(6f, 0f, 6f), new Vector3(0.08f, 0.98f, 0.10f), palette.Frame, false);
 
             var hudTxtGo = new GameObject("VisorHudLabelTMP");
             hudTxtGo.transform.SetParent(interior.transform, false);
-            hudTxtGo.transform.localPosition = new Vector3(0f, 0.545f, 0.90f);
+            hudTxtGo.transform.localPosition = new Vector3(0f, 0.555f, 0.92f);
             hudTxtGo.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
             var hudTmp = hudTxtGo.AddComponent<TextMeshPro>();
-            hudTmp.text = $"{callsign} {pilotLabel} CONN-POD ONLINE  |  DASH: {dashPips}x  |  CORE READY\nL-STICK: STRIDE  |  R-TRIGGER: FIRE  |  CONSOLE: ORDNANCE / DASH / EJECT";
-            hudTmp.fontSize = 0.33f;
+            hudTmp.text = $"{callsign} {pilotLabel} CONN-POD 2.0  |  SHIELDS ONLINE  |  WEAKPOINT LOCK\nL-STICK: STRIDE  |  R-TRIGGER: FIRE  |  CENTER: REACTOR CORE ULTIMATE";
+            hudTmp.fontSize = 0.32f;
             hudTmp.fontStyle = FontStyles.Bold;
             hudTmp.alignment = TextAlignmentOptions.Center;
             hudTmp.color = new Color(0.75f, 0.97f, 1.0f, 1f);
-            hudTmp.rectTransform.sizeDelta = new Vector2(1.82f, 0.14f);
+            hudTmp.rectTransform.sizeDelta = new Vector2(1.96f, 0.14f);
         }
 
         private static void BuildCockpitConsoleButton(
@@ -430,7 +506,8 @@ namespace IronfallAltspace.Editor
             Material glowMat,
             ScriptGraphAsset clickGraph,
             string weightLower,
-            AudioClip clickClip)
+            AudioClip clickClip,
+            float width = 0.35f)
         {
             var btn = new GameObject(buttonName);
             btn.transform.SetParent(dashParent, false);
@@ -441,10 +518,10 @@ namespace IronfallAltspace.Editor
             var col = btn.AddComponent<BoxCollider>();
             col.isTrigger = false;
             col.center = new Vector3(0f, 0.02f, 0f);
-            col.size = new Vector3(0.36f, 0.10f, 0.21f);
+            col.size = new Vector3(width + 0.01f, 0.10f, 0.21f);
 
-            MakePrim(btn.transform, PrimitiveType.Cube, "BtnBase", Vector3.zero, Vector3.zero, new Vector3(0.35f, 0.05f, 0.19f), frameMat, false);
-            MakePrim(btn.transform, PrimitiveType.Cube, "BtnRimGlow", new Vector3(0f, 0.026f, 0.085f), Vector3.zero, new Vector3(0.35f, 0.015f, 0.022f), glowMat, false);
+            MakePrim(btn.transform, PrimitiveType.Cube, "BtnBase", Vector3.zero, Vector3.zero, new Vector3(width, 0.05f, 0.19f), frameMat, false);
+            MakePrim(btn.transform, PrimitiveType.Cube, "BtnRimGlow", new Vector3(0f, 0.026f, 0.085f), Vector3.zero, new Vector3(width, 0.015f, 0.022f), glowMat, false);
 
             var txtGo = new GameObject("BtnLabelTMP");
             txtGo.transform.SetParent(btn.transform, false);
@@ -452,11 +529,11 @@ namespace IronfallAltspace.Editor
             txtGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var tmp = txtGo.AddComponent<TextMeshPro>();
             tmp.text = labelText;
-            tmp.fontSize = 0.29f;
+            tmp.fontSize = 0.26f;
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = textColor;
-            tmp.rectTransform.sizeDelta = new Vector2(0.34f, 0.16f);
+            tmp.rectTransform.sizeDelta = new Vector2(width - 0.01f, 0.16f);
 
             if (clickClip != null)
             {
@@ -550,7 +627,37 @@ namespace IronfallAltspace.Editor
             if (mechGo != null)
                 mechGo.transform.localPosition += new Vector3(0f, 0.38f, 0f);
 
+            // v16 Dedicated Raycastable Critical Weakpoint Hitboxes with glowing gold target-lock corner brackets!
+            string idx = dummyName.EndsWith("_2", StringComparison.Ordinal) ? "2" : "1";
+            var matGold = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_AmberBeacon.mat") ?? palette.Emissive;
+            BuildWeakpointTarget(root.transform, $"Weakpoint_Reactor_{idx}", new Vector3(0f, targetHeight * 0.67f, 4.15f), new Vector3(3.4f, 3.4f, 1.8f), matGold);
+            BuildWeakpointTarget(root.transform, $"Weakpoint_Visor_{idx}", new Vector3(0f, targetHeight * 0.83f, 4.15f), new Vector3(3.0f, 2.2f, 1.8f), matGold);
+
             return root;
+        }
+
+        private static void BuildWeakpointTarget(Transform parent, string wpName, Vector3 localPos, Vector3 boxSize, Material goldMat)
+        {
+            var wp = new GameObject(wpName);
+            wp.transform.SetParent(parent, false);
+            wp.transform.localPosition = localPos;
+            wp.AddComponent<BSObjectId>();
+
+            var col = wp.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.size = boxSize;
+
+            float hx = boxSize.x * 0.52f;
+            float hy = boxSize.y * 0.52f;
+            float z = boxSize.z * 0.35f;
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                for (int sy = -1; sy <= 1; sy += 2)
+                {
+                    MakePrim(wp.transform, PrimitiveType.Cube, $"BracketH_{sx}_{sy}", new Vector3(sx * (hx - 0.38f), sy * hy, z), Vector3.zero, new Vector3(0.85f, 0.16f, 0.16f), goldMat, false);
+                    MakePrim(wp.transform, PrimitiveType.Cube, $"BracketV_{sx}_{sy}", new Vector3(sx * hx, sy * (hy - 0.38f), z), Vector3.zero, new Vector3(0.16f, 0.85f, 0.16f), goldMat, false);
+                }
+            }
         }
 
         private static GameObject InstantiateBlenderMech(Transform parent, string fbxFileName, MechBrandPalette palette, float scaleFactor)

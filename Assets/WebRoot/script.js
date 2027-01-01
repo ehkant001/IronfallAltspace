@@ -1047,22 +1047,31 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       light: {
         fire: "MechConsole_Light_Fire",
         ordnance: "MechConsole_Light_Ordnance",
+        core: "MechConsole_Light_Core",
         boost: "MechConsole_Light_Boost",
         eject: "MechConsole_Light_Eject"
       },
       medium: {
         fire: "MechConsole_Medium_Fire",
         ordnance: "MechConsole_Medium_Ordnance",
+        core: "MechConsole_Medium_Core",
         boost: "MechConsole_Medium_Boost",
         eject: "MechConsole_Medium_Eject"
       },
       heavy: {
         fire: "MechConsole_Heavy_Fire",
         ordnance: "MechConsole_Heavy_Ordnance",
+        core: "MechConsole_Heavy_Core",
         boost: "MechConsole_Heavy_Boost",
         eject: "MechConsole_Heavy_Eject"
       }
     },
+    weakpoints: [
+      "Weakpoint_Reactor_1",
+      "Weakpoint_Reactor_2",
+      "Weakpoint_Visor_1",
+      "Weakpoint_Visor_2"
+    ],
     racks: {
       militia: "Rack_Militia",
       apex: "Rack_Apex"
@@ -1119,6 +1128,38 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   // src/rules.ts
   var DRONE_MAX_HP = 60;
   var DRONE_RESPAWN_MS = 8e3;
+  var SHIELD_REGEN_DELAY_MS = 5e3;
+  var WEAKPOINT_CRIT_MULTIPLIER = 1.75;
+  var WEAKPOINT_CORE_BONUS = 15;
+  var MECH_COMBAT_POOLS = {
+    light: {
+      maxHull: 750,
+      maxShield: 350,
+      shieldRegenPerSec: 45,
+      heatPerShot: 14,
+      coolPerSec: 22,
+      coreId: "sword_core",
+      coreLabel: "SWORD CORE"
+    },
+    medium: {
+      maxHull: 1100,
+      maxShield: 450,
+      shieldRegenPerSec: 55,
+      heatPerShot: 18,
+      coolPerSec: 20,
+      coreId: "salvo_core",
+      coreLabel: "SALVO CORE"
+    },
+    heavy: {
+      maxHull: 1600,
+      maxShield: 600,
+      shieldRegenPerSec: 65,
+      heatPerShot: 12,
+      coolPerSec: 18,
+      coreId: "siege_core",
+      coreLabel: "SIEGE CORE"
+    }
+  };
   var RANGE_TARGET_HP = {
     RangeTarget_25m: 80,
     RangeTarget_50m: 100,
@@ -1556,6 +1597,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return {
       shotsFired: 0,
       hitsLanded: 0,
+      critsLanded: 0,
       accuracyPct: 0,
       totalDamage: 0,
       targetsDestroyed: 0,
@@ -1565,6 +1607,226 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     };
   }
   __name(createInitialRangeTelemetry, "createInitialRangeTelemetry");
+  function createInitialMechVitals() {
+    return {
+      light: {
+        hull: MECH_COMBAT_POOLS.light.maxHull,
+        maxHull: MECH_COMBAT_POOLS.light.maxHull,
+        shield: MECH_COMBAT_POOLS.light.maxShield,
+        maxShield: MECH_COMBAT_POOLS.light.maxShield,
+        overshield: 0,
+        lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
+        weaponHeat: 0,
+        overheated: false,
+        lastFiredAtMs: 0
+      },
+      medium: {
+        hull: MECH_COMBAT_POOLS.medium.maxHull,
+        maxHull: MECH_COMBAT_POOLS.medium.maxHull,
+        shield: MECH_COMBAT_POOLS.medium.maxShield,
+        maxShield: MECH_COMBAT_POOLS.medium.maxShield,
+        overshield: 0,
+        lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
+        weaponHeat: 0,
+        overheated: false,
+        lastFiredAtMs: 0
+      },
+      heavy: {
+        hull: MECH_COMBAT_POOLS.heavy.maxHull,
+        maxHull: MECH_COMBAT_POOLS.heavy.maxHull,
+        shield: MECH_COMBAT_POOLS.heavy.maxShield,
+        maxShield: MECH_COMBAT_POOLS.heavy.maxShield,
+        overshield: 0,
+        lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
+        weaponHeat: 0,
+        overheated: false,
+        lastFiredAtMs: 0
+      }
+    };
+  }
+  __name(createInitialMechVitals, "createInitialMechVitals");
+  function tickShieldRegen(state, nowMs, dtMs) {
+    if (dtMs <= 0) return;
+    if (!state.mechVitals) {
+      state.mechVitals = createInitialMechVitals();
+    }
+    const dtSec = dtMs / 1e3;
+    for (const weight of ["light", "medium", "heavy"]) {
+      const v = state.mechVitals[weight];
+      if (v.hull <= 0 || v.shield >= v.maxShield) continue;
+      if (nowMs - v.lastDamagedAtMs >= SHIELD_REGEN_DELAY_MS) {
+        const gain = MECH_COMBAT_POOLS[weight].shieldRegenPerSec * dtSec;
+        v.shield = Math.min(v.maxShield, Math.round((v.shield + gain) * 10) / 10);
+      }
+    }
+  }
+  __name(tickShieldRegen, "tickShieldRegen");
+  function addWeaponHeat(state, weight, nowMs, heatDelta) {
+    if (!state.mechVitals) {
+      state.mechVitals = createInitialMechVitals();
+    }
+    const v = state.mechVitals[weight];
+    if (v.overheated) {
+      return { allowed: false, weaponHeat: v.weaponHeat, overheated: true };
+    }
+    const delta = heatDelta ?? MECH_COMBAT_POOLS[weight].heatPerShot;
+    v.weaponHeat = Math.min(100, Math.round((v.weaponHeat + delta) * 10) / 10);
+    v.lastFiredAtMs = nowMs;
+    if (v.weaponHeat >= 100) {
+      v.overheated = true;
+    }
+    return { allowed: true, weaponHeat: v.weaponHeat, overheated: v.overheated };
+  }
+  __name(addWeaponHeat, "addWeaponHeat");
+  function tickWeaponHeat(state, _nowMs, dtMs) {
+    if (dtMs <= 0) return;
+    if (!state.mechVitals) {
+      state.mechVitals = createInitialMechVitals();
+    }
+    const dtSec = dtMs / 1e3;
+    for (const weight of ["light", "medium", "heavy"]) {
+      const v = state.mechVitals[weight];
+      if (v.weaponHeat <= 0) continue;
+      const drop = MECH_COMBAT_POOLS[weight].coolPerSec * dtSec;
+      v.weaponHeat = Math.max(0, Math.round((v.weaponHeat - drop) * 10) / 10);
+      if (v.overheated && v.weaponHeat <= 25) {
+        v.overheated = false;
+      }
+    }
+  }
+  __name(tickWeaponHeat, "tickWeaponHeat");
+  function isWeakpointHit(hitName) {
+    return hitName.startsWith("Weakpoint_Reactor") || hitName.startsWith("Weakpoint_Visor");
+  }
+  __name(isWeakpointHit, "isWeakpointHit");
+  function resolveWeakpointTargetId(hitName) {
+    if (!isWeakpointHit(hitName)) return hitName;
+    if (hitName.endsWith("_2")) return "ArmoredMechDummy_2";
+    return "ArmoredMechDummy_1";
+  }
+  __name(resolveWeakpointTargetId, "resolveWeakpointTargetId");
+  function applyWeakpointOrTargetHit(state, attackerUid, hitName, baseDamage, nowMs) {
+    const isCrit = isWeakpointHit(hitName);
+    const targetId = resolveWeakpointTargetId(hitName);
+    const finalDamage = isCrit ? Math.round(baseDamage * WEAKPOINT_CRIT_MULTIPLIER) : baseDamage;
+    const result = applyDroneHit(state, attackerUid, targetId, finalDamage, nowMs);
+    let coreBonus = 0;
+    if (isCrit && result.hit) {
+      coreBonus = WEAKPOINT_CORE_BONUS;
+      const attacker = state.players[attackerUid];
+      if (attacker) {
+        attacker.coreMeter = Math.min(100, attacker.coreMeter + coreBonus);
+        pushKillFeed(state, `[CRIT] ${attacker.name} -> ${hitName} (${finalDamage} DMG)`);
+      }
+      if (!state.rangeTelemetry) {
+        state.rangeTelemetry = createInitialRangeTelemetry();
+      }
+      state.rangeTelemetry.critsLanded += 1;
+    }
+    return { isCrit, targetId, finalDamage, coreBonus, result };
+  }
+  __name(applyWeakpointOrTargetHit, "applyWeakpointOrTargetHit");
+  function activateReactorCore(state, weight, attackerUid, nowMs = 0) {
+    if (!state.mechVitals) {
+      state.mechVitals = createInitialMechVitals();
+    }
+    if (!state.mechDash) {
+      state.mechDash = createInitialMechDash();
+    }
+    const pool = MECH_COMBAT_POOLS[weight];
+    const uid = attackerUid ?? Object.keys(state.players)[0];
+    const attacker = uid ? state.players[uid] : void 0;
+    if (!attacker || attacker.coreMeter < 100) {
+      return {
+        activated: false,
+        coreId: pool.coreId,
+        coreName: pool.coreLabel,
+        waves: 0,
+        hits: 0,
+        totalDamage: 0,
+        targetsDestroyed: 0,
+        overshieldGranted: 0,
+        dashesRefilled: false,
+        hitTargetIds: []
+      };
+    }
+    attacker.coreMeter = 0;
+    state.mechVitals[weight].weaponHeat = 0;
+    state.mechVitals[weight].overheated = false;
+    let waves = 1;
+    let hits = 0;
+    let totalDamage = 0;
+    let targetsDestroyed = 0;
+    let overshieldGranted = 0;
+    let dashesRefilled = false;
+    const hitTargetIds = [];
+    if (weight === "light") {
+      waves = 5;
+      state.mechDash.light.charges = state.mechDash.light.maxCharges;
+      state.mechDash.light.nextRechargeAtMs = 0;
+      dashesRefilled = true;
+      for (let w = 0; w < waves; w++) {
+        const live = listLiveRangeTargets(state);
+        if (live.length === 0) break;
+        const targetId = live[w % live.length];
+        const dmg = 120;
+        const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
+        recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
+        if (res.hit) {
+          hits += 1;
+          totalDamage += dmg;
+          hitTargetIds.push(targetId);
+        }
+        if (res.destroyed) targetsDestroyed += 1;
+      }
+    } else if (weight === "medium") {
+      waves = 12;
+      for (let m = 0; m < waves; m++) {
+        const live = listLiveRangeTargets(state);
+        if (live.length === 0) break;
+        const targetId = live[m % live.length];
+        const dmg = 65;
+        const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
+        recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
+        if (res.hit) {
+          hits += 1;
+          totalDamage += dmg;
+          hitTargetIds.push(targetId);
+        }
+        if (res.destroyed) targetsDestroyed += 1;
+      }
+    } else {
+      waves = 6;
+      overshieldGranted = 400;
+      state.mechVitals.heavy.overshield += overshieldGranted;
+      const live = listLiveRangeTargets(state).slice(0, waves);
+      for (const targetId of live) {
+        const dmg = 140;
+        const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
+        recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
+        if (res.hit) {
+          hits += 1;
+          totalDamage += dmg;
+          hitTargetIds.push(targetId);
+        }
+        if (res.destroyed) targetsDestroyed += 1;
+      }
+    }
+    pushKillFeed(state, `[CORE] ${attacker.name} -> ${pool.coreLabel} (${totalDamage} DMG)`);
+    return {
+      activated: true,
+      coreId: pool.coreId,
+      coreName: pool.coreLabel,
+      waves,
+      hits,
+      totalDamage,
+      targetsDestroyed,
+      overshieldGranted,
+      dashesRefilled,
+      hitTargetIds
+    };
+  }
+  __name(activateReactorCore, "activateReactorCore");
   function createInitialDrones() {
     const drones = {};
     for (const id of SCENE_IDS.targetDrones) {
@@ -1608,6 +1870,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       players: {},
       drones: createInitialDrones(),
       mechDash: createInitialMechDash(),
+      mechVitals: createInitialMechVitals(),
       rangeTelemetry: createInitialRangeTelemetry(),
       killFeed: []
     };
@@ -1637,6 +1900,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   function resetRangeTargets(state) {
     state.drones = createInitialDrones();
     state.mechDash = createInitialMechDash();
+    state.mechVitals = createInitialMechVitals();
     state.rangeTelemetry = createInitialRangeTelemetry();
     pushKillFeed(state, "PROVING GROUNDS TARGETS RESET");
   }
@@ -1712,6 +1976,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     state.winner = null;
     state.drones = createInitialDrones();
     state.mechDash = createInitialMechDash();
+    state.mechVitals = createInitialMechVitals();
     state.rangeTelemetry = createInitialRangeTelemetry();
     state.killFeed = [];
     for (const p of Object.values(state.players)) {
@@ -2880,6 +3145,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     const mech = getMechSpecForTitan(titan);
     const weightKey = mech.weightClass === "LIGHT" ? "light" : mech.weightClass === "HEAVY" ? "heavy" : "medium";
     const dashState = match2.mechDash?.[weightKey];
+    const vitals = match2.mechVitals?.[weightKey];
     const brand = BRAND_SPECS[match2.activeBrand ?? "valkyrie"];
     const tel = match2.rangeTelemetry;
     let timerText;
@@ -2889,10 +3155,13 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     } else {
       const dashStr = dashState ? `DASH: ${dashState.charges}/${dashState.maxCharges}` : `DASH: ${mech.dashes}/${mech.dashes}`;
       const corePct = Math.round(player?.coreMeter ?? 0);
-      timerText = `TIME: ${formatTimer(remainingSec)}  |  ${dashStr}  |  CORE: ${corePct}%  |  TARGETS: ${aliveTargets}/${totalTargets}`;
+      const hullStr = vitals ? `HULL: ${Math.round(vitals.hull)}/${vitals.maxHull}` : `HULL: ${mech.maxHp}`;
+      const shdStr = vitals ? `SHD: ${Math.round(vitals.shield + vitals.overshield)}/${vitals.maxShield}` : `SHD: ${mech.maxShield}`;
+      const heatStr = vitals ? `HEAT: ${Math.round(vitals.weaponHeat)}%${vitals.overheated ? " [OVERHEAT]" : ""}` : "HEAT: 0%";
+      timerText = `${hullStr}  |  ${shdStr}  |  ${heatStr}  |  ${dashStr}  |  CORE: ${corePct}%`;
     }
-    const mechSpecLine = `${mech.callsign} [${mech.weightClass}]  |  ${mech.topSpeedMps.toFixed(1)} m/s  |  ${mech.turnRateDegPerSec} deg/s  |  ${mech.maxHp} HP / ${mech.maxShield} SHD  |  ${mech.theoreticalDps} DPS`;
-    const telemetryLine = `SHOTS: ${tel?.shotsFired ?? 0}  |  HITS: ${tel?.hitsLanded ?? 0} (${(tel?.accuracyPct ?? 0).toFixed(1)}%)  |  DMG: ${tel?.totalDamage ?? 0} (${(tel?.dps ?? 0).toFixed(1)} DPS)  |  DESTROYED: ${tel?.targetsDestroyed ?? 0}`;
+    const mechSpecLine = `${mech.callsign} [${mech.weightClass}]  |  ${mech.topSpeedMps.toFixed(1)} m/s  |  ${mech.turnRateDegPerSec} deg/s  |  TIME: ${formatTimer(remainingSec)}  |  TARGETS: ${aliveTargets}/${totalTargets}`;
+    const telemetryLine = `SHOTS: ${tel?.shotsFired ?? 0}  |  HITS: ${tel?.hitsLanded ?? 0} (${(tel?.accuracyPct ?? 0).toFixed(1)}%)  |  CRITS: ${tel?.critsLanded ?? 0}  |  DMG: ${tel?.totalDamage ?? 0} (${(tel?.dps ?? 0).toFixed(1)} DPS)  |  KILLS: ${tel?.targetsDestroyed ?? 0}`;
     const bestText = match2.bestGauntletSec !== null ? `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: ${match2.bestGauntletSec.toFixed(2)}s` : `BRAND: ${brand.label} (${brand.code})  |  GAUNTLET BEST: --`;
     const statusBadge = match2.winner === "militia" ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan } : match2.winner === "apex" ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange } : match2.phase === "playing" ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold } : { words: brand.shortLabel, colour: brand.accentHex };
     const feed = match2.killFeed.slice(0, 4);
@@ -3065,6 +3334,9 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     if (!parsed.mechDash) {
       parsed.mechDash = createInitialMechDash();
     }
+    if (!parsed.mechVitals) {
+      parsed.mechVitals = createInitialMechVitals();
+    }
     if (!isValidBrandId(parsed.activeBrand)) {
       parsed.activeBrand = "valkyrie";
     }
@@ -3189,6 +3461,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     setInterval(() => {
       const now = Date.now();
       tickDashRecharge(match, now);
+      tickShieldRegen(match, now, DRONE_TICK_MS);
+      tickWeaponHeat(match, now, DRONE_TICK_MS);
       const respawned = tickDroneRespawns(match, now);
       if (respawned.length > 0) {
         void persistMatch();
@@ -3267,14 +3541,32 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
           blasts.burstAt(payload.point);
         }
         const now = Date.now();
-        if (payload.hitName && match.drones[payload.hitName]) {
-          const res = applyDroneHit(match, meUid, payload.hitName, payload.damage, now);
-          recordRangeShot(match, res.hit, res.hit ? payload.damage : 0, res.destroyed, now);
-          if (res.destroyed) {
+        if (payload.hitName && (isWeakpointHit(payload.hitName) || match.drones[payload.hitName])) {
+          const outcome = applyWeakpointOrTargetHit(
+            match,
+            meUid,
+            payload.hitName,
+            payload.damage,
+            now
+          );
+          recordRangeShot(
+            match,
+            outcome.result.hit,
+            outcome.result.hit ? outcome.finalDamage : 0,
+            outcome.result.destroyed,
+            now
+          );
+          if (outcome.isCrit || outcome.result.destroyed) {
             blasts.burstAt(payload.point);
           }
           await persistMatch();
-          return { kind: "drone", payload, result: res };
+          return {
+            kind: "drone",
+            payload,
+            isCrit: outcome.isCrit,
+            finalDamage: outcome.finalDamage,
+            result: outcome.result
+          };
         }
         if (payload.hitName && match.players[payload.hitName]) {
           const res = applyCombatHit(
@@ -3315,6 +3607,11 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         const capWeight = weight.charAt(0).toUpperCase() + weight.slice(1);
         const now = Date.now();
         if (action === "fire") {
+          const heat = addWeaponHeat(match, weight, now);
+          if (!heat.allowed) {
+            await scene.ShowToast?.(`WEAPON OVERHEATED (${Math.round(heat.weaponHeat)}%) — COOLING`).catch(() => void 0);
+            return { action, weight, overheated: true, weaponHeat: heat.weaponHeat };
+          }
           const targetId = selectNextLiveRangeTarget(match) ?? "";
           const burstCount = mechSpec.primaryBurstCount;
           let lastRes = null;
@@ -3328,7 +3625,30 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
             burstCount,
             targetId
           }).catch(() => void 0);
-          return { action, weight, targetId, burstCount, result: lastRes };
+          return { action, weight, targetId, burstCount, weaponHeat: heat.weaponHeat, result: lastRes };
+        }
+        if (action === "core") {
+          const coreRes = activateReactorCore(match, weight, meUid, now);
+          if (!coreRes.activated) {
+            const currentPct = Math.round(ensurePlayer(match, meUid, meName).coreMeter);
+            await scene.ShowToast?.(`${coreRes.coreName} CHARGING (${currentPct}% / 100%)`).catch(() => void 0);
+            return { action, weight, core: coreRes };
+          }
+          const waveCount = Math.min(coreRes.waves, 12);
+          for (let i = 0; i < waveCount; i++) {
+            const angle = i / Math.max(1, waveCount) * Math.PI * 2;
+            const pt = weight === "heavy" ? { x: Math.cos(angle) * 18, y: 2 + i % 2 * 3, z: Math.sin(angle) * 18 } : { x: 18 + i * 1.8, y: 4.5 + i % 3 * 2, z: (i - waveCount / 2) * 1.8 };
+            tracers.burstAt(pt);
+            blasts.burstAt(pt);
+          }
+          await persistMatch();
+          await scene.SendToVisualScripting?.(`MechConsole_${capWeight}_Core`, {
+            weight,
+            coreId: coreRes.coreId,
+            totalDamage: coreRes.totalDamage
+          }).catch(() => void 0);
+          await scene.ShowToast?.(`${coreRes.coreName} ACTIVATED — ${coreRes.totalDamage} DMG!`).catch(() => void 0);
+          return { action, weight, core: coreRes };
         }
         if (action === "ordnance") {
           const strike = applyOrdnanceStrike(match, meUid, weight, now);
@@ -3427,7 +3747,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       }, "runQa")
     };
     const consoleWeights = ["light", "medium", "heavy"];
-    const consoleActions = ["fire", "ordnance", "boost", "eject"];
+    const consoleActions = ["fire", "ordnance", "core", "boost", "eject"];
     await Promise.all(
       consoleWeights.flatMap(
         (weight) => consoleActions.map(async (action) => {

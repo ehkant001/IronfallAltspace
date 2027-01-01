@@ -210,6 +210,7 @@ export function buildScoreboardValues(
   const weightKey =
     mech.weightClass === "LIGHT" ? "light" : mech.weightClass === "HEAVY" ? "heavy" : "medium";
   const dashState = match.mechDash?.[weightKey];
+  const vitals = match.mechVitals?.[weightKey];
   const brand = BRAND_SPECS[match.activeBrand ?? "valkyrie"];
   const tel = match.rangeTelemetry;
 
@@ -223,16 +224,23 @@ export function buildScoreboardValues(
   } else {
     const dashStr = dashState ? `DASH: ${dashState.charges}/${dashState.maxCharges}` : `DASH: ${mech.dashes}/${mech.dashes}`;
     const corePct = Math.round(player?.coreMeter ?? 0);
-    timerText = `TIME: ${formatTimer(remainingSec)}  |  ${dashStr}  |  CORE: ${corePct}%  |  TARGETS: ${aliveTargets}/${totalTargets}`;
+    const hullStr = vitals ? `HULL: ${Math.round(vitals.hull)}/${vitals.maxHull}` : `HULL: ${mech.maxHp}`;
+    const shdStr = vitals
+      ? `SHD: ${Math.round(vitals.shield + vitals.overshield)}/${vitals.maxShield}`
+      : `SHD: ${mech.maxShield}`;
+    const heatStr = vitals
+      ? `HEAT: ${Math.round(vitals.weaponHeat)}%${vitals.overheated ? " [OVERHEAT]" : ""}`
+      : "HEAT: 0%";
+    timerText = `${hullStr}  |  ${shdStr}  |  ${heatStr}  |  ${dashStr}  |  CORE: ${corePct}%`;
   }
 
   const mechSpecLine =
     `${mech.callsign} [${mech.weightClass}]  |  ${mech.topSpeedMps.toFixed(1)} m/s  |  ${mech.turnRateDegPerSec} deg/s  |  ` +
-    `${mech.maxHp} HP / ${mech.maxShield} SHD  |  ${mech.theoreticalDps} DPS`;
+    `TIME: ${formatTimer(remainingSec)}  |  TARGETS: ${aliveTargets}/${totalTargets}`;
 
   const telemetryLine =
     `SHOTS: ${tel?.shotsFired ?? 0}  |  HITS: ${tel?.hitsLanded ?? 0} (${(tel?.accuracyPct ?? 0).toFixed(1)}%)  |  ` +
-    `DMG: ${tel?.totalDamage ?? 0} (${(tel?.dps ?? 0).toFixed(1)} DPS)  |  DESTROYED: ${tel?.targetsDestroyed ?? 0}`;
+    `CRITS: ${tel?.critsLanded ?? 0}  |  DMG: ${tel?.totalDamage ?? 0} (${(tel?.dps ?? 0).toFixed(1)} DPS)  |  KILLS: ${tel?.targetsDestroyed ?? 0}`;
 
   const bestText =
     match.bestGauntletSec !== null

@@ -141,31 +141,32 @@ namespace IronfallAltspace.Editor
             var salvoClip = LoadAudio("weapon_missile_salvo.wav") ?? LoadAudio("launcher.wav");
             var dashClip = LoadAudio("jaeger_dash.wav") ?? LoadAudio("embark.wav");
             var stompClip = LoadAudio("jaeger_stomp.wav");
+            var coreClip = LoadAudio("core_ultimate.wav") ?? LoadAudio("titanfall_boom.wav");
 
             Quaternion faceEast = Quaternion.Euler(0f, 90f, 0f);
 
-            // Bay 01: STRIDER [20m] at (-66, 0, -38) — Twin Plasma Pulse Repeaters + Chain-Blade + 3x Dash
+            // Bay 01: STRIDER [20m] at (-66, 0, -38) — Twin Plasma Pulse Repeaters + Chain-Blade + Sword Core + 3x Dash
             MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Light", new Vector3(-66f, 0f, -38f), rideLib, matSteel, matHull, matCyanGlow);
             MechKitbashBuilder.BuildDriveableMech(
                 mechBay.transform, "Mech_Light_Strider", MechClass.LightStrider,
                 new Vector3(-66f, 0.34f, -38f), faceEast,
-                rideLib, lightPalette, lightGraph, pulseClip, "VKD-01", salvoClip, dashClip, stompClip);
+                rideLib, lightPalette, lightGraph, pulseClip, "VKD-01", salvoClip, dashClip, stompClip, coreClip);
             BuildOverheadSign(mechBay.transform, "Sign_Bay01", new Vector3(-66f, 26.5f, -38f), faceEast, "BAY 01: STRIDER [20m]", 18.0f, matHull, matCyanGlow, 3.0f, 9.5f);
 
-            // Bay 02: VANGUARD [23m] at (-66, 0, 0) — I-19 Plasmacaster + 6-Tube Micro-Missile Salvo + 2x Dash
+            // Bay 02: VANGUARD [23m] at (-66, 0, 0) — I-19 Plasmacaster + 6-Tube Micro-Missile Salvo + Salvo Core + 2x Dash
             MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Medium", new Vector3(-66f, 0f, 0f), rideLib, matSteel, matHull, matTealGlow);
             MechKitbashBuilder.BuildDriveableMech(
                 mechBay.transform, "Mech_Medium_Vanguard", MechClass.MediumVanguard,
                 new Vector3(-66f, 0.34f, 0f), faceEast,
-                rideLib, mediumPalette, medGraph, plasmaClip, "ADS-02", salvoClip, dashClip, stompClip);
+                rideLib, mediumPalette, medGraph, plasmaClip, "ADS-02", salvoClip, dashClip, stompClip, coreClip);
             BuildOverheadSign(mechBay.transform, "Sign_Bay02", new Vector3(-66f, 29.0f, 0f), faceEast, "BAY 02: VANGUARD [23m]", 19.0f, matHull, matTealGlow, 3.0f, 9.5f);
 
-            // Bay 03: COLOSSUS [26m] at (-66, 0, +38) — 6-Barrel Rotary Autocannon + Seismic Ground Slam + 1x Heavy Surge
+            // Bay 03: COLOSSUS [26m] at (-66, 0, +38) — 6-Barrel Rotary Autocannon + Seismic Ground Slam + Siege Core + 1x Heavy Surge
             MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Heavy", new Vector3(-66f, 0f, 38f), rideLib, matSteel, matHull, matOrangeGlow);
             MechKitbashBuilder.BuildDriveableMech(
                 mechBay.transform, "Mech_Heavy_Colossus", MechClass.HeavyColossus,
                 new Vector3(-66f, 0.34f, 38f), faceEast,
-                rideLib, heavyPalette, heavyGraph, rotaryClip, "IFH-03", salvoClip, dashClip, stompClip);
+                rideLib, heavyPalette, heavyGraph, rotaryClip, "IFH-03", salvoClip, dashClip, stompClip, coreClip);
             BuildOverheadSign(mechBay.transform, "Sign_Bay03", new Vector3(-66f, 31.5f, 38f), faceEast, "BAY 03: COLOSSUS [26m]", 19.5f, matHull, matOrangeGlow, 3.0f, 9.5f);
 
             // Monumental 32m Shatterdome Hangar Gantry & Studio Lighting
@@ -1058,8 +1059,9 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1 (v14): EXACT FIRST-PERSON CONN-POD COCKPIT POV from ~19m high inside VANGUARD (23m)
-            // showing the upgraded 4-button Tactical Conn-Pod Console + Dash Charge Pips + Reactor Core Status Bar!
+            // Shot 1 (v16): EXACT FIRST-PERSON CONN-POD 2.0 POV from ~19m high inside VANGUARD (23m)
+            // showing the 5-button Tactical Row with center [ REACTOR CORE ], angled Left HULL/SHIELD/HEAT wing,
+            // Right TACTICAL RADAR SCOPE wing, open center Visor Targeting Reticle, and 22m Crimson Jaegers!
             var vanguardSeat = GameObject.Find("FrontierFoundryArena/WestJaegerHangar/Mech_Medium_Vanguard/CockpitSeat");
             if (vanguardSeat != null)
             {
@@ -1068,23 +1070,23 @@ namespace IronfallAltspace.Editor
                 CaptureOffscreenShot(
                     eyePos,
                     lookTarget,
-                    76f,
-                    @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\cockpit_console_v14.png");
+                    78f,
+                    @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\cockpit_v16_hud.png");
             }
 
-            // Shot 2 (v14): Grand Shatterdome Spawn Vista confirming 20–26m scale & zero regressions!
+            // Shot 2 (v16): Close-up of the 22m Crimson Enemy Jaeger Dummies showing glowing gold Weakpoint_Reactor & Weakpoint_Visor target-lock brackets!
             CaptureOffscreenShot(
-                new Vector3(0f, 1.65f, -84f),
-                new Vector3(-16f, 12.5f, 0f),
-                66f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\grand_arena_v14.png");
+                new Vector3(44f, 14.5f, -6f),
+                new Vector3(74f, 15.5f, -18f),
+                58f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\weakpoint_targets_v16.png");
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] v13+v14 Grand Shatterdome Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] v15+v16 Conn-Pod 2.0 & Core Combat Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)

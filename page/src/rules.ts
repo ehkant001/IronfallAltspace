@@ -4,8 +4,9 @@ export type GameMode = "tdm" | "attrition" | "titanBrawl" | "gauntlet";
 export type TitanClass = "vanguard" | "striker" | "heavy";
 export type MechClass = "strider" | "vanguard" | "colossus";
 export type MechWeightKey = "light" | "medium" | "heavy";
-export type ConsoleAction = "fire" | "ordnance" | "boost" | "eject";
+export type ConsoleAction = "fire" | "ordnance" | "core" | "boost" | "eject";
 export type OrdnanceId = "chain_blade" | "missile_salvo" | "seismic_slam";
+export type CoreUltimateId = "sword_core" | "salvo_core" | "siege_core";
 export type BrandId = "valkyrie" | "aegis" | "ironforge" | "apex" | "hyperion";
 export type Team = "militia" | "apex";
 export type CombatantKind = "pilot" | "titan" | "grunt";
@@ -45,6 +46,18 @@ export interface DashChargeState {
   rechargeMs: number;
   nextRechargeAtMs: number;
   ordnanceReadyAtMs: number;
+}
+
+export interface MechVitalsState {
+  hull: number;
+  maxHull: number;
+  shield: number;
+  maxShield: number;
+  overshield: number;
+  lastDamagedAtMs: number;
+  weaponHeat: number;
+  overheated: boolean;
+  lastFiredAtMs: number;
 }
 
 export interface MechSpec {
@@ -103,6 +116,7 @@ export interface DroneState {
 export interface RangeTelemetry {
   shotsFired: number;
   hitsLanded: number;
+  critsLanded: number;
   accuracyPct: number;
   totalDamage: number;
   targetsDestroyed: number;
@@ -145,6 +159,7 @@ export interface MatchState {
   players: Record<string, PlayerState>;
   drones: Record<string, DroneState>;
   mechDash: Record<MechWeightKey, DashChargeState>;
+  mechVitals: Record<MechWeightKey, MechVitalsState>;
   rangeTelemetry: RangeTelemetry;
   killFeed: string[];
 }
@@ -172,6 +187,50 @@ export interface GauntletGateResult {
 
 export const DRONE_MAX_HP = 60;
 export const DRONE_RESPAWN_MS = 8000;
+export const SHIELD_REGEN_DELAY_MS = 5000;
+export const WEAKPOINT_CRIT_MULTIPLIER = 1.75;
+export const WEAKPOINT_CORE_BONUS = 15;
+
+export const MECH_COMBAT_POOLS: Record<
+  MechWeightKey,
+  {
+    maxHull: number;
+    maxShield: number;
+    shieldRegenPerSec: number;
+    heatPerShot: number;
+    coolPerSec: number;
+    coreId: CoreUltimateId;
+    coreLabel: string;
+  }
+> = {
+  light: {
+    maxHull: 750,
+    maxShield: 350,
+    shieldRegenPerSec: 45,
+    heatPerShot: 14,
+    coolPerSec: 22,
+    coreId: "sword_core",
+    coreLabel: "SWORD CORE",
+  },
+  medium: {
+    maxHull: 1100,
+    maxShield: 450,
+    shieldRegenPerSec: 55,
+    heatPerShot: 18,
+    coolPerSec: 20,
+    coreId: "salvo_core",
+    coreLabel: "SALVO CORE",
+  },
+  heavy: {
+    maxHull: 1600,
+    maxShield: 600,
+    shieldRegenPerSec: 65,
+    heatPerShot: 12,
+    coolPerSec: 18,
+    coreId: "siege_core",
+    coreLabel: "SIEGE CORE",
+  },
+};
 
 export const RANGE_TARGET_HP: Record<string, number> = {
   RangeTarget_25m: 80,
@@ -656,12 +715,341 @@ export function createInitialRangeTelemetry(): RangeTelemetry {
   return {
     shotsFired: 0,
     hitsLanded: 0,
+    critsLanded: 0,
     accuracyPct: 0,
     totalDamage: 0,
     targetsDestroyed: 0,
     firstShotAtMs: null,
     lastShotAtMs: null,
     dps: 0,
+  };
+}
+
+export function createInitialMechVitals(): Record<MechWeightKey, MechVitalsState> {
+  return {
+    light: {
+      hull: MECH_COMBAT_POOLS.light.maxHull,
+      maxHull: MECH_COMBAT_POOLS.light.maxHull,
+      shield: MECH_COMBAT_POOLS.light.maxShield,
+      maxShield: MECH_COMBAT_POOLS.light.maxShield,
+      overshield: 0,
+      lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
+      weaponHeat: 0,
+      overheated: false,
+      lastFiredAtMs: 0,
+    },
+    medium: {
+      hull: MECH_COMBAT_POOLS.medium.maxHull,
+      maxHull: MECH_COMBAT_POOLS.medium.maxHull,
+      shield: MECH_COMBAT_POOLS.medium.maxShield,
+      maxShield: MECH_COMBAT_POOLS.medium.maxShield,
+      overshield: 0,
+      lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
+      weaponHeat: 0,
+      overheated: false,
+      lastFiredAtMs: 0,
+    },
+    heavy: {
+      hull: MECH_COMBAT_POOLS.heavy.maxHull,
+      maxHull: MECH_COMBAT_POOLS.heavy.maxHull,
+      shield: MECH_COMBAT_POOLS.heavy.maxShield,
+      maxShield: MECH_COMBAT_POOLS.heavy.maxShield,
+      overshield: 0,
+      lastDamagedAtMs: -SHIELD_REGEN_DELAY_MS,
+      weaponHeat: 0,
+      overheated: false,
+      lastFiredAtMs: 0,
+    },
+  };
+}
+
+export function applyMechDamage(
+  state: MatchState,
+  weight: MechWeightKey,
+  rawDamage: number,
+  nowMs: number,
+): {
+  hull: number;
+  shield: number;
+  overshield: number;
+  shieldAbsorbed: number;
+  hullDamage: number;
+  destroyed: boolean;
+} {
+  if (!state.mechVitals) {
+    state.mechVitals = createInitialMechVitals();
+  }
+  const v = state.mechVitals[weight];
+  if (rawDamage <= 0 || v.hull <= 0) {
+    return {
+      hull: v.hull,
+      shield: v.shield,
+      overshield: v.overshield,
+      shieldAbsorbed: 0,
+      hullDamage: 0,
+      destroyed: v.hull <= 0,
+    };
+  }
+
+  let remaining = rawDamage;
+  let shieldAbsorbed = 0;
+
+  if (v.overshield > 0) {
+    const taken = Math.min(v.overshield, remaining);
+    v.overshield -= taken;
+    remaining -= taken;
+    shieldAbsorbed += taken;
+  }
+
+  if (remaining > 0 && v.shield > 0) {
+    const taken = Math.min(v.shield, remaining);
+    v.shield -= taken;
+    remaining -= taken;
+    shieldAbsorbed += taken;
+  }
+
+  const hullDamage = Math.min(v.hull, remaining);
+  v.hull = Math.max(0, v.hull - hullDamage);
+  v.lastDamagedAtMs = nowMs;
+
+  return {
+    hull: v.hull,
+    shield: v.shield,
+    overshield: v.overshield,
+    shieldAbsorbed,
+    hullDamage,
+    destroyed: v.hull <= 0,
+  };
+}
+
+export function tickShieldRegen(state: MatchState, nowMs: number, dtMs: number): void {
+  if (dtMs <= 0) return;
+  if (!state.mechVitals) {
+    state.mechVitals = createInitialMechVitals();
+  }
+  const dtSec = dtMs / 1000;
+  for (const weight of ["light", "medium", "heavy"] as const) {
+    const v = state.mechVitals[weight];
+    if (v.hull <= 0 || v.shield >= v.maxShield) continue;
+    if (nowMs - v.lastDamagedAtMs >= SHIELD_REGEN_DELAY_MS) {
+      const gain = MECH_COMBAT_POOLS[weight].shieldRegenPerSec * dtSec;
+      v.shield = Math.min(v.maxShield, Math.round((v.shield + gain) * 10) / 10);
+    }
+  }
+}
+
+export function addWeaponHeat(
+  state: MatchState,
+  weight: MechWeightKey,
+  nowMs: number,
+  heatDelta?: number,
+): { allowed: boolean; weaponHeat: number; overheated: boolean } {
+  if (!state.mechVitals) {
+    state.mechVitals = createInitialMechVitals();
+  }
+  const v = state.mechVitals[weight];
+  if (v.overheated) {
+    return { allowed: false, weaponHeat: v.weaponHeat, overheated: true };
+  }
+  const delta = heatDelta ?? MECH_COMBAT_POOLS[weight].heatPerShot;
+  v.weaponHeat = Math.min(100, Math.round((v.weaponHeat + delta) * 10) / 10);
+  v.lastFiredAtMs = nowMs;
+  if (v.weaponHeat >= 100) {
+    v.overheated = true;
+  }
+  return { allowed: true, weaponHeat: v.weaponHeat, overheated: v.overheated };
+}
+
+export function tickWeaponHeat(state: MatchState, _nowMs: number, dtMs: number): void {
+  if (dtMs <= 0) return;
+  if (!state.mechVitals) {
+    state.mechVitals = createInitialMechVitals();
+  }
+  const dtSec = dtMs / 1000;
+  for (const weight of ["light", "medium", "heavy"] as const) {
+    const v = state.mechVitals[weight];
+    if (v.weaponHeat <= 0) continue;
+    const drop = MECH_COMBAT_POOLS[weight].coolPerSec * dtSec;
+    v.weaponHeat = Math.max(0, Math.round((v.weaponHeat - drop) * 10) / 10);
+    if (v.overheated && v.weaponHeat <= 25) {
+      v.overheated = false;
+    }
+  }
+}
+
+export function isWeakpointHit(hitName: string): boolean {
+  return hitName.startsWith("Weakpoint_Reactor") || hitName.startsWith("Weakpoint_Visor");
+}
+
+export function resolveWeakpointTargetId(hitName: string): string {
+  if (!isWeakpointHit(hitName)) return hitName;
+  if (hitName.endsWith("_2")) return "ArmoredMechDummy_2";
+  return "ArmoredMechDummy_1";
+}
+
+export interface WeakpointHitOutcome {
+  isCrit: boolean;
+  targetId: string;
+  finalDamage: number;
+  coreBonus: number;
+  result: DroneHitResult;
+}
+
+export function applyWeakpointOrTargetHit(
+  state: MatchState,
+  attackerUid: string,
+  hitName: string,
+  baseDamage: number,
+  nowMs: number,
+): WeakpointHitOutcome {
+  const isCrit = isWeakpointHit(hitName);
+  const targetId = resolveWeakpointTargetId(hitName);
+  const finalDamage = isCrit ? Math.round(baseDamage * WEAKPOINT_CRIT_MULTIPLIER) : baseDamage;
+  const result = applyDroneHit(state, attackerUid, targetId, finalDamage, nowMs);
+
+  let coreBonus = 0;
+  if (isCrit && result.hit) {
+    coreBonus = WEAKPOINT_CORE_BONUS;
+    const attacker = state.players[attackerUid];
+    if (attacker) {
+      attacker.coreMeter = Math.min(100, attacker.coreMeter + coreBonus);
+      pushKillFeed(state, `[CRIT] ${attacker.name} -> ${hitName} (${finalDamage} DMG)`);
+    }
+    if (!state.rangeTelemetry) {
+      state.rangeTelemetry = createInitialRangeTelemetry();
+    }
+    state.rangeTelemetry.critsLanded += 1;
+  }
+
+  return { isCrit, targetId, finalDamage, coreBonus, result };
+}
+
+export interface ReactorCoreResult {
+  activated: boolean;
+  coreId: CoreUltimateId;
+  coreName: string;
+  waves: number;
+  hits: number;
+  totalDamage: number;
+  targetsDestroyed: number;
+  overshieldGranted: number;
+  dashesRefilled: boolean;
+  hitTargetIds: string[];
+}
+
+export function activateReactorCore(
+  state: MatchState,
+  weight: MechWeightKey,
+  attackerUid?: string,
+  nowMs = 0,
+): ReactorCoreResult {
+  if (!state.mechVitals) {
+    state.mechVitals = createInitialMechVitals();
+  }
+  if (!state.mechDash) {
+    state.mechDash = createInitialMechDash();
+  }
+  const pool = MECH_COMBAT_POOLS[weight];
+  const uid = attackerUid ?? Object.keys(state.players)[0];
+  const attacker = uid ? state.players[uid] : undefined;
+
+  if (!attacker || attacker.coreMeter < 100) {
+    return {
+      activated: false,
+      coreId: pool.coreId,
+      coreName: pool.coreLabel,
+      waves: 0,
+      hits: 0,
+      totalDamage: 0,
+      targetsDestroyed: 0,
+      overshieldGranted: 0,
+      dashesRefilled: false,
+      hitTargetIds: [],
+    };
+  }
+
+  attacker.coreMeter = 0;
+  state.mechVitals[weight].weaponHeat = 0;
+  state.mechVitals[weight].overheated = false;
+
+  let waves = 1;
+  let hits = 0;
+  let totalDamage = 0;
+  let targetsDestroyed = 0;
+  let overshieldGranted = 0;
+  let dashesRefilled = false;
+  const hitTargetIds: string[] = [];
+
+  if (weight === "light") {
+    // STRIDER: SWORD CORE (5-wave cyan Arc Cleave storm + instant 3/3 dash refill)
+    waves = 5;
+    state.mechDash.light.charges = state.mechDash.light.maxCharges;
+    state.mechDash.light.nextRechargeAtMs = 0;
+    dashesRefilled = true;
+
+    for (let w = 0; w < waves; w++) {
+      const live = listLiveRangeTargets(state);
+      if (live.length === 0) break;
+      const targetId = live[w % live.length];
+      const dmg = 120;
+      const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
+      recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
+      if (res.hit) {
+        hits += 1;
+        totalDamage += dmg;
+        hitTargetIds.push(targetId);
+      }
+      if (res.destroyed) targetsDestroyed += 1;
+    }
+  } else if (weight === "medium") {
+    // VANGUARD: SALVO CORE (12-missile guided barrage across live targets)
+    waves = 12;
+    for (let m = 0; m < waves; m++) {
+      const live = listLiveRangeTargets(state);
+      if (live.length === 0) break;
+      const targetId = live[m % live.length];
+      const dmg = 65;
+      const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
+      recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
+      if (res.hit) {
+        hits += 1;
+        totalDamage += dmg;
+        hitTargetIds.push(targetId);
+      }
+      if (res.destroyed) targetsDestroyed += 1;
+    }
+  } else {
+    // COLOSSUS: SIEGE CORE (overcharged beam + +400 overshield + massive shockwave)
+    waves = 6;
+    overshieldGranted = 400;
+    state.mechVitals.heavy.overshield += overshieldGranted;
+    const live = listLiveRangeTargets(state).slice(0, waves);
+    for (const targetId of live) {
+      const dmg = 140;
+      const res = applyDroneHit(state, attacker.uid, targetId, dmg, nowMs);
+      recordRangeShot(state, res.hit, res.hit ? dmg : 0, res.destroyed, nowMs);
+      if (res.hit) {
+        hits += 1;
+        totalDamage += dmg;
+        hitTargetIds.push(targetId);
+      }
+      if (res.destroyed) targetsDestroyed += 1;
+    }
+  }
+
+  pushKillFeed(state, `[CORE] ${attacker.name} -> ${pool.coreLabel} (${totalDamage} DMG)`);
+
+  return {
+    activated: true,
+    coreId: pool.coreId,
+    coreName: pool.coreLabel,
+    waves,
+    hits,
+    totalDamage,
+    targetsDestroyed,
+    overshieldGranted,
+    dashesRefilled,
+    hitTargetIds,
   };
 }
 
@@ -708,6 +1096,7 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     players: {},
     drones: createInitialDrones(),
     mechDash: createInitialMechDash(),
+    mechVitals: createInitialMechVitals(),
     rangeTelemetry: createInitialRangeTelemetry(),
     killFeed: [],
   };
@@ -737,6 +1126,7 @@ export function cycleBrand(state: MatchState): BrandSpec {
 export function resetRangeTargets(state: MatchState): void {
   state.drones = createInitialDrones();
   state.mechDash = createInitialMechDash();
+  state.mechVitals = createInitialMechVitals();
   state.rangeTelemetry = createInitialRangeTelemetry();
   pushKillFeed(state, "PROVING GROUNDS TARGETS RESET");
 }
@@ -824,6 +1214,7 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   state.winner = null;
   state.drones = createInitialDrones();
   state.mechDash = createInitialMechDash();
+  state.mechVitals = createInitialMechVitals();
   state.rangeTelemetry = createInitialRangeTelemetry();
   state.killFeed = [];
 

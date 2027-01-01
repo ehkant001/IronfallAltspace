@@ -23,6 +23,7 @@ namespace IronfallAltspace.Editor
         public const string MechDriveHeavyPath = "Assets/Graphs/MechDrive_Heavy.asset";
         public const string MechConsoleFirePath = "Assets/Graphs/MechConsoleFire.asset";
         public const string MechConsoleOrdnancePath = "Assets/Graphs/MechConsoleOrdnance.asset";
+        public const string MechConsoleCorePath = "Assets/Graphs/MechConsoleCore.asset";
         public const string MechConsoleBoostPath = "Assets/Graphs/MechConsoleBoost.asset";
         public const string MechConsoleEjectPath = "Assets/Graphs/MechConsoleEject.asset";
         public const string GauntletGateTriggerPath = "Assets/Graphs/GauntletGateTrigger.asset";
@@ -39,13 +40,14 @@ namespace IronfallAltspace.Editor
             BuildTitanDriveAndFireGraph(MechDriveHeavyPath, "MechDrive_Heavy", 13.0f, 55f, "mech_heavy");
             BuildMechConsoleFireGraph();
             BuildMechConsoleOrdnanceGraph();
+            BuildMechConsoleCoreGraph();
             BuildMechConsoleBoostGraph();
             BuildMechConsoleEjectGraph();
             BuildGauntletGateTriggerGraph();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallGameplayGraphBuilder] Built PilotWeaponFire, MechDrive_Light/Medium/Heavy, MechConsoleFire/Ordnance/Boost/Eject, TitanDriveAndFire, and GauntletGateTrigger graphs in Assets/Graphs/.");
+            Debug.Log("[IronfallGameplayGraphBuilder] Built PilotWeaponFire, MechDrive_Light/Medium/Heavy, MechConsoleFire/Ordnance/Core/Boost/Eject, TitanDriveAndFire, and GauntletGateTrigger graphs in Assets/Graphs/.");
         }
 
         public static ScriptGraphAsset LoadGraph(string assetPath)
@@ -535,6 +537,48 @@ namespace IronfallAltspace.Editor
             var litVarName = Add(g, new Literal(typeof(string), "weightClass"), new Vector2(220, 240));
             var getWeight = Add(g, new GetVariable { kind = VariableKind.Object }, new Vector2(460, 240));
             var litFmt = Add(g, new Literal(typeof(string), "window.__IRONFALL__&&window.__IRONFALL__.onConsoleAction('{0}','ordnance')"), new Vector2(460, 140));
+            var fmtJs = Add(g, new InvokeMember(new Member(typeof(string), "Format", new[] { typeof(string), typeof(object) })), new Vector2(720, 0));
+            var inject = Add(g, new InjectJS(), new Vector2(980, 0));
+            var emptyRet = Add(g, new Literal(typeof(string), ""), new Vector2(760, 140));
+
+            ConnectControl(g, onClick.trigger, getAudio.enter);
+            ConnectControl(g, getAudio.exit, playAudio.enter);
+            ConnectControl(g, playAudio.exit, fmtJs.enter);
+            ConnectControl(g, fmtJs.exit, inject.inputTrigger);
+
+            ConnectValue(g, selfUnit.self, getAudio.target);
+            ConnectValue(g, audioTypeLit.output, getAudio.inputParameters[0]);
+            ConnectValue(g, getAudio.result, playAudio.target);
+
+            ConnectValue(g, litVarName.output, getWeight.name);
+            ConnectValue(g, selfUnit.self, getWeight.@object);
+            ConnectValue(g, litFmt.output, fmtJs.inputParameters[0]);
+            ConnectValue(g, getWeight.value, fmtJs.inputParameters[1]);
+            ConnectValue(g, fmtJs.result, inject.jsCode);
+            ConnectValue(g, emptyRet.output, inject.returnId);
+
+            SaveGraphAsset(asset);
+        }
+
+        // ---------------------------------------------------------------------
+        // 3c. MechConsoleCore.asset (OnClick on in-cockpit [ REACTOR CORE ] ultimate button)
+        //     Plays core_ultimate.wav + InjectJS(window.__IRONFALL__.onConsoleAction(weight,'core'))
+        // ---------------------------------------------------------------------
+        private static void BuildMechConsoleCoreGraph()
+        {
+            var asset = CreateOrResetGraph(MechConsoleCorePath, "MechConsoleCore");
+            var g = asset.graph;
+
+            var onClick = Add(g, new OnClick(), new Vector2(0, 0));
+            var selfUnit = Add(g, new This(), new Vector2(-240, 140));
+
+            var audioTypeLit = Add(g, new Literal(typeof(Type), typeof(AudioSource)), new Vector2(-240, 260));
+            var getAudio = Add(g, new InvokeMember(new Member(typeof(GameObject), "GetComponent", new[] { typeof(Type) })), new Vector2(220, 0));
+            var playAudio = Add(g, new InvokeMember(new Member(typeof(AudioSource), "Play", Type.EmptyTypes)), new Vector2(460, 0));
+
+            var litVarName = Add(g, new Literal(typeof(string), "weightClass"), new Vector2(220, 240));
+            var getWeight = Add(g, new GetVariable { kind = VariableKind.Object }, new Vector2(460, 240));
+            var litFmt = Add(g, new Literal(typeof(string), "window.__IRONFALL__&&window.__IRONFALL__.onConsoleAction('{0}','core')"), new Vector2(460, 140));
             var fmtJs = Add(g, new InvokeMember(new Member(typeof(string), "Format", new[] { typeof(string), typeof(object) })), new Vector2(720, 0));
             var inject = Add(g, new InjectJS(), new Vector2(980, 0));
             var emptyRet = Add(g, new Literal(typeof(string), ""), new Vector2(760, 140));

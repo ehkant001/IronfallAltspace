@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  activateReactorCore,
+  addWeaponHeat,
   applyCombatHit,
   applyDroneHit,
+  applyMechDamage,
   applyOrdnanceStrike,
+  applyWeakpointOrTargetHit,
   BRAND_ORDER,
   BRAND_SPECS,
   callTitanfall,
@@ -16,6 +20,7 @@ import {
   ejectFromTitan,
   ensurePlayer,
   handleGauntletGate,
+  MECH_COMBAT_POOLS,
   MECH_CONSOLE_SPECS,
   MECH_SPECS,
   parseShotPayload,
@@ -23,9 +28,14 @@ import {
   resetRangeTargets,
   selectNextLiveRangeTarget,
   setBrand,
+  SHIELD_REGEN_DELAY_MS,
   startRound,
   tickDashRecharge,
   tickDroneRespawns,
+  tickShieldRegen,
+  tickWeaponHeat,
+  WEAKPOINT_CORE_BONUS,
+  WEAKPOINT_CRIT_MULTIPLIER,
 } from "../src/rules.ts";
 import { listRegisteredSceneIds, SCENE_IDS } from "../src/sceneIds.ts";
 import { buildCommandValues, buildScoreboardValues } from "../src/ui.ts";
@@ -66,16 +76,23 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "MechPad_Heavy",
       "MechConsole_Light_Fire",
       "MechConsole_Light_Ordnance",
+      "MechConsole_Light_Core",
       "MechConsole_Light_Boost",
       "MechConsole_Light_Eject",
       "MechConsole_Medium_Fire",
       "MechConsole_Medium_Ordnance",
+      "MechConsole_Medium_Core",
       "MechConsole_Medium_Boost",
       "MechConsole_Medium_Eject",
       "MechConsole_Heavy_Fire",
       "MechConsole_Heavy_Ordnance",
+      "MechConsole_Heavy_Core",
       "MechConsole_Heavy_Boost",
       "MechConsole_Heavy_Eject",
+      "Weakpoint_Reactor_1",
+      "Weakpoint_Reactor_2",
+      "Weakpoint_Visor_1",
+      "Weakpoint_Visor_2",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
@@ -408,6 +425,107 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(slam.ordnanceId, "seismic_slam");
     assert.ok(slam.hits >= 4);
     assert.ok(p1.coreMeter <= 100);
+  });
+
+  it("manages Jaeger Hull/Shield pools, 5s shield regen, and weapon overheat lockout", () => {
+    const match = createInitialMatch("attrition", 0);
+
+    // Verify class Hull/Shield pools: STRIDER 750/350, VANGUARD 1100/450, COLOSSUS 1600/600
+    assert.equal(MECH_COMBAT_POOLS.light.maxHull, 750);
+    assert.equal(MECH_COMBAT_POOLS.light.maxShield, 350);
+    assert.equal(MECH_COMBAT_POOLS.medium.maxHull, 1100);
+    assert.equal(MECH_COMBAT_POOLS.medium.maxShield, 450);
+    assert.equal(MECH_COMBAT_POOLS.heavy.maxHull, 1600);
+    assert.equal(MECH_COMBAT_POOLS.heavy.maxShield, 600);
+
+    // Shields absorb first, overflow damages hull
+    const dmg1 = applyMechDamage(match, "medium", 550, 1000);
+    assert.equal(dmg1.shieldAbsorbed, 450);
+    assert.equal(dmg1.hullDamage, 100);
+    assert.equal(dmg1.shield, 0);
+    assert.equal(dmg1.hull, 1000);
+
+    // No shield regen before 5s out of combat
+    tickShieldRegen(match, 1000 + SHIELD_REGEN_DELAY_MS - 1, 1000);
+    assert.equal(match.mechVitals.medium.shield, 0);
+
+    // Recharges after 5s out of combat
+    tickShieldRegen(match, 1000 + SHIELD_REGEN_DELAY_MS, 1000);
+    assert.equal(match.mechVitals.medium.shield, 55);
+
+    // Weapon heat builds to overheat lockout at >= 100, cools to unlock
+    for (let i = 0; i < 6; i++) {
+      addWeaponHeat(match, "medium", 2000 + i * 100, 18);
+    }
+    assert.equal(match.mechVitals.medium.overheated, true);
+    assert.equal(addWeaponHeat(match, "medium", 3000).allowed, false);
+
+    tickWeaponHeat(match, 7000, 4000);
+    assert.equal(match.mechVitals.medium.overheated, false);
+    assert.equal(addWeaponHeat(match, "medium", 7500).allowed, true);
+  });
+
+  it("applies 1.75x Critical Weakpoint multiplier and +15% Core bonus on Reactor/Visor hits", () => {
+    const match = createInitialMatch("attrition", 0);
+    const p1 = ensurePlayer(match, "u1", "Mako", "militia");
+    startRound(match, "attrition", 1000);
+
+    const crit = applyWeakpointOrTargetHit(match, "u1", "Weakpoint_Reactor_1", 100, 2000);
+    assert.equal(crit.isCrit, true);
+    assert.equal(crit.targetId, "ArmoredMechDummy_1");
+    assert.equal(crit.finalDamage, Math.round(100 * WEAKPOINT_CRIT_MULTIPLIER));
+    assert.equal(crit.coreBonus, WEAKPOINT_CORE_BONUS);
+    assert.equal(match.rangeTelemetry.critsLanded, 1);
+    assert.ok(p1.coreMeter >= WEAKPOINT_CORE_BONUS);
+    assert.ok(match.killFeed[0].includes("[CRIT]"));
+
+    const visor = applyWeakpointOrTargetHit(match, "u1", "Weakpoint_Visor_2", 80, 2500);
+    assert.equal(visor.isCrit, true);
+    assert.equal(visor.targetId, "ArmoredMechDummy_2");
+    assert.equal(visor.finalDamage, 140);
+    assert.equal(match.rangeTelemetry.critsLanded, 2);
+  });
+
+  it("triggers 100% Reactor Core Ultimates (Sword Core, Salvo Core, Siege Core)", () => {
+    const match = createInitialMatch("attrition", 0);
+    const p1 = ensurePlayer(match, "u1", "Pentecost", "militia");
+    startRound(match, "attrition", 1000);
+
+    // Blocked below 100% Core
+    p1.coreMeter = 99;
+    assert.equal(activateReactorCore(match, "light", "u1", 2000).activated, false);
+
+    // STRIDER: SWORD CORE (5 waves + instant 3/3 dash refill)
+    consumeDashCharge(match, "light", 2000);
+    consumeDashCharge(match, "light", 2100);
+    assert.equal(match.mechDash.light.charges, 1);
+    p1.coreMeter = 100;
+    const sword = activateReactorCore(match, "light", "u1", 2500);
+    assert.equal(sword.activated, true);
+    assert.equal(sword.coreName, "SWORD CORE");
+    assert.equal(sword.waves, 5);
+    assert.equal(sword.dashesRefilled, true);
+    assert.equal(match.mechDash.light.charges, 3);
+    assert.equal(p1.coreMeter, 0);
+
+    // VANGUARD: SALVO CORE (12-missile barrage)
+    resetRangeTargets(match);
+    p1.coreMeter = 100;
+    const salvo = activateReactorCore(match, "medium", "u1", 3000);
+    assert.equal(salvo.activated, true);
+    assert.equal(salvo.coreName, "SALVO CORE");
+    assert.equal(salvo.waves, 12);
+    assert.equal(salvo.hits, 12);
+
+    // COLOSSUS: SIEGE CORE (+400 overshield + shockwave)
+    resetRangeTargets(match);
+    p1.coreMeter = 100;
+    const siege = activateReactorCore(match, "heavy", "u1", 3500);
+    assert.equal(siege.activated, true);
+    assert.equal(siege.coreName, "SIEGE CORE");
+    assert.equal(siege.overshieldGranted, 400);
+    assert.equal(match.mechVitals.heavy.overshield, 400);
+    assert.ok(siege.totalDamage > 0);
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {
