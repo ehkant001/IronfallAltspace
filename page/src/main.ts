@@ -16,6 +16,7 @@ import {
   applyBossDamage,
   applyBossPartDamage,
   applyCombatHit,
+  applyEnemyAttack,
   applyLoadoutPreset,
   applyMeleeClash,
   applyOrdnanceStrike,
@@ -23,6 +24,7 @@ import {
   BRAND_SPECS,
   type BrandId,
   callTitanfall,
+  canEnemyAttackPlayer,
   type ComfortSettings,
   completeGauntlet,
   computeEarnedMedals,
@@ -34,6 +36,7 @@ import {
   createInitialConvoy,
   createInitialDrones,
   createInitialDuel,
+  createInitialEnemyRuntimes,
   createInitialFuelCells,
   createInitialHardpoints,
   createInitialMatch,
@@ -53,17 +56,24 @@ import {
   deployPilotGadget,
   type DriftRole,
   ejectFromTitan,
+  ENEMY_ANIMATION_TICK_MS,
+  type EnemyPose,
   ensurePlayer,
+  enterSetupLobby,
+  type EulerDeg,
   type GameMode,
   type GauntletGate,
   getDriftDamageMultiplier,
+  getSetupSanctuaryStatus,
   handleGauntletGate,
   type HardpointId,
+  isInSetupSanctuaryZone,
   isValidBrandId,
   isWeakpointHit,
   joinNeuralDrift,
   leaveNeuralDrift,
   type LoadoutPresetId,
+  markEnemyHitStagger,
   type MasteryCamo,
   MECH_CONSOLE_SPECS,
   MECH_SPECS,
@@ -89,9 +99,11 @@ import {
   selectVoiceCue,
   setBrand,
   setWeatherPreset,
+  SETUP_SANCTUARY_GRACE_MS,
   startBreachWave,
   startRound,
   stealPowerBattery,
+  stepEnemyAnimations,
   swapJaegerModule,
   TITAN_SPECS,
   type Team,
@@ -110,9 +122,10 @@ import {
   triggerNuclearEject,
   triggerPilotGrapple,
   updateComfortSettings,
+  type Vec3,
   type WeatherPreset,
 } from "./rules.ts";
-import { SCENE_IDS } from "./sceneIds.ts";
+import { ENEMY_RIG_IDS, type EnemyRigId, getEnemyPivotIds, SCENE_IDS } from "./sceneIds.ts";
 import { type ArenaBoards, createArenaBoards } from "./ui.ts";
 
 const STATE_PATH = "ironfall.match";
@@ -121,6 +134,9 @@ const TITANS: TitanClass[] = ["striker", "vanguard", "heavy"];
 const TRACER_DURATION_MS = 250;
 const BLAST_DURATION_MS = 600;
 const DRONE_TICK_MS = 500;
+const SPAWN_PLAZA_POS: Vec3 = { x: 0, y: 1.2, z: -84 };
+const TRANSFORM_POS_EPSILON = 0.02;
+const TRANSFORM_ROT_EPSILON_DEG = 0.6;
 
 let match: MatchState = createInitialMatch("attrition", Date.now());
 let work: Promise<void> = Promise.resolve();
@@ -230,6 +246,9 @@ function hydrateMatch(raw: unknown): MatchState | null {
   if (!parsed.roundPhase) {
     parsed.roundPhase = parsed.phase === "playing" ? "active" : parsed.phase === "ended" ? "postmatch" : "lobby";
   }
+  if (typeof parsed.deployGraceUntilMs !== "number" || !Number.isFinite(parsed.deployGraceUntilMs)) {
+    parsed.deployGraceUntilMs = 0;
+  }
   if (!isValidBrandId(parsed.activeBrand)) {
     parsed.activeBrand = "valkyrie";
   }
@@ -241,6 +260,134 @@ function hydrateMatch(raw: unknown): MatchState | null {
   }
   return parsed;
 }
+
+// Unity Quaternion.Euler applies yaw (Y), pitch (X), then roll (Z) in left-handed coordinates.
+function eulerDegToQuaternion(rot: EulerDeg): BS.Quaternion {
+  const degToRad = Math.PI / 180;
+  const halfX = (rot.x * degToRad) * 0.5;
+  const halfY = (rot.y * degToRad) * 0.5;
+  const halfZ = (rot.z * degToRad) * 0.5;
+  const cx = Math.cos(halfX);
+  const sx = Math.sin(halfX);
+  const cy = Math.cos(halfY);
+  const sy = Math.sin(halfY);
+  const cz = Math.cos(halfZ);
+  const sz = Math.sin(halfZ);
+  return new BS.Quaternion(
+    cy * sx * cz + sy * cx * sz,
+    sy * cx * cz - cy * sx * sz,
+    cy * cx * sz - sy * sx * cz,
+    cy * cx * cz + sy * sx * sz,
+  );
+}
+
+interface PivotCacheEntry {
+  obj: BS.GameObject;
+  lastPos: Vec3 | null;
+  lastRot: EulerDeg | null;
+}
+
+interface EnemyRigBinding {
+  id: EnemyRigId;
+  root: PivotCacheEntry | null;
+  torso: PivotCacheEntry | null;
+  turret: PivotCacheEntry | null;
+  armL: PivotCacheEntry | null;
+  armR: PivotCacheEntry | null;
+  legL: PivotCacheEntry | null;
+  legR: PivotCacheEntry | null;
+  torsoBaseY: number;
+  lastVisible: boolean | null;
+}
+
+function posChanged(prev: Vec3 | null, next: Vec3): boolean {
+  if (!prev) return true;
+  return (
+    Math.abs(prev.x - next.x) >= TRANSFORM_POS_EPSILON ||
+    Math.abs(prev.y - next.y) >= TRANSFORM_POS_EPSILON ||
+    Math.abs(prev.z - next.z) >= TRANSFORM_POS_EPSILON
+  );
+}
+
+function rotChanged(prev: EulerDeg | null, next: EulerDeg): boolean {
+  if (!prev) return true;
+  return (
+    Math.abs(prev.x - next.x) >= TRANSFORM_ROT_EPSILON_DEG ||
+    Math.abs(prev.y - next.y) >= TRANSFORM_ROT_EPSILON_DEG ||
+    Math.abs(prev.z - next.z) >= TRANSFORM_ROT_EPSILON_DEG
+  );
+}
+
+function pushLocalRot(entry: PivotCacheEntry | null, next: EulerDeg, out: Promise<unknown>[]): void {
+  if (!entry || !rotChanged(entry.lastRot, next)) return;
+  entry.lastRot = { x: next.x, y: next.y, z: next.z };
+  out.push(entry.obj.SetLocalRotation(eulerDegToQuaternion(next)).catch(() => undefined));
+}
+
+function pushLocalPos(entry: PivotCacheEntry | null, next: Vec3, out: Promise<unknown>[]): void {
+  if (!entry || !posChanged(entry.lastPos, next)) return;
+  entry.lastPos = { x: next.x, y: next.y, z: next.z };
+  out.push(entry.obj.SetLocalPosition(new BS.Vector3(next.x, next.y, next.z)).catch(() => undefined));
+}
+
+function applyEnemyPoseToRig(rig: EnemyRigBinding, pose: EnemyPose, out: Promise<unknown>[]): void {
+  if (rig.root && rig.lastVisible !== pose.visible) {
+    rig.lastVisible = pose.visible;
+    out.push(
+      rig.root.obj.SetActive(pose.visible).catch(() => {
+        rig.lastVisible = null;
+      }),
+    );
+  }
+  if (!pose.visible) return;
+
+  if (rig.root) {
+    if (posChanged(rig.root.lastPos, pose.position)) {
+      rig.root.lastPos = { ...pose.position };
+      out.push(
+        rig.root.obj
+          .SetPosition(new BS.Vector3(pose.position.x, pose.position.y, pose.position.z))
+          .catch(() => undefined),
+      );
+    }
+    if (rotChanged(rig.root.lastRot, pose.rootRotationDeg)) {
+      rig.root.lastRot = { ...pose.rootRotationDeg };
+      out.push(
+        rig.root.obj
+          .SetRotation(eulerDegToQuaternion(pose.rootRotationDeg))
+          .catch(() => undefined),
+      );
+    }
+  }
+
+  pushLocalPos(rig.torso, { x: 0, y: rig.torsoBaseY + pose.torsoOffsetY, z: 0 }, out);
+  pushLocalRot(rig.torso, pose.torsoRotationDeg, out);
+  pushLocalRot(rig.turret, pose.turretRotationDeg, out);
+  pushLocalRot(rig.armL, pose.armLRotationDeg, out);
+  pushLocalRot(rig.armR, pose.armRRotationDeg, out);
+  pushLocalRot(rig.legL, pose.legLRotationDeg, out);
+  pushLocalRot(rig.legR, pose.legRRotationDeg, out);
+}
+
+function readLivePlayerPosition(scene: BS.Scene, fallback: Vec3): Vec3 {
+  const userObj = scene.localUser as unknown as { position?: Partial<Vec3> } | undefined;
+  const pos = userObj?.position;
+  if (
+    pos &&
+    Number.isFinite(Number(pos.x)) &&
+    Number.isFinite(Number(pos.y)) &&
+    Number.isFinite(Number(pos.z))
+  ) {
+    return { x: Number(pos.x), y: Number(pos.y), z: Number(pos.z) };
+  }
+  return fallback;
+}
+
+const HARDPOINT_COORDS: Record<HardpointId, Vec3> = {
+  Hardpoint_Alpha: { x: -18, y: 1.2, z: -26 },
+  Hardpoint_Bravo: { x: 12, y: 1.2, z: 0 },
+  Hardpoint_Charlie: { x: -18, y: 1.2, z: 26 },
+};
 
 async function bootWorld(): Promise<void> {
   if (typeof BS === "undefined" || !BS?.Scene) {
@@ -268,14 +415,56 @@ async function bootWorld(): Promise<void> {
   ensurePlayer(match, meUid, meName);
 
   const allTargetIds = [...SCENE_IDS.targetDrones, ...SCENE_IDS.rangeTargets];
+  const staticRangeTargetIds = new Set<string>(["RangeTarget_25m", "RangeTarget_50m", "RangeTarget_75m"]);
+
+  async function findPivotEntry(name: string | undefined): Promise<PivotCacheEntry | null> {
+    if (!name) return null;
+    const obj = await scene.Find(name).catch(() => null);
+    if (!obj) return null;
+    return { obj, lastPos: null, lastRot: null };
+  }
 
   // Initialize pooled VFX objects (scene keeps them active at load to register BS Object Id)
-  const [tracerObjects, blastObjects, targetEntries, fuelEntries] = await Promise.all([
-    findPoolObjects(scene, SCENE_IDS.tracerPool),
-    findPoolObjects(scene, SCENE_IDS.blastPool),
-    Promise.all(allTargetIds.map(async (id) => [id, await scene.Find(id)] as const)),
-    Promise.all(SCENE_IDS.fuelCells.map(async (id) => [id, await scene.Find(id)] as const)),
-  ]);
+  const [tracerObjects, blastObjects, targetEntries, fuelEntries, rigList, sanctuaryObj] =
+    await Promise.all([
+      findPoolObjects(scene, SCENE_IDS.tracerPool),
+      findPoolObjects(scene, SCENE_IDS.blastPool),
+      Promise.all(allTargetIds.map(async (id) => [id, await scene.Find(id)] as const)),
+      Promise.all(SCENE_IDS.fuelCells.map(async (id) => [id, await scene.Find(id)] as const)),
+      Promise.all(
+        ENEMY_RIG_IDS.map(async (enemyId): Promise<EnemyRigBinding> => {
+          const pivots = getEnemyPivotIds(enemyId);
+          const [root, torso, turret, armL, armR, legL, legR] = await Promise.all([
+            findPivotEntry(pivots.root),
+            findPivotEntry(pivots.torso),
+            findPivotEntry(pivots.turret),
+            findPivotEntry(pivots.armL),
+            findPivotEntry(pivots.armR),
+            findPivotEntry(pivots.legL),
+            findPivotEntry(pivots.legR),
+          ]);
+          const torsoBaseY =
+            enemyId === SCENE_IDS.bossSiegeUnit
+              ? 40.0 * 0.48
+              : enemyId.startsWith("ArmoredMechDummy_")
+                ? 22.0 * 0.44
+                : 0;
+          return {
+            id: enemyId,
+            root,
+            torso,
+            turret,
+            armL,
+            armR,
+            legL,
+            legR,
+            torsoBaseY,
+            lastVisible: null,
+          };
+        }),
+      ),
+      scene.Find(SCENE_IDS.setupSanctuaryZone).catch(() => null),
+    ]);
 
   const tracers: EffectPool = effectPool(tracerObjects, TRACER_DURATION_MS);
   const blasts: EffectPool = effectPool(blastObjects, BLAST_DURATION_MS);
@@ -287,17 +476,71 @@ async function bootWorld(): Promise<void> {
   for (const [id, obj] of fuelEntries) {
     if (obj) fuelObjects.set(id, obj);
   }
-  const targetActiveMemo = new Map<string, boolean>();
+  const enemyRigs = new Map<EnemyRigId, EnemyRigBinding>();
+  for (const rig of rigList) {
+    enemyRigs.set(rig.id, rig);
+  }
+  const enemyRuntimes = createInitialEnemyRuntimes();
+  let lastEnemyPoses: EnemyPose[] = [];
+  let localPlayerPos: Vec3 = { ...SPAWN_PLAZA_POS };
+  let lastSanctuarySignature = "";
 
+  const targetActiveMemo = new Map<string, boolean>();
   let boards: ArenaBoards | null = null;
+
+  function getCurrentPlayerPos(): Vec3 {
+    const live = readLivePlayerPosition(scene, localPlayerPos);
+    localPlayerPos = live;
+    return live;
+  }
+
+  function updateLocalPlayerPos(pos: Partial<Vec3>): void {
+    const nextX = Number(pos.x);
+    const nextY = Number(pos.y);
+    const nextZ = Number(pos.z);
+    if (Number.isFinite(nextX) && Number.isFinite(nextY) && Number.isFinite(nextZ)) {
+      localPlayerPos = { x: nextX, y: nextY, z: nextZ };
+    }
+  }
+
+  scene.On("player-teleported", (ev) => {
+    if (ev.detail?.position) {
+      updateLocalPlayerPos(ev.detail.position);
+    }
+  });
+
+  if (sanctuaryObj) {
+    sanctuaryObj.On("trigger-enter", (ev) => {
+      if (ev.detail?.user && !ev.detail.user.isLocal) return;
+      if (!isInSetupSanctuaryZone(localPlayerPos)) {
+        localPlayerPos = { x: 0, y: 1.2, z: -62 };
+      }
+      queueSceneWork(() => {
+        boards?.update(match, match.players[meUid], Date.now(), getCurrentPlayerPos());
+      });
+    });
+    sanctuaryObj.On("trigger-exit", (ev) => {
+      if (ev.detail?.user && !ev.detail.user.isLocal) return;
+      if (isInSetupSanctuaryZone(localPlayerPos)) {
+        localPlayerPos = { x: 0, y: 1.2, z: -20 };
+      }
+      queueSceneWork(() => {
+        boards?.update(match, match.players[meUid], Date.now(), getCurrentPlayerPos());
+      });
+    });
+  }
 
   async function syncSceneVisuals(): Promise<void> {
     const p = match.players[meUid];
-    boards?.update(match, p, Date.now());
+    const now = Date.now();
+    const pos = getCurrentPlayerPos();
+    boards?.update(match, p, now, pos);
 
-    // Sync target drones & proving-ground range targets active state only when changed
+    // Non-animated range targets update active state here; animated enemies are controlled by the 20 Hz loop
+    // so death collapse animations remain visible before hiding.
     const targetUpdates: Promise<void>[] = [];
     for (const [id, obj] of targetObjects.entries()) {
+      if (!staticRangeTargetIds.has(id)) continue;
       const alive = match.drones[id]?.alive ?? true;
       if (targetActiveMemo.get(id) !== alive) {
         targetActiveMemo.set(id, alive);
@@ -395,11 +638,15 @@ async function bootWorld(): Promise<void> {
       void api.triggerJaegerDrop(weight);
     },
     onStartMatch: () => {
+      const now = Date.now();
       if (match.roundPhase === "postmatch") {
-        rematchRound(match, Date.now());
+        rematchRound(match, now);
       } else {
-        startRound(match, match.mode, Date.now());
+        startRound(match, match.mode, now);
       }
+      void scene
+        .ShowToast?.(`DEPLOY GRACE SHIELD ACTIVE (${Math.round(SETUP_SANCTUARY_GRACE_MS / 1000)}s)`)
+        .catch(() => undefined);
       void persistMatch();
     },
     onTitanAction: () => {
@@ -419,7 +666,7 @@ async function bootWorld(): Promise<void> {
   });
 
   // Periodic tick for target respawns, dash recharge, shield regen, weapon cooling, hardpoints, and scoreboard
-  setInterval(() => {
+  const ruleTickTimer = setInterval(() => {
     const now = Date.now();
     tickDashRecharge(match, now);
     tickShieldRegen(match, now, DRONE_TICK_MS);
@@ -441,17 +688,93 @@ async function bootWorld(): Promise<void> {
 
     const respawned = tickDroneRespawns(match, now);
     const fuelRespawned = tickFuelCellRespawns(match, now);
+    const pos = getCurrentPlayerPos();
     if (respawned.length > 0 || fuelRespawned.length > 0 || hardpointChanged) {
       void persistMatch();
     } else if (match.phase === "playing") {
       queueSceneWork(() => {
-        boards?.update(match, match.players[meUid], now);
+        boards?.update(match, match.players[meUid], now, pos);
       });
     }
   }, DRONE_TICK_MS);
 
+  // Quest-safe 20 Hz animation tick driving TargetDrone_1..6, ArmoredMechDummy_1..2, and Boss_SiegeUnit
+  let animBusy = false;
+  let lastAnimMs = Date.now();
+  const enemyAnimTimer = setInterval(() => {
+    if (animBusy) return;
+    animBusy = true;
+    const now = Date.now();
+    const dtSec = Math.max(0.001, Math.min(0.25, (now - lastAnimMs) / 1000));
+    lastAnimMs = now;
+
+    const pos = getCurrentPlayerPos();
+    const sanctuary = getSetupSanctuaryStatus(match, pos, now);
+    const sig = `${sanctuary.protected}:${sanctuary.reason}:${Math.ceil(sanctuary.graceRemainingMs / 1000)}`;
+    if (sig !== lastSanctuarySignature) {
+      lastSanctuarySignature = sig;
+      queueSceneWork(() => {
+        boards?.update(match, match.players[meUid], now, pos);
+      });
+    }
+
+    const poses = stepEnemyAnimations(match, enemyRuntimes, pos, now, dtSec);
+    lastEnemyPoses = poses;
+    const bridgeOps: Promise<unknown>[] = [];
+    let playerDamaged = false;
+
+    for (const pose of poses) {
+      const rig = enemyRigs.get(pose.id);
+      if (rig) {
+        applyEnemyPoseToRig(rig, pose, bridgeOps);
+      }
+      // Hard gate: zero enemy attacks or damage while player is protected in setup sanctuary or grace shield
+      if (pose.isAttackFrame && canEnemyAttackPlayer(match, pos, now)) {
+        const atk = applyEnemyAttack(match, pose.id, meUid, pose.attackDamage, pos, now);
+        if (atk.attacked && !atk.blockedBySanctuary) {
+          playerDamaged = true;
+          blasts.burstAt({ x: pos.x, y: pos.y + 1.2, z: pos.z + 1.5 });
+          void scene.ShowToast?.(`[UNDER FIRE] ${pose.id} (-${atk.damageApplied})`).catch(() => undefined);
+        }
+      }
+    }
+
+    if (playerDamaged) {
+      void persistMatch();
+    }
+
+    if (bridgeOps.length === 0) {
+      animBusy = false;
+      return;
+    }
+    Promise.all(bridgeOps)
+      .catch(() => undefined)
+      .finally(() => {
+        animBusy = false;
+      });
+  }, ENEMY_ANIMATION_TICK_MS);
+
   const api = {
     getState: () => match,
+    getSanctuaryStatus: (pos?: Partial<Vec3>) =>
+      getSetupSanctuaryStatus(match, pos ?? getCurrentPlayerPos(), Date.now()),
+    getEnemyPoses: () => lastEnemyPoses,
+    setPlayerPosition: (pos: Vec3) => {
+      updateLocalPlayerPos(pos);
+      queueSceneWork(() => {
+        boards?.update(match, match.players[meUid], Date.now(), localPlayerPos);
+      });
+      return localPlayerPos;
+    },
+    enterSetup: async () => {
+      enterSetupLobby(match);
+      await persistMatch();
+      return getSetupSanctuaryStatus(match, getCurrentPlayerPos(), Date.now());
+    },
+    dispose: () => {
+      clearInterval(ruleTickTimer);
+      clearInterval(enemyAnimTimer);
+    },
     setBrand: async (brandId: BrandId) => {
       if (!isValidBrandId(brandId)) return null;
       const spec = setBrand(match, brandId);
@@ -507,7 +830,15 @@ async function bootWorld(): Promise<void> {
       return ok;
     },
     reportHit: async (victimUid: string, damage: number, isAntiTitan: boolean) => {
-      const res = applyCombatHit(match, meUid, victimUid, damage, isAntiTitan);
+      const res = applyCombatHit(
+        match,
+        meUid,
+        victimUid,
+        damage,
+        isAntiTitan,
+        Date.now(),
+        getCurrentPlayerPos(),
+      );
       await persistMatch();
       return res;
     },
@@ -524,9 +855,11 @@ async function bootWorld(): Promise<void> {
     teleportSpectator: async () => {
       onSpectatorBalcony = !onSpectatorBalcony;
       if (onSpectatorBalcony) {
+        updateLocalPlayerPos({ x: 0, y: 22.8, z: -94 });
         await scene.TeleportTo?.(new BS.Vector3(0, 22.8, -94), 0, true).catch(() => undefined);
         await scene.ShowToast?.("SHATTERDOME SPECTATOR BALCONY (22.5m)").catch(() => undefined);
       } else {
+        updateLocalPlayerPos(SPAWN_PLAZA_POS);
         await scene.TeleportTo?.(new BS.Vector3(0, 1.2, -84), 0, true).catch(() => undefined);
         await scene.ShowToast?.("RETURNED TO SPAWN PLAZA").catch(() => undefined);
       }
@@ -534,8 +867,10 @@ async function bootWorld(): Promise<void> {
     },
     applyMeleeClash: async (weight: MechWeightKey, targetId?: string) => {
       const target = targetId ?? selectNextLiveRangeTarget(match) ?? "";
-      const res = applyMeleeClash(match, weight, target, meUid, Date.now());
+      const now = Date.now();
+      const res = applyMeleeClash(match, weight, target, meUid, now);
       if (res.hit) {
+        markEnemyHitStagger(enemyRuntimes, target, now);
         blasts.burstAt({ x: 16, y: 5, z: 0 });
         await persistMatch();
       }
@@ -548,6 +883,7 @@ async function bootWorld(): Promise<void> {
         blasts.burstAt({ x: Math.cos(angle) * 16, y: 4, z: Math.sin(angle) * 16 });
       }
       await persistMatch();
+      updateLocalPlayerPos({ x: -16, y: 18.0, z: -10 });
       await scene.TeleportTo?.(new BS.Vector3(-16, 18.0, -10), 90, true).catch(() => undefined);
       await scene
         .ShowToast?.(`[NUCLEAR EJECT DETONATED!] ${res.callsign} (${res.totalDamage} DMG)`)
@@ -587,6 +923,7 @@ async function bootWorld(): Promise<void> {
       await scene
         .SendToVisualScripting?.(`MechConsole_${capWeight}_Eject`, { weight, nuclear: res.nuclear })
         .catch(() => undefined);
+      updateLocalPlayerPos({ x: -16, y: res.nuclear ? 18.0 : 1.2, z: -10 });
       await scene
         .TeleportTo?.(new BS.Vector3(-16, res.nuclear ? 18.0 : 1.2, -10), 90, true)
         .catch(() => undefined);
@@ -605,6 +942,7 @@ async function bootWorld(): Promise<void> {
     },
     triggerPilotGrapple: async (nodeId: string) => {
       const res = triggerPilotGrapple(match, meUid, nodeId);
+      updateLocalPlayerPos(res.targetPos);
       await scene
         .TeleportTo?.(
           new BS.Vector3(res.targetPos.x, res.targetPos.y, res.targetPos.z),
@@ -617,7 +955,9 @@ async function bootWorld(): Promise<void> {
       return res;
     },
     stealPowerBattery: async (targetId: string) => {
-      const res = stealPowerBattery(match, meUid, targetId, Date.now());
+      const now = Date.now();
+      const res = stealPowerBattery(match, meUid, targetId, now);
+      markEnemyHitStagger(enemyRuntimes, targetId, now);
       blasts.burstAt({ x: 40, y: 12, z: 0 });
       await persistMatch();
       await scene.ShowToast?.(`[BATTERY RIPPED!] 400 DMG — DELIVER TO FRIENDLY JAEGER`).catch(() => undefined);
@@ -661,6 +1001,7 @@ async function bootWorld(): Promise<void> {
     },
     traversePilotTunnel: async (entryId: string) => {
       const res = traversePilotTunnel(match, meUid, entryId);
+      updateLocalPlayerPos(res.destPos);
       await scene
         .TeleportTo?.(new BS.Vector3(res.destPos.x, res.destPos.y, res.destPos.z), 90, true)
         .catch(() => undefined);
@@ -747,6 +1088,9 @@ async function bootWorld(): Promise<void> {
                 : payload.hitName === SCENE_IDS.weakpointBossCore
                   ? applyBossPartDamage(match, "core", payload.damage, meUid, now)
                   : applyBossDamage(match, payload.damage, false, meUid, now);
+        if (bossRes.hit) {
+          markEnemyHitStagger(enemyRuntimes, SCENE_IDS.bossSiegeUnit, now);
+        }
         if (bossRes.isCrit || bossRes.defeated) {
           blasts.burstAt(payload.point);
         }
@@ -763,6 +1107,9 @@ async function bootWorld(): Promise<void> {
           now,
           payload.weaponKind,
         );
+        if (outcome.result.hit) {
+          markEnemyHitStagger(enemyRuntimes, payload.hitName, now);
+        }
         recordRangeShot(
           match,
           outcome.result.hit,
@@ -790,6 +1137,8 @@ async function bootWorld(): Promise<void> {
           payload.hitName,
           payload.damage,
           payload.isAntiTitan,
+          now,
+          getCurrentPlayerPos(),
         );
         recordRangeShot(match, true, payload.damage, res.killed, now);
         if (res.killed || res.doomedTriggered) {
@@ -832,8 +1181,12 @@ async function bootWorld(): Promise<void> {
       return { padId, launched: true };
     },
     onHardpointEvent: async (hpId: HardpointId, eventKind: "enter" | "exit") => {
-      if (eventKind === "enter") activeHardpoints.add(hpId);
-      else activeHardpoints.delete(hpId);
+      if (eventKind === "enter") {
+        activeHardpoints.add(hpId);
+        updateLocalPlayerPos(HARDPOINT_COORDS[hpId]);
+      } else {
+        activeHardpoints.delete(hpId);
+      }
       return { hpId, eventKind, activeCount: activeHardpoints.size };
     },
     rematch: async () => {
@@ -926,6 +1279,10 @@ async function bootWorld(): Promise<void> {
           return { action, weight, core: coreRes };
         }
 
+        for (const targetId of coreRes.hitTargetIds) {
+          markEnemyHitStagger(enemyRuntimes, targetId, now);
+        }
+
         // Spawn multi-wave pooled tracer & blast storms
         const waveCount = Math.min(coreRes.waves, 12);
         for (let i = 0; i < waveCount; i++) {
@@ -960,6 +1317,10 @@ async function bootWorld(): Promise<void> {
             .ShowToast?.(`${mechSpec.ordnanceSpec.label.toUpperCase()} RECHARGING (${waitSec}s)`)
             .catch(() => undefined);
           return { action, weight, strike };
+        }
+
+        for (const targetId of strike.hitTargetIds) {
+          markEnemyHitStagger(enemyRuntimes, targetId, now);
         }
 
         // Spawn pooled multi-tracer / radial shockwave bursts
@@ -1027,6 +1388,7 @@ async function bootWorld(): Promise<void> {
       await scene
         .SendToVisualScripting?.(`MechConsole_${capWeight}_Eject`, { weight })
         .catch(() => undefined);
+      updateLocalPlayerPos({ x: -16, y: 1.2, z: -10 });
       await scene.TeleportTo?.(new BS.Vector3(-16, 1.2, -10), 90, true).catch(() => undefined);
       await scene.ShowToast?.("EJECTED TO PROVING GROUNDS DECK").catch(() => undefined);
       return { action, weight, ejected: true };
@@ -1060,10 +1422,20 @@ async function bootWorld(): Promise<void> {
           SCENE_IDS.targetDrones.length + SCENE_IDS.rangeTargets.length,
       );
 
+      await api.enterSetup();
+      const lobbyAttack = applyEnemyAttack(match, "ArmoredMechDummy_1", meUid, 25, { x: 0, y: 1.2, z: 0 }, Date.now());
+      check("setup-sanctuary-blocks-lobby", lobbyAttack.blockedBySanctuary && lobbyAttack.damageApplied === 0);
+
       const brand = await api.setBrand("apex");
       check("brand-switch", brand?.id === "apex" && match.activeBrand === "apex");
 
       await api.startMatch("attrition");
+      const graceAttack = applyEnemyAttack(match, "ArmoredMechDummy_1", meUid, 25, { x: 0, y: 1.2, z: 0 }, Date.now());
+      check("setup-sanctuary-grace-timer", graceAttack.blockedBySanctuary && graceAttack.reason === "deploy_grace");
+
+      const poses = stepEnemyAnimations(match, enemyRuntimes, { x: 0, y: 1.2, z: 0 }, Date.now(), 0.05);
+      check("enemy-rigs-animated", poses.length === ENEMY_RIG_IDS.length && poses.every((pose) => !pose.isAttackFrame));
+
       const shot1 = await api.onShot("launcher", "TargetDrone_1", 100, 200, 300, true);
       check("drone-shot-destroys", Boolean(shot1 && shot1.kind === "drone" && shot1.result?.destroyed));
       check("range-telemetry-updated", match.rangeTelemetry.shotsFired >= 1 && match.rangeTelemetry.hitsLanded >= 1);

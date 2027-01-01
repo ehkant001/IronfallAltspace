@@ -119,6 +119,18 @@ namespace IronfallAltspace.Editor
             BuildGroundedConsoleBoard(arrival.transform, "Board_Scoreboard", new Vector3(14f, 0f, -76f), Quaternion.Euler(0f, -32f, 0f), new Vector3(4.6f, 2.5f, 0.16f), matHull, matSteel, matAmberGlow);
             BuildOverheadSign(arrival.transform, "Sign_Telemetry", new Vector3(14f, 4.8f, -76f), Quaternion.Euler(0f, -32f, 0f), "SHATTERDOME WAR TELEMETRY", 7.8f, matHull, matAmberGlow);
 
+            // Setup Sanctuary safe-zone trigger volume (|x| <= 18 && z <= -34) and perimeter threshold line
+            var sanctuaryZone = new GameObject("SetupSanctuary_Zone");
+            sanctuaryZone.transform.SetParent(arrival.transform, false);
+            sanctuaryZone.transform.localPosition = new Vector3(0f, 5f, -62f);
+            sanctuaryZone.isStatic = false;
+            sanctuaryZone.AddComponent<BSObjectId>();
+            var sanctuaryCol = sanctuaryZone.AddComponent<BoxCollider>();
+            sanctuaryCol.isTrigger = true;
+            sanctuaryCol.size = new Vector3(36f, 12f, 56f);
+            MakeBox(arrival.transform, "SanctuaryThresholdLine", new Vector3(0f, 0.10f, -34f), new Vector3(36f, 0.05f, 0.45f), matCyanGlow, false);
+            BuildOverheadSign(arrival.transform, "Sign_SetupSanctuary", new Vector3(0f, 5.4f, -34f), Quaternion.Euler(0f, 180f, 0f), "SETUP SANCTUARY ACTIVE -- CONFIGURE LOADOUT & CLICK START ROUND", 16.0f, matHull, matCyanGlow, 1.35f, 3.8f);
+
             // Secondary Weapon Rack on North-East Range Flank
             BuildWeaponRack(arrival.transform, "Rack_Apex", new Vector3(24f, 0f, 74f), Quaternion.Euler(0f, 180f, 0f), matSteel, matWeapon, matOrangeGlow, matAmberGlow, weaponGraph, carbineClip, launcherClip);
 
@@ -408,6 +420,7 @@ namespace IronfallAltspace.Editor
 
             Selection.activeObject = null;
 
+            AltspaceLowPolyPurge.PurgeActiveScene(out _);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
@@ -1425,14 +1438,16 @@ namespace IronfallAltspace.Editor
                 go.transform.SetParent(dronesRoot.transform, false);
                 go.transform.localPosition = positions[i];
                 go.transform.localScale = Vector3.one * 2.5f;
+                go.isStatic = false;
                 go.AddComponent<BSObjectId>();
 
                 var col = go.AddComponent<SphereCollider>();
                 col.radius = 1.0f;
                 col.isTrigger = false;
 
-                var mf = go.AddComponent<MeshFilter>();
-                var mr = go.AddComponent<MeshRenderer>();
+                var torso = CreateDronePivot(go.transform, $"TargetDrone_{i + 1}_Torso", Vector3.zero);
+                var mf = torso.AddComponent<MeshFilter>();
+                var mr = torso.AddComponent<MeshRenderer>();
                 if (droneMesh != null) mf.sharedMesh = droneMesh;
                 else
                 {
@@ -1442,9 +1457,37 @@ namespace IronfallAltspace.Editor
                 }
                 mr.sharedMaterial = droneMat;
 
-                var ring = MakeBox(go.transform, "CoreBeacon", Vector3.zero, new Vector3(0.55f, 0.55f, 0.55f), glowMat, false);
+                var turret = CreateDronePivot(torso.transform, $"TargetDrone_{i + 1}_Turret", new Vector3(0f, -0.06f, 0.22f));
+                var ring = MakeBox(turret.transform, "CoreBeacon", Vector3.zero, new Vector3(0.42f, 0.42f, 0.42f), glowMat, false);
                 ring.isStatic = false;
+                var barrelL = MakeBox(turret.transform, "TurretBarrelL", new Vector3(-0.18f, -0.04f, 0.22f), new Vector3(0.06f, 0.06f, 0.34f), droneMat, false);
+                barrelL.isStatic = false;
+                var barrelR = MakeBox(turret.transform, "TurretBarrelR", new Vector3(0.18f, -0.04f, 0.22f), new Vector3(0.06f, 0.06f, 0.34f), droneMat, false);
+                barrelR.isStatic = false;
+
+                var armL = CreateDronePivot(torso.transform, $"TargetDrone_{i + 1}_ArmL", new Vector3(-0.38f, 0.04f, -0.04f));
+                var podL = MakeBox(armL.transform, "ThrusterNacelleL", new Vector3(-0.10f, 0f, -0.04f), new Vector3(0.16f, 0.12f, 0.38f), droneMat, false);
+                podL.isStatic = false;
+                var finL = MakeBox(armL.transform, "WingTrimL", new Vector3(-0.18f, 0f, -0.10f), new Vector3(0.06f, 0.04f, 0.28f), glowMat, false);
+                finL.isStatic = false;
+
+                var armR = CreateDronePivot(torso.transform, $"TargetDrone_{i + 1}_ArmR", new Vector3(0.38f, 0.04f, -0.04f));
+                var podR = MakeBox(armR.transform, "ThrusterNacelleR", new Vector3(0.10f, 0f, -0.04f), new Vector3(0.16f, 0.12f, 0.38f), droneMat, false);
+                podR.isStatic = false;
+                var finR = MakeBox(armR.transform, "WingTrimR", new Vector3(0.18f, 0f, -0.10f), new Vector3(0.06f, 0.04f, 0.28f), glowMat, false);
+                finR.isStatic = false;
             }
+        }
+
+        private static GameObject CreateDronePivot(Transform parent, string name, Vector3 localPos)
+        {
+            var pivot = new GameObject(name);
+            pivot.transform.SetParent(parent, false);
+            pivot.transform.localPosition = localPos;
+            pivot.transform.localRotation = Quaternion.identity;
+            pivot.isStatic = false;
+            pivot.AddComponent<BSObjectId>();
+            return pivot;
         }
 
         private static void BuildEffectPools(Transform parent, Material tracerMat, Material blastMat)

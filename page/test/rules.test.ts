@@ -10,6 +10,7 @@ import {
   applyBossPartDamage,
   applyCombatHit,
   applyDroneHit,
+  applyEnemyAttack,
   applyLoadoutPreset,
   applyMechDamage,
   applyMeleeClash,
@@ -20,11 +21,13 @@ import {
   BRAND_ORDER,
   BRAND_SPECS,
   callTitanfall,
+  canEnemyAttackPlayer,
   completeGauntlet,
   computeEarnedMedals,
   computePilotRank,
   computeUnlockedCamos,
   consumeDashCharge,
+  createInitialEnemyRuntimes,
   createInitialMatch,
   cycleBrand,
   cycleComfortSettings,
@@ -37,15 +40,24 @@ import {
   DRONE_RESPAWN_MS,
   ejectFromTitan,
   endRoundToPostmatch,
+  ENEMY_COLLAPSE_MS,
+  ENEMY_RESPAWN_ANIM_MS,
+  ENEMY_STAGGER_MS,
   ensurePlayer,
+  enterSetupLobby,
+  evaluateEnemyPose,
   FUEL_CELL_RESPAWN_MS,
   getDamageState,
   getDriftDamageMultiplier,
   getGadgetDamageMultiplier,
+  getSetupSanctuaryStatus,
   handleGauntletGate,
+  isInSetupSanctuaryZone,
+  isSetupSanctuaryActive,
   joinNeuralDrift,
   leaveNeuralDrift,
   LOADOUT_PRESETS,
+  markEnemyHitStagger,
   MECH_COMBAT_POOLS,
   MECH_CONSOLE_SPECS,
   MECH_SPECS,
@@ -63,10 +75,13 @@ import {
   selectVoiceCue,
   setBrand,
   setWeatherPreset,
+  SETUP_SANCTUARY_BANNER,
+  SETUP_SANCTUARY_GRACE_MS,
   SHIELD_REGEN_DELAY_MS,
   startBreachWave,
   startRound,
   stealPowerBattery,
+  stepEnemyAnimations,
   swapJaegerModule,
   tickAiPatrol,
   tickDashRecharge,
@@ -86,7 +101,7 @@ import {
   WEAKPOINT_CORE_BONUS,
   WEAKPOINT_CRIT_MULTIPLIER,
 } from "../src/rules.ts";
-import { listRegisteredSceneIds, SCENE_IDS } from "../src/sceneIds.ts";
+import { ENEMY_RIG_IDS, getEnemyPivotIds, listRegisteredSceneIds, SCENE_IDS } from "../src/sceneIds.ts";
 import { buildCommandValues, buildJumbotronValues, buildScoreboardValues } from "../src/ui.ts";
 
 describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
@@ -1067,5 +1082,236 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.ok(String(score.lines.telemetry).includes("SHOTS: 1"));
     assert.ok(String(score.lines.telemetry).includes("100.0%"));
     assert.ok(String(score.lines.brandAndBest).includes("IRONFORGE HEAVY (IFH)"));
+  });
+
+  it("enforces Setup Sanctuary immunity during lobby, postmatch, 3s deploy grace shield, and safe zone", () => {
+    const match = createInitialMatch("attrition", 1000);
+    const p1 = ensurePlayer(match, "u1", "Rookie", "militia");
+    const p2 = ensurePlayer(match, "u2", "Rival", "apex");
+    const combatPos = { x: 25, y: 1.2, z: 10 };
+    const sanctuaryPos = { x: -14, y: 1.2, z: -76 };
+
+    // Lobby strictly blocks enemy attacks & combat damage
+    assert.equal(isSetupSanctuaryActive(match, combatPos, 1500), true);
+    assert.equal(canEnemyAttackPlayer(match, combatPos, 1500), false);
+    assert.equal(getSetupSanctuaryStatus(match, combatPos, 1500).reason, "lobby");
+    const lobbyAtk = applyEnemyAttack(match, "ArmoredMechDummy_1", "u1", 40, combatPos, 1500);
+    assert.equal(lobbyAtk.attacked, false);
+    assert.equal(lobbyAtk.blockedBySanctuary, true);
+    assert.equal(lobbyAtk.damageApplied, 0);
+    assert.equal(p1.hp, 100);
+
+    // Command/HUD boards display exact sanctuary banner and START ROUND in lobby
+    const cmdLobby = buildCommandValues(match, p1, 1500, sanctuaryPos);
+    assert.equal(cmdLobby.lines.sanctuaryBanner, SETUP_SANCTUARY_BANNER);
+    assert.equal(cmdLobby.buttons?.startMatch, "START ROUND");
+    assert.equal(cmdLobby.badges?.modeHeader.words, "SANCTUARY");
+    assert.equal(buildScoreboardValues(match, 1500, p1, sanctuaryPos).lines.sanctuaryBanner, SETUP_SANCTUARY_BANNER);
+    assert.equal(buildJumbotronValues(match, 1500, sanctuaryPos).lines.sanctuaryBanner, SETUP_SANCTUARY_BANNER);
+
+    // startRound grants a 3000ms deploy grace shield
+    startRound(match, "attrition", 10_000);
+    assert.equal(match.deployGraceUntilMs, 10_000 + SETUP_SANCTUARY_GRACE_MS);
+    const graceStart = getSetupSanctuaryStatus(match, combatPos, 12_999);
+    assert.equal(graceStart.protected, true);
+    assert.equal(graceStart.reason, "deploy_grace");
+    assert.equal(graceStart.graceRemainingMs, 1);
+
+    const graceAtk = applyEnemyAttack(match, "Boss_SiegeUnit", "u1", 50, combatPos, 12_500);
+    assert.equal(graceAtk.blockedBySanctuary, true);
+    assert.equal(graceAtk.damageApplied, 0);
+    assert.equal(p1.hp, 100);
+
+    const gracePvp = applyCombatHit(match, "u2", "u1", 40, false, 12_500, combatPos);
+    assert.equal(gracePvp.pointsAwarded, 0);
+    assert.equal(p1.hp, 100);
+
+    const graceMech = applyMechDamage(match, "medium", 250, 12_500, combatPos);
+    assert.equal(graceMech.hullDamage, 0);
+    assert.equal(graceMech.shieldAbsorbed, 0);
+
+    const cmdGrace = buildCommandValues(match, p1, 12_500, combatPos);
+    assert.equal(cmdGrace.lines.sanctuaryBanner, SETUP_SANCTUARY_BANNER);
+    assert.equal(cmdGrace.badges?.modeHeader.words, "GRACE 1S");
+
+    // Boundary check for Command Console / Brand Showroom safe zone (|x| <= 18 && z <= -34)
+    assert.equal(isInSetupSanctuaryZone({ x: 18, y: 0, z: -34 }), true);
+    assert.equal(isInSetupSanctuaryZone({ x: -18, y: 0, z: -84 }), true);
+    assert.equal(isInSetupSanctuaryZone({ x: 18.1, y: 0, z: -34 }), false);
+    assert.equal(isInSetupSanctuaryZone({ x: 0, y: 0, z: -33.9 }), false);
+
+    // After 3000ms grace expires, player inside sanctuary stays immune
+    const zoneAtk = applyEnemyAttack(match, "ArmoredMechDummy_2", "u1", 30, { x: -10, y: 1.2, z: -50 }, 13_000);
+    assert.equal(zoneAtk.blockedBySanctuary, true);
+    assert.equal(zoneAtk.reason, "sanctuary_zone");
+    assert.equal(p1.hp, 100);
+
+    // After 3000ms grace expires AND player is outside sanctuary, enemy attacks land normally
+    assert.equal(canEnemyAttackPlayer(match, combatPos, 13_000), true);
+    assert.equal(buildCommandValues(match, p1, 13_000, combatPos).lines.sanctuaryBanner, null);
+    assert.equal(buildScoreboardValues(match, 13_000, p1, combatPos).lines.sanctuaryBanner, null);
+    const liveAtk = applyEnemyAttack(match, "ArmoredMechDummy_1", "u1", 25, combatPos, 13_000);
+    assert.equal(liveAtk.attacked, true);
+    assert.equal(liveAtk.blockedBySanctuary, false);
+    assert.equal(liveAtk.damageApplied, 25);
+    assert.equal(p1.hp, 75);
+
+    // Returning to setup or postmatch immediately restores immunity
+    endRoundToPostmatch(match);
+    assert.equal(getSetupSanctuaryStatus(match, combatPos, 20_000).reason, "inactive_round");
+    assert.equal(applyEnemyAttack(match, "TargetDrone_1", "u1", 20, combatPos, 20_000).blockedBySanctuary, true);
+
+    enterSetupLobby(match);
+    assert.equal(getSetupSanctuaryStatus(match, combatPos, 21_000).reason, "lobby");
+    assert.equal(p2.hp, 100);
+  });
+
+  it("registers SetupSanctuary_Zone and articulated sub-pivots uniquely for all 9 enemies", () => {
+    const allIds = listRegisteredSceneIds();
+    assert.ok(allIds.includes(SCENE_IDS.setupSanctuaryZone));
+    assert.equal(ENEMY_RIG_IDS.length, 9);
+
+    for (const enemyId of ENEMY_RIG_IDS) {
+      const pivots = getEnemyPivotIds(enemyId);
+      assert.equal(pivots.root, enemyId);
+      assert.equal(pivots.torso, `${enemyId}_Torso`);
+      assert.equal(pivots.armL, `${enemyId}_ArmL`);
+      assert.equal(pivots.armR, `${enemyId}_ArmR`);
+      if (enemyId === SCENE_IDS.bossSiegeUnit) {
+        assert.equal(pivots.turret, `${enemyId}_Turret`);
+        assert.equal(pivots.legL, `${enemyId}_LegL`);
+        assert.equal(pivots.legR, `${enemyId}_LegR`);
+      } else if (enemyId.startsWith("ArmoredMechDummy_")) {
+        assert.equal(pivots.legL, `${enemyId}_LegL`);
+        assert.equal(pivots.legR, `${enemyId}_LegR`);
+      } else {
+        assert.equal(pivots.turret, `${enemyId}_Turret`);
+      }
+    }
+  });
+
+  it("animates banked TargetDrone patrol orbits and blocks attacks while protected", () => {
+    const match = createInitialMatch("attrition", 0);
+    const runtimes = createInitialEnemyRuntimes();
+    const nearPlayer = { x: 42, y: 1.2, z: -20 };
+
+    // In lobby, drones continuously orbit and bank but never emit attack frames
+    const poseA = evaluateEnemyPose(match, runtimes.TargetDrone_1, nearPlayer, 1000, 0.05);
+    const poseB = evaluateEnemyPose(match, runtimes.TargetDrone_1, nearPlayer, 2000, 0.05);
+    assert.equal(poseA.phase, "patrol");
+    assert.equal(poseA.isAttackFrame, false);
+    assert.equal(poseA.canAttack, false);
+    assert.notDeepEqual(poseA.position, poseB.position);
+    assert.ok(Math.abs(poseB.rootRotationDeg.z) > 0.1 || Math.abs(poseA.rootRotationDeg.z) > 0.1);
+  });
+
+  it("drives Crimson Patrol Jaeger strides, tracking, windup/attack/recoil, stagger, collapse, and respawn", () => {
+    const match = createInitialMatch("attrition", 0);
+    ensurePlayer(match, "u1", "Pilot", "militia");
+    const runtimes = createInitialEnemyRuntimes();
+    const playerCombat = { x: 20, y: 1.2, z: -28 };
+
+    // Setup sanctuary blocks windup/attack even at close range
+    const safePoses = stepEnemyAnimations(match, runtimes, playerCombat, 3000, 0.05);
+    assert.equal(safePoses.length, 9);
+    assert.ok(safePoses.every((pose) => !pose.isAttackFrame && !pose.canAttack));
+
+    // Patrol stride moves ArmoredMechDummy_1 legs and arms in opposition
+    const p1 = evaluateEnemyPose(match, runtimes.ArmoredMechDummy_1, playerCombat, 1000, 0.05);
+    const p2 = evaluateEnemyPose(match, runtimes.ArmoredMechDummy_1, playerCombat, 1500, 0.05);
+    assert.notEqual(p1.position.z, p2.position.z);
+    assert.equal(Math.sign(p1.legLRotationDeg.x), -Math.sign(p1.legRRotationDeg.x));
+    assert.equal(Math.sign(p1.armLRotationDeg.x), -Math.sign(p1.armRRotationDeg.x));
+
+    // Start round and pass 3s deploy grace shield
+    startRound(match, "attrition", 0);
+    const rt = runtimes.ArmoredMechDummy_1;
+    const cycle = rt.windupSec + rt.attackCooldownSec; // 3.25s
+
+    // Wind-up telegraph phase (before attack fire window)
+    const windupTimeMs = Math.round((rt.attackCooldownSec - 0.35 + cycle) * 1000);
+    const windupPose = evaluateEnemyPose(match, rt, playerCombat, windupTimeMs, 0.05);
+    assert.equal(windupPose.phase, "windup");
+    assert.equal(windupPose.isAttackFrame, false);
+    assert.ok(windupPose.armLRotationDeg.x < -10);
+
+    // Attack frame emits isAttackFrame and triggers recoil immediately afterward
+    const attackTimeMs = Math.round((rt.attackCooldownSec - 0.06 + cycle) * 1000);
+    const atkPose = evaluateEnemyPose(match, rt, playerCombat, attackTimeMs, 0.05);
+    assert.equal(atkPose.phase, "attack");
+    assert.equal(atkPose.isAttackFrame, true);
+
+    const recoilPose = evaluateEnemyPose(match, rt, playerCombat, attackTimeMs + 50, 0.05);
+    assert.equal(recoilPose.phase, "recoil");
+    assert.equal(recoilPose.isAttackFrame, false);
+
+    // Hit-stagger interrupts combat immediately
+    assert.equal(markEnemyHitStagger(runtimes, "Weakpoint_Reactor_1", attackTimeMs + 100), "ArmoredMechDummy_1");
+    const staggerPose = evaluateEnemyPose(match, rt, playerCombat, attackTimeMs + 150, 0.05);
+    assert.equal(staggerPose.phase, "stagger");
+    assert.equal(staggerPose.isAttackFrame, false);
+    assert.ok(staggerPose.torsoRotationDeg.x < -10);
+
+    // Death collapse interpolates over ENEMY_COLLAPSE_MS and hides once complete
+    match.drones.ArmoredMechDummy_1.alive = false;
+    const collapseStart = attackTimeMs + ENEMY_STAGGER_MS + 200;
+    const startCollapse = evaluateEnemyPose(match, rt, playerCombat, collapseStart, 0.05);
+    assert.equal(startCollapse.phase, "collapsed");
+    assert.equal(startCollapse.collapseProgress, 0);
+    assert.equal(startCollapse.visible, true);
+
+    const midCollapse = evaluateEnemyPose(match, rt, playerCombat, collapseStart + 300, 0.05);
+    assert.equal(midCollapse.phase, "collapsed");
+    assert.equal(midCollapse.visible, true);
+    assert.ok(midCollapse.collapseProgress > 0.4 && midCollapse.collapseProgress < 0.6);
+
+    const doneCollapse = evaluateEnemyPose(match, rt, playerCombat, collapseStart + ENEMY_COLLAPSE_MS, 0.05);
+    assert.equal(doneCollapse.collapseProgress, 1);
+    assert.equal(doneCollapse.visible, false);
+
+    // Respawn recovery rises cleanly back to patrol
+    match.drones.ArmoredMechDummy_1.alive = true;
+    const respawnStart = collapseStart + ENEMY_COLLAPSE_MS + 100;
+    const respawnPose = evaluateEnemyPose(match, rt, playerCombat, respawnStart, 0.05);
+    assert.equal(respawnPose.phase, "respawn");
+    assert.equal(respawnPose.visible, true);
+    assert.equal(respawnPose.isAttackFrame, false);
+
+    const postRespawn = evaluateEnemyPose(match, rt, playerCombat, respawnStart + ENEMY_RESPAWN_ANIM_MS + 50, 0.05);
+    assert.notEqual(postRespawn.phase, "respawn");
+    assert.notEqual(postRespawn.phase, "collapsed");
+  });
+
+  it("animates Boss_SiegeUnit hydraulic breathing, dorsal turret tracking, knee-buckle stagger, and sanctuary block", () => {
+    const match = createInitialMatch("breach_defense", 0);
+    const runtimes = createInitialEnemyRuntimes();
+    const boss = runtimes.Boss_SiegeUnit;
+    const northFlank = { x: 25, y: 1.2, z: 32 };
+    const southFlank = { x: 25, y: 1.2, z: -32 };
+
+    // Hydraulic breathing & radar sweep in lobby (never attacks)
+    const b1 = evaluateEnemyPose(match, boss, northFlank, 1000, 0.05);
+    const b2 = evaluateEnemyPose(match, boss, northFlank, 2500, 0.05);
+    assert.equal(b1.isAttackFrame, false);
+    assert.equal(b1.canAttack, false);
+    assert.notEqual(b1.torsoOffsetY, b2.torsoOffsetY);
+    assert.notEqual(b1.turretRotationDeg.y, b2.turretRotationDeg.y);
+
+    // Active combat after grace lets dorsal turret track player angle on either flank
+    startRound(match, "breach_defense", 0);
+    const trackedNorth = evaluateEnemyPose(match, boss, northFlank, 4000, 0.05);
+    const trackedSouth = evaluateEnemyPose(match, boss, southFlank, 4020, 0.05);
+    assert.equal(trackedNorth.canAttack, true);
+    assert.ok(trackedNorth.turretRotationDeg.y > 5, "dorsal turret should track north-flank player");
+    assert.ok(trackedSouth.turretRotationDeg.y < -5, "dorsal turret should track south-flank player");
+
+    // Knee hit triggers knee-buckle stagger
+    assert.equal(markEnemyHitStagger(runtimes, "Weakpoint_BossKneeL", 4050), "Boss_SiegeUnit");
+    const buckle = evaluateEnemyPose(match, boss, southFlank, 4100, 0.05);
+    assert.equal(buckle.phase, "stagger");
+    assert.equal(buckle.legLRotationDeg.x, 28);
+    assert.equal(buckle.legRRotationDeg.x, 24);
+    assert.equal(buckle.torsoOffsetY, -1.8);
+    assert.equal(buckle.isAttackFrame, false);
   });
 });

@@ -1,4 +1,4 @@
-import { SCENE_IDS } from "./sceneIds.ts";
+import { ENEMY_RIG_IDS, type EnemyRigId, SCENE_IDS } from "./sceneIds.ts";
 
 export type GameMode =
   | "tdm"
@@ -293,6 +293,7 @@ export interface MatchState {
   mode: GameMode;
   phase: "lobby" | "playing" | "ended";
   roundPhase: RoundLifecyclePhase;
+  deployGraceUntilMs?: number;
   activeBrand: BrandId;
   startedAtMs: number;
   durationSec: number;
@@ -362,6 +363,22 @@ export const SHIELD_REGEN_DELAY_MS = 5000;
 export const WEAKPOINT_CRIT_MULTIPLIER = 1.75;
 export const WEAKPOINT_CORE_BONUS = 15;
 export const ANTI_TITAN_BONUS_MULTIPLIER = 1.5;
+
+export const SETUP_SANCTUARY_GRACE_MS = 3000;
+export const SETUP_SANCTUARY_BOUNDS = {
+  minX: -18,
+  maxX: 18,
+  maxZ: -34,
+} as const;
+export const SETUP_SANCTUARY_BANNER =
+  "SETUP SANCTUARY ACTIVE -- CONFIGURE LOADOUT & CLICK START ROUND";
+
+export const ENEMY_ANIMATION_TICK_HZ = 20;
+export const ENEMY_ANIMATION_TICK_MS = 1000 / ENEMY_ANIMATION_TICK_HZ;
+export const ENEMY_STAGGER_MS = 450;
+export const ENEMY_RECOIL_MS = 280;
+export const ENEMY_COLLAPSE_MS = 600;
+export const ENEMY_RESPAWN_ANIM_MS = 500;
 
 export const ALL_MECH_WEIGHT_KEYS: readonly MechWeightKey[] = [
   "light",
@@ -2085,6 +2102,7 @@ export function tickHardpoints(
 export function endRoundToPostmatch(state: MatchState): { winner: Team | "draw"; mvpSummary: string } {
   state.phase = "ended";
   state.roundPhase = "postmatch";
+  state.deployGraceUntilMs = 0;
   if (state.militiaScore > state.apexScore) state.winner = "militia";
   else if (state.apexScore > state.militiaScore) state.winner = "apex";
   else state.winner = "draw";
@@ -2262,6 +2280,7 @@ export function applyMechDamage(
   weight: MechWeightKey,
   rawDamage: number,
   nowMs: number,
+  playerPos?: Partial<Vec3> | null,
 ): {
   hull: number;
   shield: number;
@@ -2274,7 +2293,11 @@ export function applyMechDamage(
     state.mechVitals = createInitialMechVitals();
   }
   const v = state.mechVitals[weight];
-  if (rawDamage <= 0 || v.hull <= 0) {
+  if (
+    rawDamage <= 0 ||
+    v.hull <= 0 ||
+    (playerPos !== undefined && isSetupSanctuaryActive(state, playerPos, nowMs))
+  ) {
     return {
       hull: v.hull,
       shield: v.shield,
@@ -2648,6 +2671,7 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     mode,
     phase: "lobby",
     roundPhase: "lobby",
+    deployGraceUntilMs: 0,
     activeBrand: "valkyrie",
     startedAtMs: nowMs,
     durationSec: cfg.durationSec,
@@ -2793,6 +2817,7 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   state.mode = mode;
   state.phase = "playing";
   state.roundPhase = "active";
+  state.deployGraceUntilMs = nowMs + SETUP_SANCTUARY_GRACE_MS;
   state.startedAtMs = nowMs;
   state.durationSec = cfg.durationSec;
   state.scoreLimit = cfg.scoreLimit;
@@ -3030,8 +3055,13 @@ export function applyCombatHit(
   victimUid: string,
   rawDamage: number,
   isAntiTitan: boolean,
+  nowMs?: number,
+  victimPos?: Partial<Vec3> | null,
 ): { killed: boolean; doomedTriggered: boolean; pointsAwarded: number } {
-  if (state.phase !== "playing" || rawDamage <= 0) {
+  if (state.phase !== "playing" || state.roundPhase !== "active" || rawDamage <= 0) {
+    return { killed: false, doomedTriggered: false, pointsAwarded: 0 };
+  }
+  if (nowMs !== undefined && isSetupSanctuaryActive(state, victimPos, nowMs)) {
     return { killed: false, doomedTriggered: false, pointsAwarded: 0 };
   }
   const attacker = state.players[attackerUid];
@@ -3138,6 +3168,8 @@ export function completeGauntlet(state: MatchState, elapsedSec: number): number 
     state.bestGauntletSec = finalSec;
   }
   state.phase = "ended";
+  state.roundPhase = "postmatch";
+  state.deployGraceUntilMs = 0;
   state.winner = "militia";
   pushKillFeed(state, `GAUNTLET COMPLETE: ${finalSec.toFixed(2)}s`);
   return finalSec;
@@ -3155,4 +3187,675 @@ function pushKillFeed(state: MatchState, entry: string): void {
   if (state.killFeed.length > 5) {
     state.killFeed.length = 5;
   }
+}
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface EulerDeg {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type SanctuaryProtectionReason =
+  | "lobby"
+  | "inactive_round"
+  | "deploy_grace"
+  | "sanctuary_zone"
+  | null;
+
+export interface SetupSanctuaryStatus {
+  protected: boolean;
+  reason: SanctuaryProtectionReason;
+  graceRemainingMs: number;
+  banner: string | null;
+}
+
+export function isInSetupSanctuaryZone(pos?: Partial<Vec3> | null): boolean {
+  if (!pos) return false;
+  const xCoord = Number(pos.x);
+  const zCoord = Number(pos.z);
+  if (!Number.isFinite(xCoord) || !Number.isFinite(zCoord)) return false;
+  return (
+    Math.abs(xCoord) <= SETUP_SANCTUARY_BOUNDS.maxX &&
+    zCoord <= SETUP_SANCTUARY_BOUNDS.maxZ
+  );
+}
+
+export function getSetupSanctuaryStatus(
+  state: MatchState,
+  playerPos?: Partial<Vec3> | null,
+  nowMs = Date.now(),
+): SetupSanctuaryStatus {
+  if (state.phase === "lobby" || state.roundPhase === "lobby") {
+    return {
+      protected: true,
+      reason: "lobby",
+      graceRemainingMs: 0,
+      banner: SETUP_SANCTUARY_BANNER,
+    };
+  }
+  if (state.roundPhase !== "active" || state.phase !== "playing") {
+    return {
+      protected: true,
+      reason: "inactive_round",
+      graceRemainingMs: 0,
+      banner: SETUP_SANCTUARY_BANNER,
+    };
+  }
+  const graceUntil =
+    typeof state.deployGraceUntilMs === "number" ? state.deployGraceUntilMs : 0;
+  if (graceUntil > nowMs) {
+    return {
+      protected: true,
+      reason: "deploy_grace",
+      graceRemainingMs: Math.max(0, graceUntil - nowMs),
+      banner: SETUP_SANCTUARY_BANNER,
+    };
+  }
+  if (isInSetupSanctuaryZone(playerPos)) {
+    return {
+      protected: true,
+      reason: "sanctuary_zone",
+      graceRemainingMs: 0,
+      banner: SETUP_SANCTUARY_BANNER,
+    };
+  }
+  return {
+    protected: false,
+    reason: null,
+    graceRemainingMs: 0,
+    banner: null,
+  };
+}
+
+export function isSetupSanctuaryActive(
+  state: MatchState,
+  playerPos?: Partial<Vec3> | null,
+  nowMs = Date.now(),
+): boolean {
+  return getSetupSanctuaryStatus(state, playerPos, nowMs).protected;
+}
+
+export function canEnemyAttackPlayer(
+  state: MatchState,
+  playerPos?: Partial<Vec3> | null,
+  nowMs = Date.now(),
+): boolean {
+  return !isSetupSanctuaryActive(state, playerPos, nowMs);
+}
+
+export function enterSetupLobby(state: MatchState): MatchState {
+  state.phase = "lobby";
+  state.roundPhase = "lobby";
+  state.deployGraceUntilMs = 0;
+  pushKillFeed(state, "[SANCTUARY] SETUP MODE — COMBAT IMMUNITY ACTIVE");
+  return state;
+}
+
+export interface EnemyAttackResult {
+  attacked: boolean;
+  blockedBySanctuary: boolean;
+  reason: SanctuaryProtectionReason;
+  damageApplied: number;
+  playerHp: number;
+  playerShield: number;
+}
+
+export function applyEnemyAttack(
+  state: MatchState,
+  enemyId: string,
+  victimUid: string,
+  rawDamage: number,
+  playerPos?: Partial<Vec3> | null,
+  nowMs = Date.now(),
+): EnemyAttackResult {
+  const status = getSetupSanctuaryStatus(state, playerPos, nowMs);
+  const victim = state.players[victimUid];
+  if (status.protected || rawDamage <= 0 || !victim) {
+    return {
+      attacked: false,
+      blockedBySanctuary: status.protected,
+      reason: status.reason,
+      damageApplied: 0,
+      playerHp: victim?.hp ?? 0,
+      playerShield: victim?.shield ?? 0,
+    };
+  }
+
+  let remaining = Math.round(rawDamage);
+  let damageApplied = 0;
+  if (victim.shield > 0) {
+    const absorbed = Math.min(victim.shield, remaining);
+    victim.shield -= absorbed;
+    remaining -= absorbed;
+    damageApplied += absorbed;
+  }
+  if (remaining > 0) {
+    const taken = Math.min(victim.hp, remaining);
+    victim.hp = Math.max(0, victim.hp - taken);
+    damageApplied += taken;
+  }
+
+  if (victim.inTitan) {
+    const weight: MechWeightKey =
+      victim.titanClass === "striker"
+        ? "light"
+        : victim.titanClass === "heavy"
+          ? "heavy"
+          : "medium";
+    applyMechDamage(state, weight, rawDamage, nowMs, playerPos);
+  }
+
+  if (victim.hp <= 0) {
+    victim.deaths += 1;
+    victim.inTitan = false;
+    victim.doomed = false;
+    victim.maxHp = 100;
+    victim.hp = 100;
+    victim.shield = 0;
+    pushKillFeed(state, `[HOSTILE] ${enemyId} downed ${victim.name}`);
+  } else {
+    pushKillFeed(state, `[UNDER FIRE] ${enemyId} -> ${victim.name} (-${damageApplied})`);
+  }
+
+  return {
+    attacked: true,
+    blockedBySanctuary: false,
+    reason: null,
+    damageApplied,
+    playerHp: victim.hp,
+    playerShield: victim.shield,
+  };
+}
+
+export type EnemyKind = "drone" | "jaeger" | "boss";
+export type EnemyAnimPhase =
+  | "patrol"
+  | "windup"
+  | "attack"
+  | "recoil"
+  | "stagger"
+  | "collapsed"
+  | "respawn";
+
+export interface EnemyAnimRuntime {
+  id: EnemyRigId;
+  kind: EnemyKind;
+  anchor: Vec3;
+  baseYawDeg: number;
+  patrolRadius: number;
+  patrolSpeed: number;
+  phaseOffset: number;
+  attackRange: number;
+  windupSec: number;
+  attackCooldownSec: number;
+  attackDamage: number;
+  staggerUntilMs: number;
+  recoilUntilMs: number;
+  lastAttackMs: number;
+  deadSinceMs: number | null;
+  respawnFlashUntilMs: number;
+  wasAlive: boolean;
+  posX: number;
+  posY: number;
+  posZ: number;
+  lastYawDeg: number;
+  prevYawDeg: number;
+}
+
+export interface EnemyPose {
+  id: EnemyRigId;
+  kind: EnemyKind;
+  phase: EnemyAnimPhase;
+  alive: boolean;
+  visible: boolean;
+  position: Vec3;
+  rootRotationDeg: EulerDeg;
+  torsoRotationDeg: EulerDeg;
+  turretRotationDeg: EulerDeg;
+  armLRotationDeg: EulerDeg;
+  armRRotationDeg: EulerDeg;
+  legLRotationDeg: EulerDeg;
+  legRRotationDeg: EulerDeg;
+  torsoOffsetY: number;
+  isAttackFrame: boolean;
+  canAttack: boolean;
+  attackDamage: number;
+  collapseProgress: number;
+}
+
+function clampNum(value: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, value));
+}
+
+function normalizeAngleDeg(angleDeg: number): number {
+  let wrapped = ((angleDeg + 180) % 360 + 360) % 360 - 180;
+  if (wrapped === -180 && angleDeg > 0) wrapped = 180;
+  return wrapped;
+}
+
+function yawToTargetDeg(dx: number, dz: number): number {
+  return (Math.atan2(dx, dz) * 180) / Math.PI;
+}
+
+export function createInitialEnemyRuntimes(): Record<EnemyRigId, EnemyAnimRuntime> {
+  const droneAnchors: readonly Vec3[] = [
+    { x: 34, y: 15.0, z: -44 },
+    { x: 48, y: 18.5, z: -14 },
+    { x: 40, y: 16.5, z: 22 },
+    { x: 58, y: 21.0, z: 44 },
+    { x: 68, y: 23.5, z: 0 },
+    { x: 0, y: 14.5, z: 84 },
+  ];
+
+  const runtimes = {} as Record<EnemyRigId, EnemyAnimRuntime>;
+
+  SCENE_IDS.targetDrones.forEach((id, idx) => {
+    const anchor = droneAnchors[idx];
+    runtimes[id] = {
+      id,
+      kind: "drone",
+      anchor: { ...anchor },
+      baseYawDeg: -90,
+      patrolRadius: 9,
+      patrolSpeed: 0.55 + idx * 0.08,
+      phaseOffset: idx * 1.1,
+      attackRange: 110,
+      windupSec: 0.55,
+      attackCooldownSec: 2.8,
+      attackDamage: 8,
+      staggerUntilMs: 0,
+      recoilUntilMs: 0,
+      lastAttackMs: -Infinity,
+      deadSinceMs: null,
+      respawnFlashUntilMs: 0,
+      wasAlive: true,
+      posX: anchor.x,
+      posY: anchor.y,
+      posZ: anchor.z,
+      lastYawDeg: -90,
+      prevYawDeg: -90,
+    };
+  });
+
+  const dummySpecs: readonly { id: EnemyRigId; anchor: Vec3; phaseOffset: number; speed: number }[] = [
+    { id: "ArmoredMechDummy_1", anchor: { x: 74, y: 0, z: -28 }, phaseOffset: 0.0, speed: 0.48 },
+    { id: "ArmoredMechDummy_2", anchor: { x: 74, y: 0, z: 28 }, phaseOffset: 2.1, speed: 0.52 },
+  ];
+
+  for (const spec of dummySpecs) {
+    runtimes[spec.id] = {
+      id: spec.id,
+      kind: "jaeger",
+      anchor: { ...spec.anchor },
+      baseYawDeg: -90,
+      patrolRadius: 6.5,
+      patrolSpeed: spec.speed,
+      phaseOffset: spec.phaseOffset,
+      attackRange: 135,
+      windupSec: 0.65,
+      attackCooldownSec: 2.6,
+      attackDamage: 18,
+      staggerUntilMs: 0,
+      recoilUntilMs: 0,
+      lastAttackMs: -Infinity,
+      deadSinceMs: null,
+      respawnFlashUntilMs: 0,
+      wasAlive: true,
+      posX: spec.anchor.x,
+      posY: spec.anchor.y,
+      posZ: spec.anchor.z,
+      lastYawDeg: -90,
+      prevYawDeg: -90,
+    };
+  }
+
+  runtimes[SCENE_IDS.bossSiegeUnit] = {
+    id: SCENE_IDS.bossSiegeUnit,
+    kind: "boss",
+    anchor: { x: 78, y: 0, z: 0 },
+    baseYawDeg: -90,
+    patrolRadius: 0,
+    patrolSpeed: 0.35,
+    phaseOffset: 0.8,
+    attackRange: 150,
+    windupSec: 0.9,
+    attackCooldownSec: 3.4,
+    attackDamage: 30,
+    staggerUntilMs: 0,
+    recoilUntilMs: 0,
+    lastAttackMs: -Infinity,
+    deadSinceMs: null,
+    respawnFlashUntilMs: 0,
+    wasAlive: true,
+    posX: 78,
+    posY: 0,
+    posZ: 0,
+    lastYawDeg: -90,
+    prevYawDeg: -90,
+  };
+
+  return runtimes;
+}
+
+export function resolveEnemyIdFromHitName(hitName: string): EnemyRigId | null {
+  if (!hitName) return null;
+  if (
+    hitName === SCENE_IDS.bossSiegeUnit ||
+    hitName === SCENE_IDS.weakpointBossCore ||
+    hitName === SCENE_IDS.bossWeakpoints.kneeL ||
+    hitName === SCENE_IDS.bossWeakpoints.kneeR ||
+    hitName === SCENE_IDS.bossWeakpoints.dorsal ||
+    hitName === SCENE_IDS.rodeoBatteries.boss
+  ) {
+    return SCENE_IDS.bossSiegeUnit;
+  }
+  if (hitName === SCENE_IDS.rodeoBatteries.dummy2 || hitName.endsWith("_2") && isWeakpointHit(hitName)) {
+    return "ArmoredMechDummy_2";
+  }
+  if (hitName === SCENE_IDS.rodeoBatteries.dummy1 || isWeakpointHit(hitName)) {
+    return "ArmoredMechDummy_1";
+  }
+  const match = ENEMY_RIG_IDS.find((id) => id === hitName);
+  return match ?? null;
+}
+
+export function markEnemyHitStagger(
+  runtimes: Partial<Record<EnemyRigId, EnemyAnimRuntime>>,
+  hitName: string,
+  nowMs: number,
+  durationMs = ENEMY_STAGGER_MS,
+): EnemyRigId | null {
+  const enemyId = resolveEnemyIdFromHitName(hitName);
+  if (!enemyId) return null;
+  const rt = runtimes[enemyId];
+  if (!rt) return null;
+  rt.staggerUntilMs = Math.max(rt.staggerUntilMs, nowMs + durationMs);
+  return enemyId;
+}
+
+function isEnemyAliveInState(state: MatchState, enemyId: EnemyRigId): boolean {
+  if (enemyId === SCENE_IDS.bossSiegeUnit) {
+    return (state.breach?.bossHp ?? BOSS_MAX_HP) > 0;
+  }
+  return state.drones?.[enemyId]?.alive ?? true;
+}
+
+export function evaluateEnemyPose(
+  state: MatchState,
+  runtime: EnemyAnimRuntime,
+  playerPos: Partial<Vec3> | null | undefined,
+  nowMs: number,
+  dtSec = ENEMY_ANIMATION_TICK_MS / 1000,
+): EnemyPose {
+  const timeSec = nowMs / 1000;
+  const safeDt = clampNum(dtSec, 0.001, 0.25);
+  const alive = isEnemyAliveInState(state, runtime.id);
+  const canAttack = canEnemyAttackPlayer(state, playerPos, nowMs);
+  const zeroEuler: EulerDeg = { x: 0, y: 0, z: 0 };
+
+  if (!alive) {
+    if (runtime.deadSinceMs === null) {
+      runtime.deadSinceMs = nowMs;
+    }
+    runtime.wasAlive = false;
+    const elapsedMs = Math.max(0, nowMs - runtime.deadSinceMs);
+    const collapseProgress = clampNum(elapsedMs / ENEMY_COLLAPSE_MS, 0, 1);
+    const visible = collapseProgress < 1;
+    const dropScale = runtime.kind === "boss" ? 9.5 : runtime.kind === "jaeger" ? 5.2 : 1.8;
+
+    return {
+      id: runtime.id,
+      kind: runtime.kind,
+      phase: "collapsed",
+      alive: false,
+      visible,
+      position: { x: runtime.posX, y: runtime.posY, z: runtime.posZ },
+      rootRotationDeg: {
+        x: runtime.kind === "drone" ? -28 * collapseProgress : 0,
+        y: runtime.lastYawDeg,
+        z: runtime.kind === "drone" ? 36 * collapseProgress : 0,
+      },
+      torsoRotationDeg: { x: -72 * collapseProgress, y: 0, z: 0 },
+      turretRotationDeg: { x: 24 * collapseProgress, y: 0, z: 0 },
+      armLRotationDeg: { x: 35 * collapseProgress, y: 0, z: -12 * collapseProgress },
+      armRRotationDeg: { x: 35 * collapseProgress, y: 0, z: 12 * collapseProgress },
+      legLRotationDeg: { x: 18 * collapseProgress, y: 0, z: 0 },
+      legRRotationDeg: { x: 18 * collapseProgress, y: 0, z: 0 },
+      torsoOffsetY: -dropScale * collapseProgress,
+      isAttackFrame: false,
+      canAttack: false,
+      attackDamage: runtime.attackDamage,
+      collapseProgress,
+    };
+  }
+
+  if (!runtime.wasAlive) {
+    runtime.wasAlive = true;
+    runtime.deadSinceMs = null;
+    runtime.respawnFlashUntilMs = nowMs + ENEMY_RESPAWN_ANIM_MS;
+    runtime.staggerUntilMs = 0;
+    runtime.recoilUntilMs = 0;
+  }
+
+  if (runtime.respawnFlashUntilMs > nowMs) {
+    const remainRatio = clampNum((runtime.respawnFlashUntilMs - nowMs) / ENEMY_RESPAWN_ANIM_MS, 0, 1);
+    const dropScale = runtime.kind === "boss" ? 4.0 : runtime.kind === "jaeger" ? 2.4 : 1.0;
+    return {
+      id: runtime.id,
+      kind: runtime.kind,
+      phase: "respawn",
+      alive: true,
+      visible: true,
+      position: { x: runtime.anchor.x, y: runtime.anchor.y, z: runtime.anchor.z },
+      rootRotationDeg: { x: 0, y: runtime.baseYawDeg, z: 0 },
+      torsoRotationDeg: { x: -24 * remainRatio, y: 0, z: 0 },
+      turretRotationDeg: { ...zeroEuler },
+      armLRotationDeg: { x: 18 * remainRatio, y: 0, z: 0 },
+      armRRotationDeg: { x: 18 * remainRatio, y: 0, z: 0 },
+      legLRotationDeg: { x: 14 * remainRatio, y: 0, z: 0 },
+      legRRotationDeg: { x: 14 * remainRatio, y: 0, z: 0 },
+      torsoOffsetY: -dropScale * remainRatio,
+      isAttackFrame: false,
+      canAttack: false,
+      attackDamage: runtime.attackDamage,
+      collapseProgress: 0,
+    };
+  }
+
+  if (runtime.staggerUntilMs > nowMs) {
+    const isBoss = runtime.kind === "boss";
+    return {
+      id: runtime.id,
+      kind: runtime.kind,
+      phase: "stagger",
+      alive: true,
+      visible: true,
+      position: { x: runtime.posX, y: runtime.posY, z: runtime.posZ },
+      rootRotationDeg: {
+        x: runtime.kind === "drone" ? -16 : 0,
+        y: runtime.lastYawDeg,
+        z: runtime.kind === "drone" ? 18 : 0,
+      },
+      torsoRotationDeg: { x: isBoss ? -14 : -18, y: 0, z: isBoss ? 4 : 6 },
+      turretRotationDeg: { x: -12, y: 0, z: 0 },
+      armLRotationDeg: { x: -35, y: 0, z: -10 },
+      armRRotationDeg: { x: -22, y: 0, z: 10 },
+      legLRotationDeg: { x: isBoss ? 28 : -8, y: 0, z: 0 },
+      legRRotationDeg: { x: isBoss ? 24 : 10, y: 0, z: 0 },
+      torsoOffsetY: isBoss ? -1.8 : runtime.kind === "jaeger" ? -0.65 : -0.25,
+      isAttackFrame: false,
+      canAttack: false,
+      attackDamage: runtime.attackDamage,
+      collapseProgress: 0,
+    };
+  }
+
+  let px = runtime.anchor.x;
+  let py = runtime.anchor.y;
+  let pz = runtime.anchor.z;
+  let rootRot: EulerDeg = { x: 0, y: runtime.baseYawDeg, z: 0 };
+  let torsoRot: EulerDeg = { ...zeroEuler };
+  let turretRot: EulerDeg = { ...zeroEuler };
+  let armLRot: EulerDeg = { ...zeroEuler };
+  let armRRot: EulerDeg = { ...zeroEuler };
+  let legLRot: EulerDeg = { ...zeroEuler };
+  let legRRot: EulerDeg = { ...zeroEuler };
+  let torsoOffsetY = 0;
+
+  if (runtime.kind === "drone") {
+    const angle = timeSec * runtime.patrolSpeed + runtime.phaseOffset;
+    const radiusX = runtime.patrolRadius;
+    const radiusZ = runtime.patrolRadius * 0.67;
+    px = Math.round((runtime.anchor.x + Math.cos(angle) * radiusX) * 100) / 100;
+    py = Math.round((runtime.anchor.y + Math.sin(angle * 1.4) * 1.9) * 100) / 100;
+    pz = Math.round((runtime.anchor.z + Math.sin(angle) * radiusZ) * 100) / 100;
+
+    const velX = -Math.sin(angle) * radiusX * runtime.patrolSpeed;
+    const velZ = Math.cos(angle) * radiusZ * runtime.patrolSpeed;
+    const headingYaw = yawToTargetDeg(velX, velZ);
+    const yawRate = normalizeAngleDeg(headingYaw - runtime.prevYawDeg) / safeDt;
+    const orbitalBank = Math.sin(angle) * -14;
+    const dynamicBank = yawRate * -0.18;
+    const bankDeg = clampNum(orbitalBank + dynamicBank, -28, 28);
+
+    rootRot = { x: 7 + Math.cos(angle * 1.4) * 4, y: headingYaw, z: bankDeg };
+    armLRot = { x: 8 + bankDeg * 0.35, y: 0, z: 0 };
+    armRRot = { x: 8 - bankDeg * 0.35, y: 0, z: 0 };
+    turretRot = { x: 4, y: Math.sin(timeSec * 0.9 + runtime.phaseOffset) * 20, z: 0 };
+    runtime.prevYawDeg = runtime.lastYawDeg;
+    runtime.lastYawDeg = headingYaw;
+  } else if (runtime.kind === "jaeger") {
+    const angle = timeSec * runtime.patrolSpeed + runtime.phaseOffset;
+    px = Math.round((runtime.anchor.x + Math.sin(angle * 0.65) * (runtime.patrolRadius * 0.45)) * 100) / 100;
+    pz = Math.round((runtime.anchor.z + Math.sin(angle) * runtime.patrolRadius) * 100) / 100;
+    py = runtime.anchor.y;
+
+    const stride = Math.sin(timeSec * runtime.patrolSpeed * 5.2 + runtime.phaseOffset);
+    legLRot = { x: stride * 26, y: 0, z: 0 };
+    legRRot = { x: -stride * 26, y: 0, z: 0 };
+    armLRot = { x: -stride * 16, y: 0, z: 0 };
+    armRRot = { x: stride * 16, y: 0, z: 0 };
+    torsoOffsetY = Math.abs(stride) * 0.28;
+    torsoRot = {
+      x: 2 + Math.sin(timeSec * 1.5 + runtime.phaseOffset) * 2.5,
+      y: Math.sin(timeSec * 0.8 + runtime.phaseOffset) * 10,
+      z: 0,
+    };
+    rootRot = { x: 0, y: runtime.baseYawDeg, z: 0 };
+    runtime.prevYawDeg = runtime.lastYawDeg;
+    runtime.lastYawDeg = runtime.baseYawDeg;
+  } else {
+    // 40m Boss_SiegeUnit stays planted on Breach Dais with hydraulic breathing & radar dorsal sweep
+    torsoOffsetY = Math.sin(timeSec * 1.1 + runtime.phaseOffset) * 0.42;
+    torsoRot = { x: Math.sin(timeSec * 1.1 + runtime.phaseOffset) * 2.5, y: 0, z: 0 };
+    turretRot = { x: 0, y: Math.sin(timeSec * 0.55 + runtime.phaseOffset) * 32, z: 0 };
+    armLRot = { x: Math.sin(timeSec * 0.9) * 5, y: 0, z: 0 };
+    armRRot = { x: -Math.sin(timeSec * 0.9) * 5, y: 0, z: 0 };
+    rootRot = { x: 0, y: runtime.baseYawDeg, z: 0 };
+    runtime.prevYawDeg = runtime.lastYawDeg;
+    runtime.lastYawDeg = runtime.baseYawDeg;
+  }
+
+  runtime.posX = px;
+  runtime.posY = py;
+  runtime.posZ = pz;
+
+  let phase: EnemyAnimPhase = "patrol";
+  let isAttackFrame = false;
+
+  const targetX = Number(playerPos?.x ?? 0);
+  const targetZ = Number(playerPos?.z ?? -84);
+  const dx = targetX - px;
+  const dz = targetZ - pz;
+  const dist = Math.hypot(dx, dz);
+
+  // Strict Setup Sanctuary gate: zero tracking fire, windup, or attack frames while protected
+  if (canAttack && dist <= runtime.attackRange) {
+    const aimYawWorld = yawToTargetDeg(dx, dz);
+    const relYaw = clampNum(normalizeAngleDeg(aimYawWorld - rootRot.y), -75, 75);
+
+    if (runtime.kind === "jaeger") {
+      torsoRot.y = relYaw;
+    } else if (runtime.kind === "boss") {
+      turretRot.y = clampNum(relYaw, -65, 65);
+      torsoRot.y = clampNum(relYaw * 0.35, -24, 24);
+    } else {
+      turretRot.y = clampNum(relYaw, -85, 85);
+    }
+
+    if (runtime.recoilUntilMs > nowMs) {
+      phase = "recoil";
+      torsoRot.x = -14;
+      armLRot.x = -28;
+      armRRot.x = -28;
+    } else {
+      const cyclePeriod = Math.max(0.8, runtime.windupSec + runtime.attackCooldownSec);
+      const cyclePos = ((timeSec + runtime.phaseOffset) % cyclePeriod + cyclePeriod) % cyclePeriod;
+      if (cyclePos >= runtime.attackCooldownSec - 0.12 && cyclePos < runtime.attackCooldownSec) {
+        phase = "attack";
+        torsoRot.x = 12;
+        armLRot.x = -68;
+        armRRot.x = -72;
+        if (nowMs - runtime.lastAttackMs >= runtime.attackCooldownSec * 850) {
+          isAttackFrame = true;
+          runtime.lastAttackMs = nowMs;
+          runtime.recoilUntilMs = nowMs + ENEMY_RECOIL_MS;
+        }
+      } else if (cyclePos >= runtime.attackCooldownSec - runtime.windupSec) {
+        phase = "windup";
+        const charge = clampNum(
+          (cyclePos - (runtime.attackCooldownSec - runtime.windupSec)) /
+            Math.max(0.05, runtime.windupSec - 0.12),
+          0,
+          1,
+        );
+        torsoRot.x = -10 * charge;
+        armLRot.x = -46 * charge;
+        armRRot.x = -52 * charge;
+      }
+    }
+  }
+
+  return {
+    id: runtime.id,
+    kind: runtime.kind,
+    phase,
+    alive: true,
+    visible: true,
+    position: { x: px, y: py, z: pz },
+    rootRotationDeg: rootRot,
+    torsoRotationDeg: torsoRot,
+    turretRotationDeg: turretRot,
+    armLRotationDeg: armLRot,
+    armRRotationDeg: armRRot,
+    legLRotationDeg: legLRot,
+    legRRotationDeg: legRRot,
+    torsoOffsetY,
+    isAttackFrame,
+    canAttack,
+    attackDamage: runtime.attackDamage,
+    collapseProgress: 0,
+  };
+}
+
+export function stepEnemyAnimations(
+  state: MatchState,
+  runtimes: Record<EnemyRigId, EnemyAnimRuntime>,
+  playerPos: Partial<Vec3> | null | undefined,
+  nowMs: number,
+  dtSec = ENEMY_ANIMATION_TICK_MS / 1000,
+): EnemyPose[] {
+  const poses: EnemyPose[] = [];
+  for (const enemyId of ENEMY_RIG_IDS) {
+    const rt = runtimes[enemyId];
+    if (!rt) continue;
+    poses.push(evaluateEnemyPose(state, rt, playerPos, nowMs, dtSec));
+  }
+  return poses;
 }
