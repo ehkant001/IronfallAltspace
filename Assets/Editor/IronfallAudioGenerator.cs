@@ -46,8 +46,13 @@ namespace IronfallAltspace.Editor
             WriteWav("jump_pad.wav", GenerateJumpPad());
             WriteWav("hardpoint_capture.wav", GenerateHardpointCapture());
 
+            // v19 + v20 Breach Boss Siren, Fuel Cell Explosion & Repair Bay Audio
+            WriteWav("fuel_explosion.wav", GenerateFuelExplosion());
+            WriteWav("repair_bay.wav", GenerateRepairBay());
+            WriteWav("boss_siren.wav", GenerateBossSiren());
+
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallAudioGenerator] Generated 19 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
+            Debug.Log("[IronfallAudioGenerator] Generated 22 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
         }
 
         private static void EnsureFolder(string path)
@@ -635,6 +640,71 @@ namespace IronfallAltspace.Editor
                 buf[i] = SoftClip(s * 1.2f);
             }
             return FinalizeClip(buf, 0.92f);
+        }
+
+        // 20. fuel_explosion.wav — Deep concussive plasma fuel cell detonation
+        private static float[] GenerateFuelExplosion()
+        {
+            int count = (int)(SampleRate * 1.15f);
+            float[] buf = new float[count];
+            var rng = new System.Random(2001);
+            float lp = 0f;
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.85f + white * 0.15f;
+
+                float f = 130f * Mathf.Exp(-t * 5.2f) + 26f;
+                phase += 2f * Mathf.PI * f / SampleRate;
+                float blast = Mathf.Sin(phase) * Mathf.Exp(-t * 3.0f) * 1.15f;
+                float roar = lp * Mathf.Exp(-t * 3.6f) * 0.95f;
+                float crackle = white * Mathf.Exp(-t * 18f) * 0.55f;
+                buf[i] = SoftClip((blast + roar + crackle) * 1.4f);
+            }
+            return FinalizeClip(buf, 0.95f);
+        }
+
+        // 21. repair_bay.wav — Sci-fi nanite repair hum + ascending shield-restore shimmer
+        private static float[] GenerateRepairBay()
+        {
+            int count = (int)(SampleRate * 0.85f);
+            float[] buf = new float[count];
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float f = Mathf.Lerp(260f, 880f, t / 0.85f);
+                phase += 2f * Mathf.PI * f / SampleRate;
+                float shimmer = (Mathf.Sin(phase) * 0.55f + Mathf.Sin(phase * 1.5f) * 0.25f) * Mathf.Clamp01(t * 15f) * Mathf.Exp(-t * 2.2f);
+                float chime = BootTone(t, 0.35f, 1046.5f, 0.45f) + BootTone(t, 0.52f, 1318.5f, 0.50f);
+                buf[i] = SoftClip((shimmer + chime) * 1.25f);
+            }
+            return FinalizeClip(buf, 0.90f);
+        }
+
+        // 22. boss_siren.wav — Pacific Rim Kaiju/Breach two-tone deep foghorn klaxon
+        private static float[] GenerateBossSiren()
+        {
+            int count = (int)(SampleRate * 1.80f);
+            float[] buf = new float[count];
+            float phase = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float hornF = t < 0.90f ? Mathf.Lerp(118f, 92f, t / 0.90f) : Mathf.Lerp(112f, 76f, (t - 0.90f) / 0.90f);
+                phase += 2f * Mathf.PI * hornF / SampleRate;
+                float env = t < 0.90f
+                    ? Mathf.Clamp01(t * 18f) * Mathf.Clamp01((0.86f - t) * 14f)
+                    : Mathf.Clamp01((t - 0.94f) * 18f) * Mathf.Clamp01((1.78f - t) * 10f);
+                float brass = (Mathf.Sin(phase) + 0.55f * Mathf.Sin(phase * 2f) + 0.35f * Mathf.Sin(phase * 3f) + 0.20f * Mathf.Sin(phase * 4f)) * env;
+                buf[i] = SoftClip(brass * 1.35f);
+            }
+            return FinalizeClip(buf, 0.95f);
         }
 
         private static float SoftClip(float x) => (float)Math.Tanh(x);

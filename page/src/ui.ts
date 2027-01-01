@@ -57,6 +57,7 @@ const MODE_LABELS: Record<GameMode, string> = {
   gauntlet: "GAUNTLET",
   jaeger_brawl: "JAEGER BRAWL",
   king_of_shatterdome: "SHATTERDOME",
+  breach_defense: "BREACH DEFENSE",
   proving_grounds: "PROVING",
 };
 
@@ -65,6 +66,7 @@ const LABEL_TO_MODE: Record<string, GameMode> = {
   TDM: "tdm",
   "JAEGER BRAWL": "jaeger_brawl",
   SHATTERDOME: "king_of_shatterdome",
+  "BREACH DEFENSE": "breach_defense",
   PROVING: "proving_grounds",
   GAUNTLET: "gauntlet",
 };
@@ -95,7 +97,7 @@ const MODE_CHOICES: readonly BoardChoice[] = [
   { name: "JAEGER BRAWL", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked },
   { name: "ATTRITION", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
   { name: "SHATTERDOME", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
-  { name: "PROVING", colour: "#28E5C0", pale: FOUNDRY_PALETTE.unpicked },
+  { name: "BREACH DEFENSE", colour: "#D93636", pale: FOUNDRY_PALETTE.unpicked },
 ];
 
 const TEAM_CHOICES: readonly BoardChoice[] = [
@@ -265,8 +267,14 @@ export function buildScoreboardValues(
         .join(" ")
     : "A:- B:- C:-";
 
-  const bestText =
-    match.roundPhase === "postmatch" && match.mvpSummary
+  const breachLine =
+    match.mode === "breach_defense" || match.breach?.bossActive
+      ? `WAVE ${match.breach?.wave ?? 1}/${match.breach?.maxWaves ?? 5}  |  BOSS HP: ${match.breach?.bossHp ?? 0}/${match.breach?.bossMaxHp ?? 5000} (SHD ${match.breach?.bossShield ?? 0})`
+      : null;
+
+  const bestText = breachLine
+    ? `BRAND: ${brand.label} (${brand.code})  |  ${breachLine}`
+    : match.roundPhase === "postmatch" && match.mvpSummary
       ? `BRAND: ${brand.label} (${brand.code})  |  ${match.mvpSummary}`
       : match.bestGauntletSec !== null
         ? `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  BEST: ${match.bestGauntletSec.toFixed(2)}s`

@@ -1084,6 +1084,19 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       "PilotJumpPad_3",
       "PilotJumpPad_4"
     ],
+    fuelCells: [
+      "FuelCell_1",
+      "FuelCell_2",
+      "FuelCell_3",
+      "FuelCell_4"
+    ],
+    supplyPods: {
+      core: "SupplyPod_Core",
+      repair: "SupplyPod_Repair"
+    },
+    repairBayWest: "RepairBay_West",
+    bossSiegeUnit: "Boss_SiegeUnit",
+    weakpointBossCore: "Weakpoint_BossCore",
     racks: {
       militia: "Rack_Militia",
       apex: "Rack_Apex"
@@ -1140,6 +1153,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   // src/rules.ts
   var DRONE_MAX_HP = 60;
   var DRONE_RESPAWN_MS = 8e3;
+  var FUEL_CELL_RESPAWN_MS = 2e4;
+  var FUEL_CELL_SPLASH_DAMAGE = 180;
+  var BOSS_MAX_HP = 5e3;
+  var BOSS_MAX_SHIELD = 1200;
   var SHIELD_REGEN_DELAY_MS = 5e3;
   var WEAKPOINT_CRIT_MULTIPLIER = 1.75;
   var WEAKPOINT_CORE_BONUS = 15;
@@ -1613,8 +1630,185 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     gauntlet: { label: "GAUNTLET TIME-TRIAL", scoreLimit: 1, durationSec: 120 },
     jaeger_brawl: { label: "JAEGER BRAWL", scoreLimit: 15, durationSec: 300 },
     king_of_shatterdome: { label: "KING OF SHATTERDOME", scoreLimit: 200, durationSec: 360 },
+    breach_defense: { label: "BREACH DEFENSE", scoreLimit: 5, durationSec: 480 },
     proving_grounds: { label: "PROVING GROUNDS", scoreLimit: 999, durationSec: 600 }
   };
+  function createInitialBreach() {
+    return {
+      wave: 1,
+      maxWaves: 5,
+      waveEnemiesRemaining: 6,
+      bossActive: false,
+      bossHp: BOSS_MAX_HP,
+      bossMaxHp: BOSS_MAX_HP,
+      bossShield: BOSS_MAX_SHIELD,
+      bossMaxShield: BOSS_MAX_SHIELD,
+      victory: false
+    };
+  }
+  __name(createInitialBreach, "createInitialBreach");
+  function createInitialFuelCells() {
+    const cells = {};
+    for (const id of SCENE_IDS.fuelCells) {
+      cells[id] = { id, alive: true, respawnAtMs: 0 };
+    }
+    return cells;
+  }
+  __name(createInitialFuelCells, "createInitialFuelCells");
+  function startBreachWave(state, wave) {
+    const clamped = Math.max(1, Math.min(5, Math.floor(wave)));
+    if (!state.breach) state.breach = createInitialBreach();
+    state.breach.wave = clamped;
+    state.breach.waveEnemiesRemaining = 4 + clamped * 2;
+    state.breach.victory = false;
+    state.drones = createInitialDrones();
+    if (clamped >= 5) {
+      state.breach.bossActive = true;
+      state.breach.bossHp = BOSS_MAX_HP;
+      state.breach.bossShield = BOSS_MAX_SHIELD;
+      pushKillFeed(state, "[BREACH WAVE 5] 32m BOSS SIEGE UNIT DEPLOYED!");
+    } else {
+      state.breach.bossActive = false;
+      pushKillFeed(state, `[BREACH WAVE ${clamped}/5] ${state.breach.waveEnemiesRemaining} HOSTILES INBOUND`);
+    }
+    return state.breach;
+  }
+  __name(startBreachWave, "startBreachWave");
+  function applyBossDamage(state, dmg, isWeakpoint, attackerUid, nowMs = 0) {
+    if (!state.breach) state.breach = createInitialBreach();
+    const b = state.breach;
+    if (dmg <= 0 || b.bossHp <= 0) {
+      return {
+        hit: false,
+        isCrit: isWeakpoint,
+        finalDamage: 0,
+        shieldAbsorbed: 0,
+        hullDamage: 0,
+        defeated: b.bossHp <= 0,
+        bossHp: b.bossHp,
+        bossShield: b.bossShield
+      };
+    }
+    b.bossActive = true;
+    const finalDamage = isWeakpoint ? Math.round(dmg * WEAKPOINT_CRIT_MULTIPLIER) : Math.round(dmg);
+    let remaining = finalDamage;
+    let shieldAbsorbed = 0;
+    if (b.bossShield > 0) {
+      shieldAbsorbed = Math.min(b.bossShield, remaining);
+      b.bossShield -= shieldAbsorbed;
+      remaining -= shieldAbsorbed;
+    }
+    const hullDamage = Math.min(b.bossHp, remaining);
+    b.bossHp = Math.max(0, b.bossHp - hullDamage);
+    const uid = attackerUid ?? Object.keys(state.players)[0];
+    const attacker = uid ? state.players[uid] : void 0;
+    recordRangeShot(state, true, finalDamage, b.bossHp <= 0, nowMs);
+    if (isWeakpoint) {
+      state.rangeTelemetry.critsLanded += 1;
+      if (attacker) {
+        attacker.coreMeter = Math.min(100, attacker.coreMeter + WEAKPOINT_CORE_BONUS);
+        pushKillFeed(state, `[CRIT] ${attacker.name} -> BOSS CORE (${finalDamage} DMG)`);
+      }
+    }
+    const defeated = b.bossHp <= 0;
+    if (defeated) {
+      b.bossActive = false;
+      b.victory = true;
+      state.militiaScore += 50;
+      if (attacker) attacker.kills += 1;
+      pushKillFeed(state, "[BREACH VICTORY] 32m BOSS SIEGE UNIT DESTROYED!");
+      if (state.mode === "breach_defense") {
+        endRoundToPostmatch(state);
+      }
+    }
+    return {
+      hit: true,
+      isCrit: isWeakpoint,
+      finalDamage,
+      shieldAbsorbed,
+      hullDamage,
+      defeated,
+      bossHp: b.bossHp,
+      bossShield: b.bossShield
+    };
+  }
+  __name(applyBossDamage, "applyBossDamage");
+  function tickFuelCellRespawns(state, nowMs) {
+    if (!state.fuelCells) state.fuelCells = createInitialFuelCells();
+    const respawned = [];
+    for (const cell of Object.values(state.fuelCells)) {
+      if (!cell.alive && cell.respawnAtMs > 0 && nowMs >= cell.respawnAtMs) {
+        cell.alive = true;
+        cell.respawnAtMs = 0;
+        respawned.push(cell.id);
+      }
+    }
+    return respawned;
+  }
+  __name(tickFuelCellRespawns, "tickFuelCellRespawns");
+  function triggerFuelCellExplosion(state, cellId, attackerUid, nowMs = 0) {
+    tickFuelCellRespawns(state, nowMs);
+    const cell = state.fuelCells?.[cellId];
+    if (!cell || !cell.alive) {
+      return { exploded: false, cellId, splashHits: 0, totalSplashDamage: 0, respawnAtMs: cell?.respawnAtMs ?? 0 };
+    }
+    cell.alive = false;
+    cell.respawnAtMs = nowMs + FUEL_CELL_RESPAWN_MS;
+    const uid = attackerUid ?? Object.keys(state.players)[0] ?? "local-pilot";
+    let splashHits = 0;
+    let totalSplashDamage = 0;
+    const targets = listLiveRangeTargets(state).slice(0, 3);
+    for (const targetId of targets) {
+      const res = applyDroneHit(state, uid, targetId, FUEL_CELL_SPLASH_DAMAGE, nowMs);
+      if (res.hit) {
+        splashHits += 1;
+        totalSplashDamage += FUEL_CELL_SPLASH_DAMAGE;
+        recordRangeShot(state, true, FUEL_CELL_SPLASH_DAMAGE, res.destroyed, nowMs);
+      }
+    }
+    if (state.breach?.bossActive && state.breach.bossHp > 0) {
+      const bossRes = applyBossDamage(state, FUEL_CELL_SPLASH_DAMAGE, false, uid, nowMs);
+      if (bossRes.hit) {
+        splashHits += 1;
+        totalSplashDamage += bossRes.finalDamage;
+      }
+    }
+    pushKillFeed(state, `[CHAIN EXPLOSION] ${cellId} (${totalSplashDamage} SPLASH DMG)`);
+    return {
+      exploded: true,
+      cellId,
+      splashHits,
+      totalSplashDamage,
+      respawnAtMs: cell.respawnAtMs
+    };
+  }
+  __name(triggerFuelCellExplosion, "triggerFuelCellExplosion");
+  function activateSupplyPod(state, podKind, playerId, weight = "medium") {
+    if (!state.mechVitals) state.mechVitals = createInitialMechVitals();
+    const player = state.players[playerId];
+    const vitals = state.mechVitals[weight];
+    if (podKind === "core") {
+      if (!player) {
+        return { applied: false, podKind, coreMeter: 0, hull: vitals.hull, shield: vitals.shield };
+      }
+      player.coreMeter = Math.min(100, player.coreMeter + 50);
+      pushKillFeed(state, `[SUPPLY POD] ${player.name} +50% REACTOR CORE`);
+      return { applied: true, podKind, coreMeter: player.coreMeter, hull: vitals.hull, shield: vitals.shield };
+    }
+    vitals.hull = Math.min(vitals.maxHull, vitals.hull + 500);
+    vitals.shield = vitals.maxShield;
+    vitals.weaponHeat = 0;
+    vitals.overheated = false;
+    pushKillFeed(state, `[REPAIR BAY] +500 HULL & FULL SHIELDS RESTORED`);
+    return {
+      applied: true,
+      podKind,
+      coreMeter: player?.coreMeter ?? 0,
+      hull: vitals.hull,
+      shield: vitals.shield
+    };
+  }
+  __name(activateSupplyPod, "activateSupplyPod");
   function createInitialHardpoints() {
     return {
       Hardpoint_Alpha: {
@@ -2018,6 +2212,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       winner: null,
       players: {},
       drones: createInitialDrones(),
+      fuelCells: createInitialFuelCells(),
+      breach: createInitialBreach(),
       hardpoints: createInitialHardpoints(),
       mechDash: createInitialMechDash(),
       mechVitals: createInitialMechVitals(),
@@ -2129,7 +2325,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     state.gauntletTargetsLeft = mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0;
     state.winner = null;
     state.drones = createInitialDrones();
+    state.fuelCells = createInitialFuelCells();
+    state.breach = createInitialBreach();
     state.hardpoints = createInitialHardpoints();
+    if (mode === "breach_defense") {
+      startBreachWave(state, 1);
+    }
     state.mechDash = createInitialMechDash();
     state.mechVitals = createInitialMechVitals();
     state.rangeTelemetry = createInitialRangeTelemetry();
@@ -3201,6 +3402,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     gauntlet: "GAUNTLET",
     jaeger_brawl: "JAEGER BRAWL",
     king_of_shatterdome: "SHATTERDOME",
+    breach_defense: "BREACH DEFENSE",
     proving_grounds: "PROVING"
   };
   var LABEL_TO_MODE = {
@@ -3208,6 +3410,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     TDM: "tdm",
     "JAEGER BRAWL": "jaeger_brawl",
     SHATTERDOME: "king_of_shatterdome",
+    "BREACH DEFENSE": "breach_defense",
     PROVING: "proving_grounds",
     GAUNTLET: "gauntlet"
   };
@@ -3233,7 +3436,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     { name: "JAEGER BRAWL", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked },
     { name: "ATTRITION", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
     { name: "SHATTERDOME", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
-    { name: "PROVING", colour: "#28E5C0", pale: FOUNDRY_PALETTE.unpicked }
+    { name: "BREACH DEFENSE", colour: "#D93636", pale: FOUNDRY_PALETTE.unpicked }
   ];
   var TEAM_CHOICES = [
     { name: "MILITIA", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
@@ -3329,7 +3532,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       const tag = hp.owner === "militia" ? "MIL" : hp.owner === "apex" ? "APX" : "-";
       return `${hp.label}:${tag}`;
     }).join(" ") : "A:- B:- C:-";
-    const bestText = match2.roundPhase === "postmatch" && match2.mvpSummary ? `BRAND: ${brand.label} (${brand.code})  |  ${match2.mvpSummary}` : match2.bestGauntletSec !== null ? `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  BEST: ${match2.bestGauntletSec.toFixed(2)}s` : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]`;
+    const breachLine = match2.mode === "breach_defense" || match2.breach?.bossActive ? `WAVE ${match2.breach?.wave ?? 1}/${match2.breach?.maxWaves ?? 5}  |  BOSS HP: ${match2.breach?.bossHp ?? 0}/${match2.breach?.bossMaxHp ?? 5e3} (SHD ${match2.breach?.bossShield ?? 0})` : null;
+    const bestText = breachLine ? `BRAND: ${brand.label} (${brand.code})  |  ${breachLine}` : match2.roundPhase === "postmatch" && match2.mvpSummary ? `BRAND: ${brand.label} (${brand.code})  |  ${match2.mvpSummary}` : match2.bestGauntletSec !== null ? `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  BEST: ${match2.bestGauntletSec.toFixed(2)}s` : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]`;
     const statusBadge = match2.winner === "militia" ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan } : match2.winner === "apex" ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange } : match2.phase === "playing" ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold } : { words: brand.shortLabel, colour: brand.accentHex };
     const feed = match2.killFeed.slice(0, 4);
     return {
@@ -3452,7 +3656,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
 
   // src/main.ts
   var STATE_PATH = "ironfall.match";
-  var MODES = ["jaeger_brawl", "attrition", "king_of_shatterdome", "proving_grounds"];
+  var MODES = ["jaeger_brawl", "attrition", "king_of_shatterdome", "breach_defense"];
   var TITANS = ["striker", "vanguard", "heavy"];
   var TRACER_DURATION_MS = 250;
   var BLAST_DURATION_MS = 600;
@@ -3508,6 +3712,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     if (!parsed.hardpoints) {
       parsed.hardpoints = createInitialHardpoints();
     }
+    if (!parsed.fuelCells) {
+      parsed.fuelCells = createInitialFuelCells();
+    }
+    if (!parsed.breach) {
+      parsed.breach = createInitialBreach();
+    }
     if (!parsed.roundPhase) {
       parsed.roundPhase = parsed.phase === "playing" ? "active" : parsed.phase === "ended" ? "postmatch" : "lobby";
     }
@@ -3541,16 +3751,21 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     const meName = getLocalName(scene);
     ensurePlayer(match, meUid, meName);
     const allTargetIds = [...SCENE_IDS.targetDrones, ...SCENE_IDS.rangeTargets];
-    const [tracerObjects, blastObjects, targetEntries] = await Promise.all([
+    const [tracerObjects, blastObjects, targetEntries, fuelEntries] = await Promise.all([
       findPoolObjects(scene, SCENE_IDS.tracerPool),
       findPoolObjects(scene, SCENE_IDS.blastPool),
-      Promise.all(allTargetIds.map(async (id) => [id, await scene.Find(id)]))
+      Promise.all(allTargetIds.map(async (id) => [id, await scene.Find(id)])),
+      Promise.all(SCENE_IDS.fuelCells.map(async (id) => [id, await scene.Find(id)]))
     ]);
     const tracers = effectPool(tracerObjects, TRACER_DURATION_MS);
     const blasts = effectPool(blastObjects, BLAST_DURATION_MS);
     const targetObjects = /* @__PURE__ */ new Map();
     for (const [id, obj] of targetEntries) {
       if (obj) targetObjects.set(id, obj);
+    }
+    const fuelObjects = /* @__PURE__ */ new Map();
+    for (const [id, obj] of fuelEntries) {
+      if (obj) fuelObjects.set(id, obj);
     }
     const targetActiveMemo = /* @__PURE__ */ new Map();
     let boards = null;
@@ -3560,6 +3775,17 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       const targetUpdates = [];
       for (const [id, obj] of targetObjects.entries()) {
         const alive = match.drones[id]?.alive ?? true;
+        if (targetActiveMemo.get(id) !== alive) {
+          targetActiveMemo.set(id, alive);
+          targetUpdates.push(
+            obj.SetActive(alive).catch(() => {
+              targetActiveMemo.delete(id);
+            })
+          );
+        }
+      }
+      for (const [id, obj] of fuelObjects.entries()) {
+        const alive = match.fuelCells?.[id]?.alive ?? true;
         if (targetActiveMemo.get(id) !== alive) {
           targetActiveMemo.set(id, alive);
           targetUpdates.push(
@@ -3661,7 +3887,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         }
       }
       const respawned = tickDroneRespawns(match, now);
-      if (respawned.length > 0 || hardpointChanged) {
+      const fuelRespawned = tickFuelCellRespawns(match, now);
+      if (respawned.length > 0 || fuelRespawned.length > 0 || hardpointChanged) {
         void persistMatch();
       } else if (match.phase === "playing") {
         queueSceneWork(() => {
@@ -3738,6 +3965,24 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
           blasts.burstAt(payload.point);
         }
         const now = Date.now();
+        if (payload.hitName && match.fuelCells?.[payload.hitName]) {
+          const exp = triggerFuelCellExplosion(match, payload.hitName, meUid, now);
+          if (exp.exploded) {
+            blasts.burstAt(payload.point);
+            blasts.burstAt({ x: payload.point.x + 2, y: payload.point.y + 1.5, z: payload.point.z });
+            await persistMatch();
+          }
+          return { kind: "fuel_cell", payload, result: exp };
+        }
+        if (payload.hitName === SCENE_IDS.bossSiegeUnit || payload.hitName === SCENE_IDS.weakpointBossCore) {
+          const isWeakpoint = payload.hitName === SCENE_IDS.weakpointBossCore;
+          const bossRes = applyBossDamage(match, payload.damage, isWeakpoint, meUid, now);
+          if (isWeakpoint || bossRes.defeated) {
+            blasts.burstAt(payload.point);
+          }
+          await persistMatch();
+          return { kind: "boss", payload, result: bossRes };
+        }
         if (payload.hitName && (isWeakpointHit(payload.hitName) || match.drones[payload.hitName])) {
           const outcome = applyWeakpointOrTargetHit(
             match,
@@ -3818,6 +4063,29 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         await persistMatch();
         return match;
       }, "rematch"),
+      startBreachWave: /* @__PURE__ */ __name(async (wave) => {
+        const b = startBreachWave(match, wave);
+        await persistMatch();
+        return b;
+      }, "startBreachWave"),
+      triggerFuelCell: /* @__PURE__ */ __name(async (cellId) => {
+        const exp = triggerFuelCellExplosion(match, cellId, meUid, Date.now());
+        if (exp.exploded) {
+          blasts.burstAt({ x: 0, y: 2.5, z: 0 });
+          await persistMatch();
+        }
+        return exp;
+      }, "triggerFuelCell"),
+      activateSupplyPod: /* @__PURE__ */ __name(async (podKind) => {
+        const p = ensurePlayer(match, meUid, meName);
+        const weight = p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+        const res = activateSupplyPod(match, podKind, meUid, weight);
+        await persistMatch();
+        await scene.ShowToast?.(
+          podKind === "core" ? `SUPPLY POD: +50% REACTOR CORE (${Math.round(res.coreMeter)}%)` : `REPAIR BAY: +500 HULL & FULL SHIELDS RESTORED`
+        ).catch(() => void 0);
+        return res;
+      }, "activateSupplyPod"),
       onGauntletGate: /* @__PURE__ */ __name(async (gate) => {
         const res = handleGauntletGate(match, gate, Date.now());
         if (res.action === "finished" && res.finalSec !== null) {
@@ -4022,7 +4290,40 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
           if (ev.detail?.user && !ev.detail.user.isLocal) return;
           void api.onHardpointEvent(hpId, "exit");
         });
-      })
+      }),
+      ...SCENE_IDS.fuelCells.map(async (cellId) => {
+        const cellObj = fuelObjects.get(cellId);
+        if (!cellObj) return;
+        cellObj.On("click", () => {
+          void api.triggerFuelCell(cellId);
+        });
+      }),
+      (async () => {
+        const corePod = await scene.Find(SCENE_IDS.supplyPods.core);
+        if (corePod) {
+          corePod.On("click", () => void api.activateSupplyPod("core"));
+          corePod.On("trigger-enter", (ev) => {
+            if (ev.detail?.user && !ev.detail.user.isLocal) return;
+            void api.activateSupplyPod("core");
+          });
+        }
+        const repairPod = await scene.Find(SCENE_IDS.supplyPods.repair);
+        if (repairPod) {
+          repairPod.On("click", () => void api.activateSupplyPod("repair"));
+          repairPod.On("trigger-enter", (ev) => {
+            if (ev.detail?.user && !ev.detail.user.isLocal) return;
+            void api.activateSupplyPod("repair");
+          });
+        }
+        const repairBay = await scene.Find(SCENE_IDS.repairBayWest);
+        if (repairBay) {
+          repairBay.On("click", () => void api.activateSupplyPod("repair"));
+          repairBay.On("trigger-enter", (ev) => {
+            if (ev.detail?.user && !ev.detail.user.isLocal) return;
+            void api.activateSupplyPod("repair");
+          });
+        }
+      })()
     ]);
     globalThis.__IRONFALL__ = api;
     queueSceneWork(syncSceneVisuals);

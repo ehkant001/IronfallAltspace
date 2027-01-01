@@ -2,14 +2,18 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   activateReactorCore,
+  activateSupplyPod,
   addDropMeter,
   addWeaponHeat,
   ANTI_TITAN_BONUS_MULTIPLIER,
+  applyBossDamage,
   applyCombatHit,
   applyDroneHit,
   applyMechDamage,
   applyOrdnanceStrike,
   applyWeakpointOrTargetHit,
+  BOSS_MAX_HP,
+  BOSS_MAX_SHIELD,
   BRAND_ORDER,
   BRAND_SPECS,
   callTitanfall,
@@ -22,6 +26,7 @@ import {
   ejectFromTitan,
   endRoundToPostmatch,
   ensurePlayer,
+  FUEL_CELL_RESPAWN_MS,
   handleGauntletGate,
   MECH_COMBAT_POOLS,
   MECH_CONSOLE_SPECS,
@@ -33,12 +38,16 @@ import {
   selectNextLiveRangeTarget,
   setBrand,
   SHIELD_REGEN_DELAY_MS,
+  startBreachWave,
   startRound,
+  tickAiPatrol,
   tickDashRecharge,
   tickDroneRespawns,
+  tickFuelCellRespawns,
   tickHardpoints,
   tickShieldRegen,
   tickWeaponHeat,
+  triggerFuelCellExplosion,
   triggerJaegerDrop,
   WEAKPOINT_CORE_BONUS,
   WEAKPOINT_CRIT_MULTIPLIER,
@@ -105,6 +114,13 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "JaegerDropBeacon",
       "PilotJumpPad_1",
       "PilotJumpPad_4",
+      "FuelCell_1",
+      "FuelCell_4",
+      "SupplyPod_Core",
+      "SupplyPod_Repair",
+      "RepairBay_West",
+      "Boss_SiegeUnit",
+      "Weakpoint_BossCore",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
@@ -606,6 +622,75 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(match.roundPhase, "active");
     assert.equal(match.militiaScore, 0);
     assert.equal(match.hardpoints.Hardpoint_Alpha.owner, null);
+  });
+
+  it("runs Breach Defense waves, 32m Boss weakpoint crits/defeat, and AI drone patrol", () => {
+    const match = createInitialMatch("breach_defense", 0);
+    const p1 = ensurePlayer(match, "u1", "Marshal", "militia");
+    startRound(match, "breach_defense", 1000);
+
+    assert.equal(match.breach.wave, 1);
+    assert.equal(match.breach.bossActive, false);
+
+    // Deterministic AI patrol positions for alive drones
+    const patrol = tickAiPatrol(match, 2500);
+    assert.equal(Object.keys(patrol).length, 6);
+    assert.ok(Number.isFinite(patrol.TargetDrone_1.x));
+
+    // Wave 5 spawns 32m Boss Siege Unit (5000 HP / 1200 Shield)
+    startBreachWave(match, 5);
+    assert.equal(match.breach.bossActive, true);
+    assert.equal(match.breach.bossHp, BOSS_MAX_HP);
+    assert.equal(match.breach.bossShield, BOSS_MAX_SHIELD);
+
+    // Weakpoint_BossCore applies 1.75x crit and grants +15% Core
+    const crit = applyBossDamage(match, 1000, true, "u1", 3000);
+    assert.equal(crit.isCrit, true);
+    assert.equal(crit.finalDamage, 1750);
+    assert.equal(crit.shieldAbsorbed, 1200);
+    assert.equal(crit.hullDamage, 550);
+    assert.ok(p1.coreMeter >= WEAKPOINT_CORE_BONUS);
+
+    // Finishing blow defeats Boss and triggers victory + postmatch
+    const kill = applyBossDamage(match, 5000, false, "u1", 4000);
+    assert.equal(kill.defeated, true);
+    assert.equal(match.breach.victory, true);
+    assert.equal(match.roundPhase, "postmatch");
+  });
+
+  it("handles Explosive Fuel Cell splash/respawn and Supply Pod / Repair Bay healing", () => {
+    const match = createInitialMatch("attrition", 0);
+    const p1 = ensurePlayer(match, "u1", "Engineer", "militia");
+    startRound(match, "attrition", 1000);
+
+    // Fuel Cell chain explosion splashes nearby targets and respawns in 20s
+    const exp = triggerFuelCellExplosion(match, "FuelCell_1", "u1", 2000);
+    assert.equal(exp.exploded, true);
+    assert.equal(exp.splashHits, 3);
+    assert.ok(exp.totalSplashDamage > 0);
+    assert.equal(match.fuelCells.FuelCell_1.alive, false);
+
+    // Second hit before respawn is ignored
+    assert.equal(triggerFuelCellExplosion(match, "FuelCell_1", "u1", 5000).exploded, false);
+
+    // Respawns after 20s
+    assert.deepEqual(tickFuelCellRespawns(match, 2000 + FUEL_CELL_RESPAWN_MS - 1), []);
+    assert.deepEqual(tickFuelCellRespawns(match, 2000 + FUEL_CELL_RESPAWN_MS), ["FuelCell_1"]);
+    assert.equal(match.fuelCells.FuelCell_1.alive, true);
+
+    // SupplyPod_Core grants +50% Reactor Core
+    const corePod = activateSupplyPod(match, "core", "u1", "medium");
+    assert.equal(corePod.applied, true);
+    assert.ok(p1.coreMeter >= 50);
+
+    // SupplyPod_Repair / RepairBay_West restores +500 Hull & full Shields
+    applyMechDamage(match, "medium", 950, 3000); // 450 shield + 500 hull -> 600 hull, 0 shield
+    assert.equal(match.mechVitals.medium.hull, 600);
+    assert.equal(match.mechVitals.medium.shield, 0);
+
+    const repair = activateSupplyPod(match, "repair", "u1", "medium");
+    assert.equal(repair.hull, 1100);
+    assert.equal(repair.shield, 450);
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

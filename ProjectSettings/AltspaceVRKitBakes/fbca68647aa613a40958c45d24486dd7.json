@@ -1,7 +1,7 @@
 {
     "lightmaps": [
-        "file:df5bee94e5672431d5665742d1963d6e",
-        "file:18d87935cfefd22efa2f53a1c59089a2"
+        "file:d93e2370215db3655f65fcdf7f4a0072",
+        "file:9b2d6580f46d71c117465247a92d630a"
     ],
     "baked": [
         {
@@ -1017,6 +1017,18 @@
             "state": "76.00 28.82 0.00 0.000 -0.707 0.000 0.707 30.24 0.18 0.36 mesh Cube 24"
         },
         {
+            "path": "FrontierFoundryArena/LiveFiringRange/Sign_BreachBoss/SignBacking",
+            "state": "78.00 35.80 0.00 0.000 -0.707 0.000 0.707 28.00 3.20 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/Sign_BreachBoss/TopGlowBar",
+            "state": "78.00 37.48 0.00 0.000 -0.707 0.000 0.707 28.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/LiveFiringRange/Sign_BreachBoss/BotGlowBar",
+            "state": "78.00 34.12 0.00 0.000 -0.707 0.000 0.707 28.24 0.18 0.36 mesh Cube 24"
+        },
+        {
             "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_0/Base",
             "state": "24.00 0.55 -48.00 0.000 0.629 0.000 0.777 5.20 1.10 1.30 mesh Cube 24"
         },
@@ -1295,6 +1307,150 @@
         {
             "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/PilotJumpPad_4/ChevronR",
             "state": "1.35 1.28 72.00 0.000 0.000 0.000 1.000 0.14 2.20 0.14 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_1/Plinth",
+            "state": "28.00 0.25 -26.00 0.000 0.000 0.000 1.000 2.60 0.50 2.60 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_1/TopCap",
+            "state": "28.00 4.25 -26.00 0.000 0.000 0.000 1.000 2.00 0.40 2.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_1/CageBand",
+            "state": "28.00 2.25 -26.00 0.000 0.000 0.000 1.000 1.95 0.32 1.95 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_2/Plinth",
+            "state": "28.00 0.25 26.00 0.000 0.000 0.000 1.000 2.60 0.50 2.60 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_2/TopCap",
+            "state": "28.00 4.25 26.00 0.000 0.000 0.000 1.000 2.00 0.40 2.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_2/CageBand",
+            "state": "28.00 2.25 26.00 0.000 0.000 0.000 1.000 1.95 0.32 1.95 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_3/Plinth",
+            "state": "52.00 0.25 -18.00 0.000 0.000 0.000 1.000 2.60 0.50 2.60 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_3/TopCap",
+            "state": "52.00 4.25 -18.00 0.000 0.000 0.000 1.000 2.00 0.40 2.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_3/CageBand",
+            "state": "52.00 2.25 -18.00 0.000 0.000 0.000 1.000 1.95 0.32 1.95 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_4/Plinth",
+            "state": "52.00 0.25 18.00 0.000 0.000 0.000 1.000 2.60 0.50 2.60 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_4/TopCap",
+            "state": "52.00 4.25 18.00 0.000 0.000 0.000 1.000 2.00 0.40 2.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/FuelCell_4/CageBand",
+            "state": "52.00 2.25 18.00 0.000 0.000 0.000 1.000 1.95 0.32 1.95 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Core/PodBase",
+            "state": "2.00 0.25 -34.00 0.000 0.000 0.000 1.000 3.40 0.50 3.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Core/PodBody",
+            "state": "2.00 1.55 -34.00 0.000 0.000 0.000 1.000 2.20 2.20 2.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Core/PodCoreBand",
+            "state": "2.00 1.55 -34.00 0.000 0.000 0.000 1.000 2.35 0.45 2.35 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Core/PodSkyPin",
+            "state": "2.00 8.50 -34.00 0.000 0.000 0.000 1.000 0.20 14.00 0.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Core/SupplyPod_Core_Sign/SignBacking",
+            "state": "0.00 4.20 0.00 0.000 0.000 0.000 1.000 6.80 1.20 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Core/SupplyPod_Core_Sign/TopGlowBar",
+            "state": "0.00 4.88 0.00 0.000 0.000 0.000 1.000 7.04 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Core/SupplyPod_Core_Sign/BotGlowBar",
+            "state": "0.00 3.52 0.00 0.000 0.000 0.000 1.000 7.04 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Repair/PodBase",
+            "state": "2.00 0.25 34.00 0.000 0.000 0.000 1.000 3.40 0.50 3.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Repair/PodBody",
+            "state": "2.00 1.55 34.00 0.000 0.000 0.000 1.000 2.20 2.20 2.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Repair/PodCoreBand",
+            "state": "2.00 1.55 34.00 0.000 0.000 0.000 1.000 2.35 0.45 2.35 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Repair/PodSkyPin",
+            "state": "2.00 8.50 34.00 0.000 0.000 0.000 1.000 0.20 14.00 0.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Repair/SupplyPod_Repair_Sign/SignBacking",
+            "state": "0.00 4.20 0.00 0.000 0.000 0.000 1.000 6.80 1.20 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Repair/SupplyPod_Repair_Sign/TopGlowBar",
+            "state": "0.00 4.88 0.00 0.000 0.000 0.000 1.000 7.04 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/SupplyPod_Repair/SupplyPod_Repair_Sign/BotGlowBar",
+            "state": "0.00 3.52 0.00 0.000 0.000 0.000 1.000 7.04 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/RepairGridFloor",
+            "state": "-34.00 0.09 -56.00 0.000 0.000 0.000 1.000 12.50 0.14 12.50 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/RepairGlowL",
+            "state": "-40.00 0.16 -56.00 0.000 0.000 0.000 1.000 0.35 0.08 12.50 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/RepairGlowR",
+            "state": "-28.00 0.16 -56.00 0.000 0.000 0.000 1.000 0.35 0.08 12.50 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/ArchPillarL",
+            "state": "-40.00 5.50 -56.00 0.000 0.000 0.000 1.000 0.90 11.00 1.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/ArchPillarR",
+            "state": "-28.00 5.50 -56.00 0.000 0.000 0.000 1.000 0.90 11.00 1.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/ArchTop",
+            "state": "-34.00 11.20 -56.00 0.000 0.000 0.000 1.000 13.20 1.00 1.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/ArchGlow",
+            "state": "-34.00 10.60 -56.00 0.000 0.000 0.000 1.000 11.80 0.25 0.50 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/RepairBaySign/SignBacking",
+            "state": "0.00 12.80 0.00 0.000 0.000 0.000 1.000 12.80 1.60 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/RepairBaySign/TopGlowBar",
+            "state": "0.00 13.68 0.00 0.000 0.000 0.000 1.000 13.04 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/RepairBaySign/BotGlowBar",
+            "state": "0.00 11.92 0.00 0.000 0.000 0.000 1.000 13.04 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NE/BunkerBase",

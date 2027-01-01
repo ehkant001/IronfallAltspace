@@ -203,17 +203,25 @@ namespace IronfallAltspace.Editor
             BuildRangeTarget(rangeRoot.transform, "RangeTarget_50m", new Vector3(52f, 0f, 0f), Quaternion.Euler(0f, -90f, 0f), matSteel, matHazard, matAmberGlow);
             BuildRangeTarget(rangeRoot.transform, "RangeTarget_75m", new Vector3(64f, 0f, 34f), Quaternion.Euler(0f, -90f, 0f), matSteel, matHazard, matOrangeGlow);
 
-            // 2 Towering 22.0m Crimson Enemy Jaeger Dummies facing West toward the Shatterdome Hangar!
+            // 2 Towering 22.0m Crimson Enemy Jaeger Dummies flanking the Colossal 32m Apex Titan Breach Boss!
             var dummyPalette = LoadBrandPalette("ApexSyndicate", 1, matDrone, matHull, matChrome, matOrangeGlow);
             Quaternion faceWest = Quaternion.Euler(0f, -90f, 0f);
             MechKitbashBuilder.BuildArmoredMechDummy(
                 rangeRoot.transform, "ArmoredMechDummy_1",
-                new Vector3(74f, 0f, -22f), faceWest,
+                new Vector3(74f, 0f, -28f), faceWest,
                 rideLib, dummyPalette, "Mech_Medium_Vanguard.fbx", 22.0f);
             MechKitbashBuilder.BuildArmoredMechDummy(
                 rangeRoot.transform, "ArmoredMechDummy_2",
-                new Vector3(74f, 0f, 22f), faceWest,
+                new Vector3(74f, 0f, 28f), faceWest,
                 rideLib, dummyPalette, "Mech_Light_Strider.fbx", 22.0f);
+
+            // v19 Colossal 32.0m Apex Titan Breach Boss Siege Unit dead-center on East Breach Gate!
+            var bossPalette = LoadBrandPalette("ApexSyndicate", 3, matDrone, matOchre, matChrome, matAmberGlow);
+            MechKitbashBuilder.BuildBossSiegeUnit(
+                rangeRoot.transform, "Boss_SiegeUnit",
+                new Vector3(78f, 0f, 0f), faceWest,
+                rideLib, bossPalette, 32.0f);
+            BuildOverheadSign(rangeRoot.transform, "Sign_BreachBoss", new Vector3(78f, 35.8f, 0f), faceWest, "[ BREACH BOSS: APEX TITAN 32m ]", 28.0f, matHull, matOrangeGlow, 3.2f, 9.0f);
 
             // Tactical Pilot Cover along Range edges, leaving the 110m central Jaeger War Floor completely clear!
             BuildTacticalCover(rangeRoot.transform, matHazard, matSteel, matAmberGlow);
@@ -242,6 +250,17 @@ namespace IronfallAltspace.Editor
             BuildPilotJumpPad(tacticsRoot.transform, "PilotJumpPad_2", new Vector3(-42f, 0.08f, 56f), matSteel, matCyanGlow, jumpPadGraph, jumpPadClip);
             BuildPilotJumpPad(tacticsRoot.transform, "PilotJumpPad_3", new Vector3(84f, 0.08f, -46f), matSteel, matCyanGlow, jumpPadGraph, jumpPadClip);
             BuildPilotJumpPad(tacticsRoot.transform, "PilotJumpPad_4", new Vector3(0f, 0.08f, 72f), matSteel, matCyanGlow, jumpPadGraph, jumpPadClip);
+
+            // v20 4 Destructible Explosive Fuel Cells around central war floor & range cover!
+            BuildFuelCell(tacticsRoot.transform, "FuelCell_1", new Vector3(28f, 0f, -26f), matSteel, matHazard, matOrangeGlow);
+            BuildFuelCell(tacticsRoot.transform, "FuelCell_2", new Vector3(28f, 0f, 26f), matSteel, matHazard, matOrangeGlow);
+            BuildFuelCell(tacticsRoot.transform, "FuelCell_3", new Vector3(52f, 0f, -18f), matSteel, matHazard, matOrangeGlow);
+            BuildFuelCell(tacticsRoot.transform, "FuelCell_4", new Vector3(52f, 0f, 18f), matSteel, matHazard, matOrangeGlow);
+
+            // v20 2 Supply Drop Pods (Core +50% gold pod & Repair emerald pod) + West Hangar Repair Bay!
+            BuildSupplyPod(tacticsRoot.transform, "SupplyPod_Core", new Vector3(2f, 0f, -34f), "[ +50% REACTOR CORE ]", matSteel, matAmberGlow);
+            BuildSupplyPod(tacticsRoot.transform, "SupplyPod_Repair", new Vector3(2f, 0f, 34f), "[ REPAIR BATTERY ]", matSteel, matTealGlow);
+            BuildRepairBay(tacticsRoot.transform, "RepairBay_West", new Vector3(-34f, 0f, -56f), matSteel, matTealGlow);
 
             // =========================================================================
             // 5. PERIMETER ARMORED BUNKERS, EAST OBSERVATION CATWALK & NORTH PILOT GAUNTLET (Z=+88)
@@ -778,6 +797,74 @@ namespace IronfallAltspace.Editor
             }
         }
 
+        private static void BuildFuelCell(Transform parent, string name, Vector3 pos, Material steelMat, Material hazardMat, Material orangeGlow)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 2.2f, 0f);
+            col.size = new Vector3(2.4f, 4.4f, 2.4f);
+
+            MakeBox(root.transform, "Plinth", new Vector3(0f, 0.25f, 0f), new Vector3(2.6f, 0.50f, 2.6f), hazardMat, false);
+            var cyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            cyl.name = "PlasmaCoreCylinder";
+            cyl.transform.SetParent(root.transform, false);
+            cyl.transform.localPosition = new Vector3(0f, 2.25f, 0f);
+            cyl.transform.localScale = new Vector3(1.55f, 1.85f, 1.55f);
+            cyl.GetComponent<MeshRenderer>().sharedMaterial = orangeGlow;
+            Object.DestroyImmediate(cyl.GetComponent<Collider>());
+
+            MakeBox(root.transform, "TopCap", new Vector3(0f, 4.25f, 0f), new Vector3(2.0f, 0.40f, 2.0f), steelMat, false);
+            MakeBox(root.transform, "CageBand", new Vector3(0f, 2.25f, 0f), new Vector3(1.95f, 0.32f, 1.95f), steelMat, false);
+        }
+
+        private static void BuildSupplyPod(Transform parent, string name, Vector3 pos, string label, Material steelMat, Material glowMat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 1.6f, 0f);
+            col.size = new Vector3(3.2f, 3.2f, 3.2f);
+
+            MakeBox(root.transform, "PodBase", new Vector3(0f, 0.25f, 0f), new Vector3(3.4f, 0.50f, 3.4f), steelMat, false);
+            MakeBox(root.transform, "PodBody", new Vector3(0f, 1.55f, 0f), new Vector3(2.2f, 2.2f, 2.2f), steelMat, false);
+            MakeBox(root.transform, "PodCoreBand", new Vector3(0f, 1.55f, 0f), new Vector3(2.35f, 0.45f, 2.35f), glowMat, false);
+            MakeBox(root.transform, "PodSkyPin", new Vector3(0f, 8.5f, 0f), new Vector3(0.20f, 14f, 0.20f), glowMat, false);
+            BuildOverheadSign(root.transform, $"{name}_Sign", new Vector3(0f, 4.2f, 0f), Quaternion.identity, label, 6.8f, steelMat, glowMat, 1.2f, 3.6f);
+        }
+
+        private static void BuildRepairBay(Transform parent, string name, Vector3 pos, Material steelMat, Material emeraldGlow)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 3.5f, 0f);
+            col.size = new Vector3(12f, 7f, 12f);
+
+            MakeBox(root.transform, "RepairGridFloor", new Vector3(0f, 0.09f, 0f), new Vector3(12.5f, 0.14f, 12.5f), steelMat, true);
+            MakeBox(root.transform, "RepairGlowL", new Vector3(-6.0f, 0.16f, 0f), new Vector3(0.35f, 0.08f, 12.5f), emeraldGlow, false);
+            MakeBox(root.transform, "RepairGlowR", new Vector3(6.0f, 0.16f, 0f), new Vector3(0.35f, 0.08f, 12.5f), emeraldGlow, false);
+            MakeBox(root.transform, "ArchPillarL", new Vector3(-6.0f, 5.5f, 0f), new Vector3(0.9f, 11f, 1.2f), steelMat, true);
+            MakeBox(root.transform, "ArchPillarR", new Vector3(6.0f, 5.5f, 0f), new Vector3(0.9f, 11f, 1.2f), steelMat, true);
+            MakeBox(root.transform, "ArchTop", new Vector3(0f, 11.2f, 0f), new Vector3(13.2f, 1.0f, 1.4f), steelMat, false);
+            MakeBox(root.transform, "ArchGlow", new Vector3(0f, 10.6f, 0f), new Vector3(11.8f, 0.25f, 0.5f), emeraldGlow, false);
+            BuildOverheadSign(root.transform, "RepairBaySign", new Vector3(0f, 12.8f, 0f), Quaternion.identity, "[ HANGAR REPAIR & REARM BAY ]", 12.8f, steelMat, emeraldGlow, 1.6f, 4.8f);
+        }
+
         private static void BuildWeaponSpawner(
             Transform parent, string spawnerName, Vector3 localPos, string meshFileName, Vector3 fallbackScale,
             Material weaponMat, Material railMat, string weaponKind, string isAntiTitan, float fireRate,
@@ -1185,20 +1272,20 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1 (Wave 1 v18): Elevated 3/4 Grand Shatterdome tactical view showing Hardpoint_Alpha/Bravo/Charlie,
-            // JaegerDropBeacon orbital sky-beam, PilotJumpPad_1..4, towering 20m-26m Jaegers, and 22m Crimson Dummies!
+            // Shot 1 (Wave 2 v20): Dramatic 3/4 view looking across Explosive Fuel Cells, Supply Drop Pods,
+            // and glowing Repair Bay straight at the COLOSSAL 32m Apex Titan Breach Boss flanked by 22m Crimson Jaegers!
             CaptureOffscreenShot(
-                new Vector3(36f, 44f, -92f),
-                new Vector3(-12f, 8f, 0f),
-                62f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\wave1_v18_arena.png");
+                new Vector3(-18f, 16f, -54f),
+                new Vector3(72f, 15f, -2f),
+                64f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\wave2_v20_boss.png");
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] Wave 1 (v17+v18) Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] Wave 2 (v19+v20) Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)

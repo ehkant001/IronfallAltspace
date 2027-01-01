@@ -7,6 +7,7 @@ export type GameMode =
   | "gauntlet"
   | "jaeger_brawl"
   | "king_of_shatterdome"
+  | "breach_defense"
   | "proving_grounds";
 export type RoundLifecyclePhase = "lobby" | "active" | "postmatch";
 export type HardpointId = "Hardpoint_Alpha" | "Hardpoint_Bravo" | "Hardpoint_Charlie";
@@ -136,6 +137,24 @@ export interface RangeTelemetry {
   dps: number;
 }
 
+export interface BreachState {
+  wave: number;
+  maxWaves: number;
+  waveEnemiesRemaining: number;
+  bossActive: boolean;
+  bossHp: number;
+  bossMaxHp: number;
+  bossShield: number;
+  bossMaxShield: number;
+  victory: boolean;
+}
+
+export interface FuelCellState {
+  id: string;
+  alive: boolean;
+  respawnAtMs: number;
+}
+
 export interface HardpointState {
   id: HardpointId;
   label: "A" | "B" | "C";
@@ -182,6 +201,8 @@ export interface MatchState {
   winner: Team | "draw" | null;
   players: Record<string, PlayerState>;
   drones: Record<string, DroneState>;
+  fuelCells: Record<string, FuelCellState>;
+  breach: BreachState;
   hardpoints: Record<HardpointId, HardpointState>;
   mechDash: Record<MechWeightKey, DashChargeState>;
   mechVitals: Record<MechWeightKey, MechVitalsState>;
@@ -212,6 +233,10 @@ export interface GauntletGateResult {
 
 export const DRONE_MAX_HP = 60;
 export const DRONE_RESPAWN_MS = 8000;
+export const FUEL_CELL_RESPAWN_MS = 20000;
+export const FUEL_CELL_SPLASH_DAMAGE = 180;
+export const BOSS_MAX_HP = 5000;
+export const BOSS_MAX_SHIELD = 1200;
 export const SHIELD_REGEN_DELAY_MS = 5000;
 export const WEAKPOINT_CRIT_MULTIPLIER = 1.75;
 export const WEAKPOINT_CORE_BONUS = 15;
@@ -743,8 +768,253 @@ export const MODE_CONFIG: Record<GameMode, { label: string; scoreLimit: number; 
   gauntlet: { label: "GAUNTLET TIME-TRIAL", scoreLimit: 1, durationSec: 120 },
   jaeger_brawl: { label: "JAEGER BRAWL", scoreLimit: 15, durationSec: 300 },
   king_of_shatterdome: { label: "KING OF SHATTERDOME", scoreLimit: 200, durationSec: 360 },
+  breach_defense: { label: "BREACH DEFENSE", scoreLimit: 5, durationSec: 480 },
   proving_grounds: { label: "PROVING GROUNDS", scoreLimit: 999, durationSec: 600 },
 };
+
+export function createInitialBreach(): BreachState {
+  return {
+    wave: 1,
+    maxWaves: 5,
+    waveEnemiesRemaining: 6,
+    bossActive: false,
+    bossHp: BOSS_MAX_HP,
+    bossMaxHp: BOSS_MAX_HP,
+    bossShield: BOSS_MAX_SHIELD,
+    bossMaxShield: BOSS_MAX_SHIELD,
+    victory: false,
+  };
+}
+
+export function createInitialFuelCells(): Record<string, FuelCellState> {
+  const cells: Record<string, FuelCellState> = {};
+  for (const id of SCENE_IDS.fuelCells) {
+    cells[id] = { id, alive: true, respawnAtMs: 0 };
+  }
+  return cells;
+}
+
+export function startBreachWave(state: MatchState, wave: number): BreachState {
+  const clamped = Math.max(1, Math.min(5, Math.floor(wave)));
+  if (!state.breach) state.breach = createInitialBreach();
+  state.breach.wave = clamped;
+  state.breach.waveEnemiesRemaining = 4 + clamped * 2;
+  state.breach.victory = false;
+  state.drones = createInitialDrones();
+
+  if (clamped >= 5) {
+    state.breach.bossActive = true;
+    state.breach.bossHp = BOSS_MAX_HP;
+    state.breach.bossShield = BOSS_MAX_SHIELD;
+    pushKillFeed(state, "[BREACH WAVE 5] 32m BOSS SIEGE UNIT DEPLOYED!");
+  } else {
+    state.breach.bossActive = false;
+    pushKillFeed(state, `[BREACH WAVE ${clamped}/5] ${state.breach.waveEnemiesRemaining} HOSTILES INBOUND`);
+  }
+  return state.breach;
+}
+
+export interface BossDamageResult {
+  hit: boolean;
+  isCrit: boolean;
+  finalDamage: number;
+  shieldAbsorbed: number;
+  hullDamage: number;
+  defeated: boolean;
+  bossHp: number;
+  bossShield: number;
+}
+
+export function applyBossDamage(
+  state: MatchState,
+  dmg: number,
+  isWeakpoint: boolean,
+  attackerUid?: string,
+  nowMs = 0,
+): BossDamageResult {
+  if (!state.breach) state.breach = createInitialBreach();
+  const b = state.breach;
+  if (dmg <= 0 || b.bossHp <= 0) {
+    return {
+      hit: false,
+      isCrit: isWeakpoint,
+      finalDamage: 0,
+      shieldAbsorbed: 0,
+      hullDamage: 0,
+      defeated: b.bossHp <= 0,
+      bossHp: b.bossHp,
+      bossShield: b.bossShield,
+    };
+  }
+
+  b.bossActive = true;
+  const finalDamage = isWeakpoint ? Math.round(dmg * WEAKPOINT_CRIT_MULTIPLIER) : Math.round(dmg);
+  let remaining = finalDamage;
+  let shieldAbsorbed = 0;
+
+  if (b.bossShield > 0) {
+    shieldAbsorbed = Math.min(b.bossShield, remaining);
+    b.bossShield -= shieldAbsorbed;
+    remaining -= shieldAbsorbed;
+  }
+  const hullDamage = Math.min(b.bossHp, remaining);
+  b.bossHp = Math.max(0, b.bossHp - hullDamage);
+
+  const uid = attackerUid ?? Object.keys(state.players)[0];
+  const attacker = uid ? state.players[uid] : undefined;
+  recordRangeShot(state, true, finalDamage, b.bossHp <= 0, nowMs);
+
+  if (isWeakpoint) {
+    state.rangeTelemetry.critsLanded += 1;
+    if (attacker) {
+      attacker.coreMeter = Math.min(100, attacker.coreMeter + WEAKPOINT_CORE_BONUS);
+      pushKillFeed(state, `[CRIT] ${attacker.name} -> BOSS CORE (${finalDamage} DMG)`);
+    }
+  }
+
+  const defeated = b.bossHp <= 0;
+  if (defeated) {
+    b.bossActive = false;
+    b.victory = true;
+    state.militiaScore += 50;
+    if (attacker) attacker.kills += 1;
+    pushKillFeed(state, "[BREACH VICTORY] 32m BOSS SIEGE UNIT DESTROYED!");
+    if (state.mode === "breach_defense") {
+      endRoundToPostmatch(state);
+    }
+  }
+
+  return {
+    hit: true,
+    isCrit: isWeakpoint,
+    finalDamage,
+    shieldAbsorbed,
+    hullDamage,
+    defeated,
+    bossHp: b.bossHp,
+    bossShield: b.bossShield,
+  };
+}
+
+export function tickAiPatrol(
+  state: MatchState,
+  nowMs: number,
+): Record<string, { x: number; y: number; z: number }> {
+  const positions: Record<string, { x: number; y: number; z: number }> = {};
+  const t = nowMs / 1000;
+  SCENE_IDS.targetDrones.forEach((id, idx) => {
+    if (!state.drones?.[id]?.alive) return;
+    const phase = t * (0.55 + idx * 0.08) + idx * 1.1;
+    const baseZ = -32 + idx * 13;
+    positions[id] = {
+      x: Math.round((32 + Math.cos(phase) * 9) * 100) / 100,
+      y: Math.round((6.5 + Math.sin(phase * 1.4) * 2.2) * 100) / 100,
+      z: Math.round((baseZ + Math.sin(phase) * 6) * 100) / 100,
+    };
+  });
+  return positions;
+}
+
+export function tickFuelCellRespawns(state: MatchState, nowMs: number): string[] {
+  if (!state.fuelCells) state.fuelCells = createInitialFuelCells();
+  const respawned: string[] = [];
+  for (const cell of Object.values(state.fuelCells)) {
+    if (!cell.alive && cell.respawnAtMs > 0 && nowMs >= cell.respawnAtMs) {
+      cell.alive = true;
+      cell.respawnAtMs = 0;
+      respawned.push(cell.id);
+    }
+  }
+  return respawned;
+}
+
+export interface FuelCellExplosionResult {
+  exploded: boolean;
+  cellId: string;
+  splashHits: number;
+  totalSplashDamage: number;
+  respawnAtMs: number;
+}
+
+export function triggerFuelCellExplosion(
+  state: MatchState,
+  cellId: string,
+  attackerUid?: string,
+  nowMs = 0,
+): FuelCellExplosionResult {
+  tickFuelCellRespawns(state, nowMs);
+  const cell = state.fuelCells?.[cellId];
+  if (!cell || !cell.alive) {
+    return { exploded: false, cellId, splashHits: 0, totalSplashDamage: 0, respawnAtMs: cell?.respawnAtMs ?? 0 };
+  }
+
+  cell.alive = false;
+  cell.respawnAtMs = nowMs + FUEL_CELL_RESPAWN_MS;
+
+  const uid = attackerUid ?? Object.keys(state.players)[0] ?? "local-pilot";
+  let splashHits = 0;
+  let totalSplashDamage = 0;
+
+  const targets = listLiveRangeTargets(state).slice(0, 3);
+  for (const targetId of targets) {
+    const res = applyDroneHit(state, uid, targetId, FUEL_CELL_SPLASH_DAMAGE, nowMs);
+    if (res.hit) {
+      splashHits += 1;
+      totalSplashDamage += FUEL_CELL_SPLASH_DAMAGE;
+      recordRangeShot(state, true, FUEL_CELL_SPLASH_DAMAGE, res.destroyed, nowMs);
+    }
+  }
+
+  if (state.breach?.bossActive && state.breach.bossHp > 0) {
+    const bossRes = applyBossDamage(state, FUEL_CELL_SPLASH_DAMAGE, false, uid, nowMs);
+    if (bossRes.hit) {
+      splashHits += 1;
+      totalSplashDamage += bossRes.finalDamage;
+    }
+  }
+
+  pushKillFeed(state, `[CHAIN EXPLOSION] ${cellId} (${totalSplashDamage} SPLASH DMG)`);
+  return {
+    exploded: true,
+    cellId,
+    splashHits,
+    totalSplashDamage,
+    respawnAtMs: cell.respawnAtMs,
+  };
+}
+
+export function activateSupplyPod(
+  state: MatchState,
+  podKind: "core" | "repair",
+  playerId: string,
+  weight: MechWeightKey = "medium",
+): { applied: boolean; podKind: "core" | "repair"; coreMeter: number; hull: number; shield: number } {
+  if (!state.mechVitals) state.mechVitals = createInitialMechVitals();
+  const player = state.players[playerId];
+  const vitals = state.mechVitals[weight];
+
+  if (podKind === "core") {
+    if (!player) {
+      return { applied: false, podKind, coreMeter: 0, hull: vitals.hull, shield: vitals.shield };
+    }
+    player.coreMeter = Math.min(100, player.coreMeter + 50);
+    pushKillFeed(state, `[SUPPLY POD] ${player.name} +50% REACTOR CORE`);
+    return { applied: true, podKind, coreMeter: player.coreMeter, hull: vitals.hull, shield: vitals.shield };
+  }
+
+  vitals.hull = Math.min(vitals.maxHull, vitals.hull + 500);
+  vitals.shield = vitals.maxShield;
+  vitals.weaponHeat = 0;
+  vitals.overheated = false;
+  pushKillFeed(state, `[REPAIR BAY] +500 HULL & FULL SHIELDS RESTORED`);
+  return {
+    applied: true,
+    podKind,
+    coreMeter: player?.coreMeter ?? 0,
+    hull: vitals.hull,
+    shield: vitals.shield,
+  };
+}
 
 export function createInitialHardpoints(): Record<HardpointId, HardpointState> {
   return {
@@ -1289,6 +1559,8 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     winner: null,
     players: {},
     drones: createInitialDrones(),
+    fuelCells: createInitialFuelCells(),
+    breach: createInitialBreach(),
     hardpoints: createInitialHardpoints(),
     mechDash: createInitialMechDash(),
     mechVitals: createInitialMechVitals(),
@@ -1412,7 +1684,12 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   state.gauntletTargetsLeft = mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0;
   state.winner = null;
   state.drones = createInitialDrones();
+  state.fuelCells = createInitialFuelCells();
+  state.breach = createInitialBreach();
   state.hardpoints = createInitialHardpoints();
+  if (mode === "breach_defense") {
+    startBreachWave(state, 1);
+  }
   state.mechDash = createInitialMechDash();
   state.mechVitals = createInitialMechVitals();
   state.rangeTelemetry = createInitialRangeTelemetry();

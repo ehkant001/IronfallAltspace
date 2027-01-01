@@ -9,8 +9,10 @@ import {
 } from "altspacevr-kit/sdk";
 import {
   activateReactorCore,
+  activateSupplyPod,
   addDropMeter,
   addWeaponHeat,
+  applyBossDamage,
   applyCombatHit,
   applyOrdnanceStrike,
   applyWeakpointOrTargetHit,
@@ -20,7 +22,9 @@ import {
   completeGauntlet,
   type ConsoleAction,
   consumeDashCharge,
+  createInitialBreach,
   createInitialDrones,
+  createInitialFuelCells,
   createInitialHardpoints,
   createInitialMatch,
   createInitialMechDash,
@@ -46,22 +50,25 @@ import {
   resetRangeTargets,
   selectNextLiveRangeTarget,
   setBrand,
+  startBreachWave,
   startRound,
   TITAN_SPECS,
   type Team,
   type TitanClass,
   tickDashRecharge,
   tickDroneRespawns,
+  tickFuelCellRespawns,
   tickHardpoints,
   tickShieldRegen,
   tickWeaponHeat,
+  triggerFuelCellExplosion,
   triggerJaegerDrop,
 } from "./rules.ts";
 import { SCENE_IDS } from "./sceneIds.ts";
 import { type ArenaBoards, createArenaBoards } from "./ui.ts";
 
 const STATE_PATH = "ironfall.match";
-const MODES: GameMode[] = ["jaeger_brawl", "attrition", "king_of_shatterdome", "proving_grounds"];
+const MODES: GameMode[] = ["jaeger_brawl", "attrition", "king_of_shatterdome", "breach_defense"];
 const TITANS: TitanClass[] = ["striker", "vanguard", "heavy"];
 const TRACER_DURATION_MS = 250;
 const BLAST_DURATION_MS = 600;
@@ -124,6 +131,12 @@ function hydrateMatch(raw: unknown): MatchState | null {
   if (!parsed.hardpoints) {
     parsed.hardpoints = createInitialHardpoints();
   }
+  if (!parsed.fuelCells) {
+    parsed.fuelCells = createInitialFuelCells();
+  }
+  if (!parsed.breach) {
+    parsed.breach = createInitialBreach();
+  }
   if (!parsed.roundPhase) {
     parsed.roundPhase = parsed.phase === "playing" ? "active" : parsed.phase === "ended" ? "postmatch" : "lobby";
   }
@@ -167,10 +180,11 @@ async function bootWorld(): Promise<void> {
   const allTargetIds = [...SCENE_IDS.targetDrones, ...SCENE_IDS.rangeTargets];
 
   // Initialize pooled VFX objects (scene keeps them active at load to register BS Object Id)
-  const [tracerObjects, blastObjects, targetEntries] = await Promise.all([
+  const [tracerObjects, blastObjects, targetEntries, fuelEntries] = await Promise.all([
     findPoolObjects(scene, SCENE_IDS.tracerPool),
     findPoolObjects(scene, SCENE_IDS.blastPool),
     Promise.all(allTargetIds.map(async (id) => [id, await scene.Find(id)] as const)),
+    Promise.all(SCENE_IDS.fuelCells.map(async (id) => [id, await scene.Find(id)] as const)),
   ]);
 
   const tracers: EffectPool = effectPool(tracerObjects, TRACER_DURATION_MS);
@@ -178,6 +192,10 @@ async function bootWorld(): Promise<void> {
   const targetObjects = new Map<string, BS.GameObject>();
   for (const [id, obj] of targetEntries) {
     if (obj) targetObjects.set(id, obj);
+  }
+  const fuelObjects = new Map<string, BS.GameObject>();
+  for (const [id, obj] of fuelEntries) {
+    if (obj) fuelObjects.set(id, obj);
   }
   const targetActiveMemo = new Map<string, boolean>();
 
@@ -191,6 +209,17 @@ async function bootWorld(): Promise<void> {
     const targetUpdates: Promise<void>[] = [];
     for (const [id, obj] of targetObjects.entries()) {
       const alive = match.drones[id]?.alive ?? true;
+      if (targetActiveMemo.get(id) !== alive) {
+        targetActiveMemo.set(id, alive);
+        targetUpdates.push(
+          obj.SetActive(alive).catch(() => {
+            targetActiveMemo.delete(id);
+          }),
+        );
+      }
+    }
+    for (const [id, obj] of fuelObjects.entries()) {
+      const alive = match.fuelCells?.[id]?.alive ?? true;
       if (targetActiveMemo.get(id) !== alive) {
         targetActiveMemo.set(id, alive);
         targetUpdates.push(
@@ -302,7 +331,8 @@ async function bootWorld(): Promise<void> {
     }
 
     const respawned = tickDroneRespawns(match, now);
-    if (respawned.length > 0 || hardpointChanged) {
+    const fuelRespawned = tickFuelCellRespawns(match, now);
+    if (respawned.length > 0 || fuelRespawned.length > 0 || hardpointChanged) {
       void persistMatch();
     } else if (match.phase === "playing") {
       queueSceneWork(() => {
@@ -389,6 +419,29 @@ async function bootWorld(): Promise<void> {
       }
 
       const now = Date.now();
+      if (payload.hitName && match.fuelCells?.[payload.hitName]) {
+        const exp = triggerFuelCellExplosion(match, payload.hitName, meUid, now);
+        if (exp.exploded) {
+          blasts.burstAt(payload.point);
+          blasts.burstAt({ x: payload.point.x + 2, y: payload.point.y + 1.5, z: payload.point.z });
+          await persistMatch();
+        }
+        return { kind: "fuel_cell" as const, payload, result: exp };
+      }
+
+      if (
+        payload.hitName === SCENE_IDS.bossSiegeUnit ||
+        payload.hitName === SCENE_IDS.weakpointBossCore
+      ) {
+        const isWeakpoint = payload.hitName === SCENE_IDS.weakpointBossCore;
+        const bossRes = applyBossDamage(match, payload.damage, isWeakpoint, meUid, now);
+        if (isWeakpoint || bossRes.defeated) {
+          blasts.burstAt(payload.point);
+        }
+        await persistMatch();
+        return { kind: "boss" as const, payload, result: bossRes };
+      }
+
       if (payload.hitName && (isWeakpointHit(payload.hitName) || match.drones[payload.hitName])) {
         const outcome = applyWeakpointOrTargetHit(
           match,
@@ -475,6 +528,34 @@ async function bootWorld(): Promise<void> {
       rematchRound(match, Date.now());
       await persistMatch();
       return match;
+    },
+    startBreachWave: async (wave: number) => {
+      const b = startBreachWave(match, wave);
+      await persistMatch();
+      return b;
+    },
+    triggerFuelCell: async (cellId: string) => {
+      const exp = triggerFuelCellExplosion(match, cellId, meUid, Date.now());
+      if (exp.exploded) {
+        blasts.burstAt({ x: 0, y: 2.5, z: 0 });
+        await persistMatch();
+      }
+      return exp;
+    },
+    activateSupplyPod: async (podKind: "core" | "repair") => {
+      const p = ensurePlayer(match, meUid, meName);
+      const weight: MechWeightKey =
+        p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+      const res = activateSupplyPod(match, podKind, meUid, weight);
+      await persistMatch();
+      await scene
+        .ShowToast?.(
+          podKind === "core"
+            ? `SUPPLY POD: +50% REACTOR CORE (${Math.round(res.coreMeter)}%)`
+            : `REPAIR BAY: +500 HULL & FULL SHIELDS RESTORED`,
+        )
+        .catch(() => undefined);
+      return res;
     },
     onGauntletGate: async (gate: GauntletGate) => {
       const res = handleGauntletGate(match, gate, Date.now());
@@ -735,6 +816,39 @@ async function bootWorld(): Promise<void> {
         void api.onHardpointEvent(hpId, "exit");
       });
     }),
+    ...SCENE_IDS.fuelCells.map(async (cellId) => {
+      const cellObj = fuelObjects.get(cellId);
+      if (!cellObj) return;
+      cellObj.On("click", () => {
+        void api.triggerFuelCell(cellId);
+      });
+    }),
+    (async () => {
+      const corePod = await scene.Find(SCENE_IDS.supplyPods.core);
+      if (corePod) {
+        corePod.On("click", () => void api.activateSupplyPod("core"));
+        corePod.On("trigger-enter", (ev) => {
+          if (ev.detail?.user && !ev.detail.user.isLocal) return;
+          void api.activateSupplyPod("core");
+        });
+      }
+      const repairPod = await scene.Find(SCENE_IDS.supplyPods.repair);
+      if (repairPod) {
+        repairPod.On("click", () => void api.activateSupplyPod("repair"));
+        repairPod.On("trigger-enter", (ev) => {
+          if (ev.detail?.user && !ev.detail.user.isLocal) return;
+          void api.activateSupplyPod("repair");
+        });
+      }
+      const repairBay = await scene.Find(SCENE_IDS.repairBayWest);
+      if (repairBay) {
+        repairBay.On("click", () => void api.activateSupplyPod("repair"));
+        repairBay.On("trigger-enter", (ev) => {
+          if (ev.detail?.user && !ev.detail.user.isLocal) return;
+          void api.activateSupplyPod("repair");
+        });
+      }
+    })(),
   ]);
 
   (globalThis as unknown as { __IRONFALL__?: typeof api }).__IRONFALL__ = api;

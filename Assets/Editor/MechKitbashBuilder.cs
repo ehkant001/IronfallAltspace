@@ -636,6 +636,43 @@ namespace IronfallAltspace.Editor
             return root;
         }
 
+        /// <summary>
+        /// v19 Colossal 32m Apex Titan Breach Boss Siege Unit with massive Weakpoint_BossCore!
+        /// </summary>
+        public static GameObject BuildBossSiegeUnit(
+            Transform parent,
+            string bossName,
+            Vector3 worldPos,
+            Quaternion worldRot,
+            RideMeshLibrary lib,
+            MechBrandPalette palette,
+            float targetHeight = 32.0f)
+        {
+            float scaleFactor = targetHeight / 6.5f; // Mech_Heavy_Colossus base height = 6.5m
+
+            var root = new GameObject(bossName);
+            root.transform.SetParent(parent, false);
+            root.transform.SetPositionAndRotation(worldPos, worldRot);
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, targetHeight * 0.5f, 0f);
+            col.size = new Vector3(15.0f, targetHeight, 12.0f);
+            col.isTrigger = false;
+
+            if (lib.GravityTurntable != null)
+                PlaceNormalizedMesh(root.transform, "BossBreachDais", lib.GravityTurntable, new Vector3(0f, 0.50f, 0f), Vector3.zero, new Vector3(22.0f, 1.0f, 22.0f), palette.Frame, false);
+
+            var mechGo = InstantiateBlenderMech(root.transform, "Mech_Heavy_Colossus.fbx", palette, scaleFactor);
+            if (mechGo != null)
+                mechGo.transform.localPosition += new Vector3(0f, 0.52f, 0f);
+
+            var matGold = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_AmberBeacon.mat") ?? palette.Emissive;
+            BuildWeakpointTarget(root.transform, "Weakpoint_BossCore", new Vector3(0f, targetHeight * 0.67f, 5.8f), new Vector3(5.4f, 5.4f, 2.4f), matGold);
+
+            return root;
+        }
+
         private static void BuildWeakpointTarget(Transform parent, string wpName, Vector3 localPos, Vector3 boxSize, Material goldMat)
         {
             var wp = new GameObject(wpName);
