@@ -1,0 +1,133 @@
+{
+  "repo": "IronfallAltspace",
+  "blender_version": "4.0.2",
+  "unit_scale": 1.0,
+  "standard": "BLENDER_ASSET_STANDARD.md (metric, use_auto_smooth, WeightedNormal, UV, Principled BSDF, LOD0/1/2, zero low-poly smoke)",
+  "assets": [
+    {
+      "asset": "prop_armored_siege_target",
+      "blender_version": "4.0.2",
+      "fbx_lod0": "Assets/Models/RangeProps/prop_armored_siege_target.fbx",
+      "fbx_lod1": "Assets/Models/RangeProps/prop_armored_siege_target_LOD1.fbx",
+      "fbx_lod2": "Assets/Models/RangeProps/prop_armored_siege_target_LOD2.fbx",
+      "objects": 19,
+      "materials": [
+        "Mat_HazardYellow",
+        "Mat_HydraulicChrome",
+        "Mat_SiegeArmor",
+        "Mat_SiegeSteel",
+        "Mat_TargetCoreCyan"
+      ],
+      "bbox_min_blender_z_up": [
+        -3.4,
+        -1.6,
+        0.0
+      ],
+      "bbox_max_blender_z_up": [
+        3.4,
+        2.326,
+        10.13
+      ],
+      "smooth_normals": true,
+      "lod0_tris": 3356,
+      "lod0_bytes": 144188,
+      "lod1_tris": 1678,
+      "lod1_bytes": 125356,
+      "lod2_tris": 648,
+      "lod2_bytes": 92780
+    },
+    {
+      "asset": "prop_plasma_fuel_cell",
+      "blender_version": "4.0.2",
+      "fbx_lod0": "Assets/Models/RangeProps/prop_plasma_fuel_cell.fbx",
+      "fbx_lod1": "Assets/Models/RangeProps/prop_plasma_fuel_cell_LOD1.fbx",
+      "fbx_lod2": "Assets/Models/RangeProps/prop_plasma_fuel_cell_LOD2.fbx",
+      "objects": 16,
+      "materials": [
+        "Mat_CellChrome",
+        "Mat_CellSteel",
+        "Mat_HazardAmber",
+        "Mat_PlasmaOrange"
+      ],
+      "bbox_min_blender_z_up": [
+        -1.3,
+        -1.3,
+        0.0
+      ],
+      "bbox_max_blender_z_up": [
+        1.3,
+        1.3,
+        4.47
+      ],
+      "smooth_normals": true,
+      "lod0_tris": 4172,
+      "lod0_bytes": 149372,
+      "lod1_tris": 2086,
+      "lod1_bytes": 127212,
+      "lod2_tris": 820,
+      "lod2_bytes": 87548
+    },
+    {
+      "asset": "prop_orbital_supply_pod",
+      "blender_version": "4.0.2",
+      "fbx_lod0": "Assets/Models/RangeProps/prop_orbital_supply_pod.fbx",
+      "fbx_lod1": "Assets/Models/RangeProps/prop_orbital_supply_pod_LOD1.fbx",
+      "fbx_lod2": "Assets/Models/RangeProps/prop_orbital_supply_pod_LOD2.fbx",
+      "objects": 19,
+      "materials": [
+        "Mat_PodBeacon",
+        "Mat_PodChassis",
+        "Mat_PodHull",
+        "Mat_PodTrim"
+      ],
+      "bbox_min_blender_z_up": [
+        -1.683,
+        -1.683,
+        0.0
+      ],
+      "bbox_max_blender_z_up": [
+        1.683,
+        1.683,
+        3.11
+      ],
+      "smooth_normals": true,
+      "lod0_tris": 2424,
+      "lod0_bytes": 123836,
+      "lod1_tris": 1212,
+      "lod1_bytes": 108956,
+      "lod2_tris": 464,
+      "lod2_bytes": 84748
+    },
+    {
+      "asset": "prop_command_console_pedestal",
+      "blender_version": "4.0.2",
+      "fbx_lod0": "Assets/Models/RangeProps/prop_command_console_pedestal.fbx",
+      "fbx_lod1": "Assets/Models/RangeProps/prop_command_console_pedestal_LOD1.fbx",
+      "fbx_lod2": "Assets/Models/RangeProps/prop_command_console_pedestal_LOD2.fbx",
+      "objects": 12,
+      "materials": [
+        "Mat_ConsoleCyan",
+        "Mat_ConsoleDeck",
+        "Mat_ConsoleSteel",
+        "Mat_ConsoleTrim"
+      ],
+      "bbox_min_blender_z_up": [
+        -1.56,
+        -0.54,
+        0.0
+      ],
+      "bbox_max_blender_z_up": [
+        1.56,
+        0.54,
+        1.76
+      ],
+      "smooth_normals": true,
+      "lod0_tris": 1264,
+      "lod0_bytes": 78252,
+      "lod1_tris": 632,
+      "lod1_bytes": 70604,
+      "lod2_tris": 236,
+      "lod2_bytes": 57436
+    }
+  ]
+}

@@ -1314,4 +1314,63 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(buckle.torsoOffsetY, -1.8);
     assert.equal(buckle.isAttackFrame, false);
   });
+
+  it("wires shared-kit createActionTacticalProfile, Blender RangeProps LOD0/1/2, BuildAndSave, and private world-target.json", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const { createRequire } = await import("node:module");
+    const { fileURLToPath } = await import("node:url");
+
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const req = createRequire(import.meta.url);
+    const sharedKit = req(path.join(repoRoot, "Assets/WebRoot/altspace-shared-kit.js"));
+    assert.equal(typeof sharedKit.createActionTacticalProfile, "function");
+
+    const profile = sharedKit.createActionTacticalProfile({
+      loadouts: ["carbine", "charge_rifle", "archer_rocket"],
+      defaultLoadout: "carbine",
+      sanctuaryBounds: { minX: -18, maxX: 18, minZ: -110, maxZ: -34 },
+      graceMs: SETUP_SANCTUARY_GRACE_MS,
+    });
+    assert.equal(profile.profile, "action-tactical");
+    assert.equal(profile.sanctuary.canEnemyAttack({ x: 0, y: 0, z: -84 }, 0), false);
+    profile.beginWave(1, 1000, "Defend Shatterdome");
+    assert.equal(profile.sanctuary.canEnemyAttack({ x: 25, y: 0, z: 0 }, 1500), false);
+    assert.equal(profile.sanctuary.canEnemyAttack({ x: 25, y: 0, z: 0 }, 5000), true);
+    assert.equal(profile.sanctuary.canEnemyAttack({ x: 0, y: 0, z: -60 }, 5000), false);
+    assert.equal(profile.selectLoadout("archer_rocket").ok, true);
+    assert.equal(profile.reset(6000).phase, "setup");
+
+    const propsDir = path.join(repoRoot, "Assets/Models/RangeProps");
+    for (const base of [
+      "prop_armored_siege_target",
+      "prop_plasma_fuel_cell",
+      "prop_orbital_supply_pod",
+      "prop_command_console_pedestal",
+    ]) {
+      for (const suffix of ["", "_LOD1", "_LOD2"]) {
+        assert.ok(fs.existsSync(path.join(propsDir, `${base}${suffix}.fbx`)), `missing ${base}${suffix}.fbx`);
+      }
+    }
+
+    for (const rel of [
+      "Assets/Editor/AltspaceCreatorSdkBinder.cs",
+      "Assets/Editor/AltspaceEyeLevelCapture.cs",
+      "Assets/Editor/AltspaceQuestOptimizer.cs",
+      "Assets/Editor/AltspaceWorldDoctor.cs",
+    ]) {
+      assert.ok(fs.existsSync(path.join(repoRoot, rel)), `missing ${rel}`);
+    }
+
+    const builder = fs.readFileSync(path.join(repoRoot, "Assets/Editor/IronfallAltspaceSceneBuilder.cs"), "utf8");
+    assert.match(builder, /public static void BuildAndSave\(\)/);
+    assert.match(builder, /AltspaceCreatorSdkBinder\.BindActiveScene\(/);
+    assert.match(builder, /AltspaceQuestOptimizer\.Run\(/);
+
+    const targetRaw = fs.readFileSync(path.join(repoRoot, "Assets/WebRoot/world-target.json"), "utf8");
+    assert.doesNotMatch(targetRaw, /8627/);
+    const target = JSON.parse(targetRaw);
+    assert.equal(target.scenePath, "Assets/Scenes/IronfallAltspace.unity");
+    assert.equal(target.expectedStatus, 100);
+  });
 });
