@@ -122,3 +122,9 @@ Blender/models/**/review/
 # Multiplayer Center
 Assets/UserChoices.choices
 Assets/UserChoices.choices.meta
+
+# SideQuest / Altspace secrets & logs
+*SqEditorappapi*.json
+*_BanterBuilder.log
+/output/sidequest-login.txt
+/output/*.log
