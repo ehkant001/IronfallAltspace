@@ -70,8 +70,13 @@ namespace IronfallAltspace.Editor
             WriteWav("monsoon_thunder.wav", GenerateMonsoonThunder());
             WriteWav("gadget_deploy.wav", GenerateGadgetDeploy());
 
+            // v38–v42 Chapter 4 Jaeger Duel Coliseum, Reactor Convoy & Underground Pilot Tunnel Audio
+            WriteWav("duel_horn.wav", GenerateDuelHorn());
+            WriteWav("convoy_engine.wav", GenerateConvoyEngine());
+            WriteWav("tunnel_airlock.wav", GenerateTunnelAirlock());
+
             AssetDatabase.Refresh();
-            Debug.Log("[IronfallAudioGenerator] Generated 35 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
+            Debug.Log("[IronfallAudioGenerator] Generated 38 procedural 16-bit PCM mono WAV clips in Assets/Audio/.");
         }
 
         private static void EnsureFolder(string path)
@@ -972,6 +977,60 @@ namespace IronfallAltspace.Editor
                         + BootTone(t, 0.09f, 659.25f, 0.55f)
                         + BootTone(t, 0.18f, 880f, 0.65f);
                 buf[i] = SoftClip(s * 1.25f);
+            }
+            return FinalizeClip(buf, 0.91f);
+        }
+
+        // 36. duel_horn.wav — Coliseum 3-2-1 start brass horn fanfare
+        private static float[] GenerateDuelHorn()
+        {
+            int count = (int)(SampleRate * 1.40f);
+            float[] buf = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float s = BootTone(t, 0.00f, 220f, 0.55f)
+                        + BootTone(t, 0.35f, 220f, 0.55f)
+                        + BootTone(t, 0.70f, 440f, 0.85f)
+                        + BootTone(t, 0.70f, 659.25f, 0.45f);
+                buf[i] = SoftClip(s * 1.3f);
+            }
+            return FinalizeClip(buf, 0.94f);
+        }
+
+        // 37. convoy_engine.wav — Heavy 16m Nuclear Convoy Crawler deep turbine hum
+        private static float[] GenerateConvoyEngine()
+        {
+            int count = (int)(SampleRate * 2.00f);
+            float[] buf = new float[count];
+            var rng = new System.Random(3701);
+            float lp = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float w = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.94f + w * 0.06f;
+                float hum = Mathf.Sin(2f * Mathf.PI * 44f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 88f * t) * 0.35f + lp * 0.7f;
+                buf[i] = SoftClip(hum * 1.15f);
+            }
+            return FinalizeClip(buf, 0.78f);
+        }
+
+        // 38. tunnel_airlock.wav — Underground Pilot maintenance hatch pneumatic hiss + lock
+        private static float[] GenerateTunnelAirlock()
+        {
+            int count = (int)(SampleRate * 0.65f);
+            float[] buf = new float[count];
+            var rng = new System.Random(3801);
+            float lp = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float w = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.75f + w * 0.25f;
+                float clunk = Mathf.Sin(2f * Mathf.PI * 110f * t) * Mathf.Exp(-t * 24f) * 0.9f;
+                float hiss = (w - lp * 0.5f) * Mathf.Clamp01(t * 20f) * Mathf.Exp(-t * 4.5f) * 0.75f;
+                buf[i] = SoftClip((clunk + hiss) * 1.3f);
             }
             return FinalizeClip(buf, 0.91f);
         }

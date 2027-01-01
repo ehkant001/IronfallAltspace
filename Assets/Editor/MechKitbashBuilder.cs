@@ -754,7 +754,7 @@ namespace IronfallAltspace.Editor
         }
 
         /// <summary>
-        /// v19 Colossal 32m Apex Titan Breach Boss Siege Unit with massive Weakpoint_BossCore + RodeoBattery_Boss!
+        /// v38 Colossal 40m Category-IV Mega-Boss Siege Unit with Multi-Phase Weakpoints (KneeL/KneeR/Dorsal/Core) + RodeoBattery_Boss!
         /// </summary>
         public static GameObject BuildBossSiegeUnit(
             Transform parent,
@@ -763,7 +763,7 @@ namespace IronfallAltspace.Editor
             Quaternion worldRot,
             RideMeshLibrary lib,
             MechBrandPalette palette,
-            float targetHeight = 32.0f)
+            float targetHeight = 40.0f)
         {
             float scaleFactor = targetHeight / 6.5f; // Mech_Heavy_Colossus base height = 6.5m
 
@@ -774,20 +774,23 @@ namespace IronfallAltspace.Editor
 
             var col = root.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, targetHeight * 0.5f, 0f);
-            col.size = new Vector3(15.0f, targetHeight, 12.0f);
+            col.size = new Vector3(18.5f, targetHeight, 14.5f);
             col.isTrigger = false;
 
             if (lib.GravityTurntable != null)
-                PlaceNormalizedMesh(root.transform, "BossBreachDais", lib.GravityTurntable, new Vector3(0f, 0.50f, 0f), Vector3.zero, new Vector3(22.0f, 1.0f, 22.0f), palette.Frame, false);
+                PlaceNormalizedMesh(root.transform, "BossBreachDais", lib.GravityTurntable, new Vector3(0f, 0.55f, 0f), Vector3.zero, new Vector3(26.0f, 1.1f, 26.0f), palette.Frame, false);
 
             var mechGo = InstantiateBlenderMech(root.transform, "Mech_Heavy_Colossus.fbx", palette, scaleFactor);
             if (mechGo != null)
-                mechGo.transform.localPosition += new Vector3(0f, 0.52f, 0f);
+                mechGo.transform.localPosition += new Vector3(0f, 0.58f, 0f);
 
             var matGold = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_AmberBeacon.mat") ?? palette.Emissive;
             var matTeal = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_TealOptic.mat") ?? palette.Emissive;
-            BuildWeakpointTarget(root.transform, "Weakpoint_BossCore", new Vector3(0f, targetHeight * 0.67f, 5.8f), new Vector3(5.4f, 5.4f, 2.4f), matGold);
-            BuildRodeoBatteryPack(root.transform, "RodeoBattery_Boss", new Vector3(5.2f, targetHeight * 0.78f, 2.2f), 1.45f, palette.Frame, matTeal);
+            BuildWeakpointTarget(root.transform, "Weakpoint_BossCore", new Vector3(0f, targetHeight * 0.67f, 7.2f), new Vector3(6.4f, 6.4f, 2.8f), matGold);
+            BuildWeakpointTarget(root.transform, "Weakpoint_BossKneeL", new Vector3(-5.2f, targetHeight * 0.28f, 5.6f), new Vector3(4.2f, 4.2f, 2.4f), matGold);
+            BuildWeakpointTarget(root.transform, "Weakpoint_BossKneeR", new Vector3(5.2f, targetHeight * 0.28f, 5.6f), new Vector3(4.2f, 4.2f, 2.4f), matGold);
+            BuildWeakpointTarget(root.transform, "Weakpoint_BossDorsal", new Vector3(0f, targetHeight * 0.87f, 6.4f), new Vector3(5.0f, 3.6f, 2.4f), matGold);
+            BuildRodeoBatteryPack(root.transform, "RodeoBattery_Boss", new Vector3(6.4f, targetHeight * 0.78f, 2.8f), 1.65f, palette.Frame, matTeal);
 
             return root;
         }

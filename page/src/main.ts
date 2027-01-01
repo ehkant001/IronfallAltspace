@@ -14,6 +14,7 @@ import {
   addWeaponHeat,
   ALL_MECH_WEIGHT_KEYS,
   applyBossDamage,
+  applyBossPartDamage,
   applyCombatHit,
   applyLoadoutPreset,
   applyMeleeClash,
@@ -28,7 +29,9 @@ import {
   consumeDashCharge,
   createInitialBreach,
   createInitialComfortSettings,
+  createInitialConvoy,
   createInitialDrones,
+  createInitialDuel,
   createInitialFuelCells,
   createInitialHardpoints,
   createInitialMatch,
@@ -70,6 +73,8 @@ import {
   type PilotGadgetId,
   type PrimaryModuleId,
   pullOverheadEjectHandle,
+  queueForDuel,
+  recordDuelWinner,
   recordRangeShot,
   rematchRound,
   resetRangeTargets,
@@ -88,8 +93,11 @@ import {
   tickDroneRespawns,
   tickFuelCellRespawns,
   tickHardpoints,
+  tickReactorConvoy,
   tickShieldRegen,
   tickWeaponHeat,
+  traversePilotTunnel,
+  triggerCraneCrateDrop,
   triggerFuelCellExplosion,
   triggerJaegerDrop,
   triggerNuclearEject,
@@ -193,6 +201,12 @@ function hydrateMatch(raw: unknown): MatchState | null {
   }
   if (!parsed.breach) {
     parsed.breach = createInitialBreach();
+  }
+  if (!parsed.convoy) {
+    parsed.convoy = createInitialConvoy();
+  }
+  if (!parsed.duel) {
+    parsed.duel = createInitialDuel();
   }
   if (!parsed.comfort) {
     parsed.comfort = createInitialComfortSettings();
@@ -615,6 +629,42 @@ async function bootWorld(): Promise<void> {
       await persistMatch();
       return p;
     },
+    tickReactorConvoy: async (deltaPct = 10) => {
+      const c = tickReactorConvoy(match, deltaPct);
+      await persistMatch();
+      await scene.ShowToast?.(`REACTOR CONVOY: ${Math.round(c.progressPct)}%`).catch(() => undefined);
+      return c;
+    },
+    queueForDuel: async () => {
+      const d = queueForDuel(match, meUid);
+      await persistMatch();
+      await scene.ShowToast?.(`DUEL COLISEUM QUEUE: ${d.queue.length}`).catch(() => undefined);
+      return d;
+    },
+    recordDuelWinner: async (winnerId: string) => {
+      const d = recordDuelWinner(match, winnerId);
+      await persistMatch();
+      return d;
+    },
+    traversePilotTunnel: async (entryId: string) => {
+      const res = traversePilotTunnel(match, meUid, entryId);
+      await scene
+        .TeleportTo?.(new BS.Vector3(res.destPos.x, res.destPos.y, res.destPos.z), 90, true)
+        .catch(() => undefined);
+      await persistMatch();
+      await scene.ShowToast?.(`PILOT TUNNEL -> ${res.destId}`).catch(() => undefined);
+      return res;
+    },
+    triggerCraneCrateDrop: async () => {
+      const p = ensurePlayer(match, meUid, meName);
+      const weight: MechWeightKey =
+        p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+      const res = triggerCraneCrateDrop(match, meUid, weight);
+      blasts.burstAt({ x: 0, y: 2.5, z: -20 });
+      await persistMatch();
+      await scene.ShowToast?.("CRANE SUPPLY DROP: FULL REPAIR + +50% CORE").catch(() => undefined);
+      return res;
+    },
     onShot: async (
       weaponKind: unknown,
       hitName: unknown,
@@ -642,13 +692,34 @@ async function bootWorld(): Promise<void> {
         return { kind: "fuel_cell" as const, payload, result: exp };
       }
 
+      if (payload.hitName === SCENE_IDS.craneDropCrate) {
+        const p = ensurePlayer(match, meUid, meName);
+        const weight: MechWeightKey =
+          p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+        const drop = triggerCraneCrateDrop(match, meUid, weight);
+        blasts.burstAt(payload.point);
+        await persistMatch();
+        return { kind: "crane_drop" as const, payload, result: drop };
+      }
+
       if (
         payload.hitName === SCENE_IDS.bossSiegeUnit ||
-        payload.hitName === SCENE_IDS.weakpointBossCore
+        payload.hitName === SCENE_IDS.weakpointBossCore ||
+        payload.hitName === SCENE_IDS.bossWeakpoints.kneeL ||
+        payload.hitName === SCENE_IDS.bossWeakpoints.kneeR ||
+        payload.hitName === SCENE_IDS.bossWeakpoints.dorsal
       ) {
-        const isWeakpoint = payload.hitName === SCENE_IDS.weakpointBossCore;
-        const bossRes = applyBossDamage(match, payload.damage, isWeakpoint, meUid, now);
-        if (isWeakpoint || bossRes.defeated) {
+        const bossRes =
+          payload.hitName === SCENE_IDS.bossWeakpoints.kneeL
+            ? applyBossPartDamage(match, "kneeL", payload.damage, meUid, now)
+            : payload.hitName === SCENE_IDS.bossWeakpoints.kneeR
+              ? applyBossPartDamage(match, "kneeR", payload.damage, meUid, now)
+              : payload.hitName === SCENE_IDS.bossWeakpoints.dorsal
+                ? applyBossPartDamage(match, "dorsal", payload.damage, meUid, now)
+                : payload.hitName === SCENE_IDS.weakpointBossCore
+                  ? applyBossPartDamage(match, "core", payload.damage, meUid, now)
+                  : applyBossDamage(match, payload.damage, false, meUid, now);
+        if (bossRes.isCrit || bossRes.defeated) {
           blasts.burstAt(payload.point);
         }
         await persistMatch();
@@ -1085,7 +1156,27 @@ async function bootWorld(): Promise<void> {
           void persistMatch();
         });
       }
+      const craneCrate = await scene.Find(SCENE_IDS.craneDropCrate);
+      if (craneCrate) {
+        craneCrate.On("click", () => void api.triggerCraneCrateDrop());
+      }
+      const convoyObj = await scene.Find(SCENE_IDS.convoyCrawler);
+      if (convoyObj) {
+        convoyObj.On("click", () => void api.tickReactorConvoy(10));
+      }
+      const duelObj = await scene.Find(SCENE_IDS.duelConsole);
+      if (duelObj) {
+        duelObj.On("click", () => void api.queueForDuel());
+      }
     })(),
+    ...[SCENE_IDS.tunnels.west, SCENE_IDS.tunnels.center, SCENE_IDS.tunnels.east].map(
+      async (tunnelId) => {
+        const tObj = await scene.Find(tunnelId);
+        if (tObj) {
+          tObj.On("click", () => void api.traversePilotTunnel(tunnelId));
+        }
+      },
+    ),
     ...[
       SCENE_IDS.rodeoBatteries.boss,
       SCENE_IDS.rodeoBatteries.dummy1,

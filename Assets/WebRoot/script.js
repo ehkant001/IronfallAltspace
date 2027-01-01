@@ -1121,6 +1121,20 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     repairBayWest: "RepairBay_West",
     bossSiegeUnit: "Boss_SiegeUnit",
     weakpointBossCore: "Weakpoint_BossCore",
+    bossWeakpoints: {
+      kneeL: "Weakpoint_BossKneeL",
+      kneeR: "Weakpoint_BossKneeR",
+      dorsal: "Weakpoint_BossDorsal",
+      core: "Weakpoint_BossCore"
+    },
+    tunnels: {
+      west: "TunnelEntry_West",
+      center: "TunnelEntry_Center",
+      east: "TunnelEntry_East"
+    },
+    craneDropCrate: "CraneDrop_Crate",
+    convoyCrawler: "Convoy_Crawler",
+    duelConsole: "Duel_Console",
     spectatorDeckTeleport: "SpectatorDeck_Teleport",
     spectatorBoardLive: "SpectatorBoard_Live",
     holoMapTable: "HoloMap_Table",
@@ -1212,8 +1226,9 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   var DRONE_RESPAWN_MS = 8e3;
   var FUEL_CELL_RESPAWN_MS = 2e4;
   var FUEL_CELL_SPLASH_DAMAGE = 180;
-  var BOSS_MAX_HP = 5e3;
+  var BOSS_MAX_HP = 8e3;
   var BOSS_MAX_SHIELD = 1200;
+  var BOSS_PHASE2_CRIT_MULTIPLIER = 2;
   var SHIELD_REGEN_DELAY_MS = 5e3;
   var WEAKPOINT_CRIT_MULTIPLIER = 1.75;
   var WEAKPOINT_CORE_BONUS = 15;
@@ -2197,6 +2212,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     jaeger_brawl: { label: "JAEGER BRAWL", scoreLimit: 15, durationSec: 300 },
     king_of_shatterdome: { label: "KING OF SHATTERDOME", scoreLimit: 200, durationSec: 360 },
     breach_defense: { label: "BREACH DEFENSE", scoreLimit: 5, durationSec: 480 },
+    reactor_convoy: { label: "REACTOR CONVOY", scoreLimit: 100, durationSec: 420 },
+    jaeger_duel: { label: "JAEGER DUEL COLISEUM", scoreLimit: 5, durationSec: 300 },
     proving_grounds: { label: "PROVING GROUNDS", scoreLimit: 999, durationSec: 600 }
   };
   function createInitialBreach() {
@@ -2205,6 +2222,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       maxWaves: 5,
       waveEnemiesRemaining: 6,
       bossActive: false,
+      bossPhase: 1,
+      bossKneeLeftHp: 1200,
+      bossKneeRightHp: 1200,
+      bossDorsalVentHp: 1500,
       bossHp: BOSS_MAX_HP,
       bossMaxHp: BOSS_MAX_HP,
       bossShield: BOSS_MAX_SHIELD,
@@ -2213,6 +2234,109 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     };
   }
   __name(createInitialBreach, "createInitialBreach");
+  function createInitialConvoy() {
+    return { progressPct: 0, escorting: false, delivered: false };
+  }
+  __name(createInitialConvoy, "createInitialConvoy");
+  function createInitialDuel() {
+    return { queue: [], championId: null, winStreak: 0, countdownSec: 0, active: false };
+  }
+  __name(createInitialDuel, "createInitialDuel");
+  function applyBossPartDamage(state, part, dmg, attackerUid, nowMs = 0) {
+    if (!state.breach) state.breach = createInitialBreach();
+    const b = state.breach;
+    b.bossActive = true;
+    let phaseTriggered = false;
+    if (part === "kneeL") {
+      b.bossKneeLeftHp = Math.max(0, b.bossKneeLeftHp - dmg);
+    } else if (part === "kneeR") {
+      b.bossKneeRightHp = Math.max(0, b.bossKneeRightHp - dmg);
+    } else if (part === "dorsal") {
+      b.bossDorsalVentHp = Math.max(0, b.bossDorsalVentHp - dmg);
+    }
+    const brokenParts = (b.bossKneeLeftHp <= 0 ? 1 : 0) + (b.bossKneeRightHp <= 0 ? 1 : 0) + (b.bossDorsalVentHp <= 0 ? 1 : 0);
+    if (b.bossPhase === 1 && brokenParts >= 1) {
+      b.bossPhase = 2;
+      phaseTriggered = true;
+      pushKillFeed(state, "[PHASE 2: CATEGORY-IV ENRAGED!] 2.0x CHEST CORE CRIT EXPOSED!");
+    }
+    const isCore = part === "core";
+    const effectiveDmg = isCore && b.bossPhase === 2 ? Math.round(dmg * BOSS_PHASE2_CRIT_MULTIPLIER / WEAKPOINT_CRIT_MULTIPLIER) : dmg;
+    const res = applyBossDamage(state, effectiveDmg, true, attackerUid, nowMs);
+    return { ...res, bossPhase: b.bossPhase, phaseTriggered };
+  }
+  __name(applyBossPartDamage, "applyBossPartDamage");
+  function tickReactorConvoy(state, deltaPct) {
+    if (!state.convoy) state.convoy = createInitialConvoy();
+    if (state.convoy.delivered || deltaPct <= 0) return state.convoy;
+    state.convoy.escorting = true;
+    const prev = state.convoy.progressPct;
+    state.convoy.progressPct = Math.min(100, Math.round((prev + deltaPct) * 10) / 10);
+    if (prev < 50 && state.convoy.progressPct >= 50) {
+      pushKillFeed(state, "[REACTOR CONVOY] 50% CHECKPOINT REACHED");
+    }
+    if (state.convoy.progressPct >= 100) {
+      state.convoy.delivered = true;
+      state.convoy.escorting = false;
+      state.militiaScore += 100;
+      pushKillFeed(state, "[REACTOR CONVOY DELIVERED!] EAST BREACH SEALED");
+      if (state.mode === "reactor_convoy") {
+        endRoundToPostmatch(state);
+      }
+    }
+    return state.convoy;
+  }
+  __name(tickReactorConvoy, "tickReactorConvoy");
+  function queueForDuel(state, playerId) {
+    if (!state.duel) state.duel = createInitialDuel();
+    if (!state.duel.queue.includes(playerId)) {
+      state.duel.queue.push(playerId);
+      pushKillFeed(state, `[DUEL COLISEUM] ${playerId} JOINED QUEUE (${state.duel.queue.length})`);
+    }
+    if (state.duel.queue.length >= 2 && !state.duel.active) {
+      state.duel.active = true;
+      state.duel.countdownSec = 3;
+      pushKillFeed(state, "[DUEL COLISEUM] MATCH STARTING IN 3... 2... 1...");
+    }
+    return state.duel;
+  }
+  __name(queueForDuel, "queueForDuel");
+  function recordDuelWinner(state, winnerId) {
+    if (!state.duel) state.duel = createInitialDuel();
+    if (state.duel.championId === winnerId) {
+      state.duel.winStreak += 1;
+    } else {
+      state.duel.championId = winnerId;
+      state.duel.winStreak = 1;
+    }
+    state.duel.active = false;
+    state.duel.countdownSec = 0;
+    state.duel.queue = state.duel.queue.filter((id) => id === winnerId);
+    pushKillFeed(state, `[DUEL CHAMPION] ${winnerId} (${state.duel.winStreak} WIN STREAK)`);
+    return state.duel;
+  }
+  __name(recordDuelWinner, "recordDuelWinner");
+  function traversePilotTunnel(state, playerId, entryId) {
+    const routes = {
+      TunnelEntry_West: { destId: "TunnelEntry_Center", destPos: { x: 0, y: 1.2, z: 0 } },
+      TunnelEntry_Center: { destId: "TunnelEntry_East", destPos: { x: 54, y: 1.2, z: 0 } },
+      TunnelEntry_East: { destId: "TunnelEntry_West", destPos: { x: -54, y: 1.2, z: -28 } }
+    };
+    const next = routes[entryId] ?? routes.TunnelEntry_West;
+    const player = state.players[playerId];
+    if (player) {
+      pushKillFeed(state, `[PILOT TUNNEL] ${player.name} -> ${next.destId}`);
+    }
+    return next;
+  }
+  __name(traversePilotTunnel, "traversePilotTunnel");
+  function triggerCraneCrateDrop(state, playerId, weight = "medium") {
+    const rep = activateSupplyPod(state, "repair", playerId, weight);
+    const core = activateSupplyPod(state, "core", playerId, weight);
+    pushKillFeed(state, "[CRANE SUPPLY DROP] FULL REPAIR + +50% REACTOR CORE");
+    return { dropped: true, coreMeter: core.coreMeter, hull: rep.hull, shield: rep.shield };
+  }
+  __name(triggerCraneCrateDrop, "triggerCraneCrateDrop");
   function createInitialFuelCells() {
     const cells = {};
     for (const id of SCENE_IDS.fuelCells) {
@@ -2230,9 +2354,13 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     state.drones = createInitialDrones();
     if (clamped >= 5) {
       state.breach.bossActive = true;
+      state.breach.bossPhase = 1;
+      state.breach.bossKneeLeftHp = 1200;
+      state.breach.bossKneeRightHp = 1200;
+      state.breach.bossDorsalVentHp = 1500;
       state.breach.bossHp = BOSS_MAX_HP;
       state.breach.bossShield = BOSS_MAX_SHIELD;
-      pushKillFeed(state, "[BREACH WAVE 5] 32m BOSS SIEGE UNIT DEPLOYED!");
+      pushKillFeed(state, "[BREACH WAVE 5] 40m CATEGORY-IV MEGA-BOSS DEPLOYED!");
     } else {
       state.breach.bossActive = false;
       pushKillFeed(state, `[BREACH WAVE ${clamped}/5] ${state.breach.waveEnemiesRemaining} HOSTILES INBOUND`);
@@ -2903,6 +3031,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       drones: createInitialDrones(),
       fuelCells: createInitialFuelCells(),
       breach: createInitialBreach(),
+      convoy: createInitialConvoy(),
+      duel: createInitialDuel(),
       hardpoints: createInitialHardpoints(),
       mechDash: createInitialMechDash(),
       mechVitals: createInitialMechVitals(),
@@ -3021,6 +3151,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     state.drones = createInitialDrones();
     state.fuelCells = createInitialFuelCells();
     state.breach = createInitialBreach();
+    state.convoy = createInitialConvoy();
+    state.duel = createInitialDuel();
     state.hardpoints = createInitialHardpoints();
     if (mode === "breach_defense") {
       startBreachWave(state, 1);
@@ -4105,6 +4237,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     jaeger_brawl: "JAEGER BRAWL",
     king_of_shatterdome: "SHATTERDOME",
     breach_defense: "BREACH DEFENSE",
+    reactor_convoy: "REACTOR CONVOY",
+    jaeger_duel: "JAEGER DUEL",
     proving_grounds: "PROVING"
   };
   var LABEL_TO_MODE = {
@@ -4113,6 +4247,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     "JAEGER BRAWL": "jaeger_brawl",
     SHATTERDOME: "king_of_shatterdome",
     "BREACH DEFENSE": "breach_defense",
+    "REACTOR CONVOY": "reactor_convoy",
+    "JAEGER DUEL": "jaeger_duel",
     PROVING: "proving_grounds",
     GAUNTLET: "gauntlet"
   };
@@ -4135,10 +4271,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     "IFH-03 COLOSSUS": "heavy"
   };
   var MODE_CHOICES = [
-    { name: "JAEGER BRAWL", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked },
-    { name: "ATTRITION", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
-    { name: "SHATTERDOME", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
-    { name: "BREACH DEFENSE", colour: "#D93636", pale: FOUNDRY_PALETTE.unpicked }
+    { name: "BREACH DEFENSE", colour: "#D93636", pale: FOUNDRY_PALETTE.unpicked },
+    { name: "REACTOR CONVOY", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "JAEGER DUEL", colour: FOUNDRY_PALETTE.gold, pale: FOUNDRY_PALETTE.unpicked },
+    { name: "ATTRITION", colour: FOUNDRY_PALETTE.orange, pale: FOUNDRY_PALETTE.unpicked }
   ];
   var TEAM_CHOICES = [
     { name: "MILITIA", colour: FOUNDRY_PALETTE.cyan, pale: FOUNDRY_PALETTE.unpicked },
@@ -4241,7 +4377,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       const tag = hp.owner === "militia" ? "MIL" : hp.owner === "apex" ? "APX" : "-";
       return `${hp.label}:${tag}`;
     }).join(" ") : "A:- B:- C:-";
-    const breachLine = match2.mode === "breach_defense" || match2.breach?.bossActive ? `WAVE ${match2.breach?.wave ?? 1}/${match2.breach?.maxWaves ?? 5}  |  BOSS HP: ${match2.breach?.bossHp ?? 0}/${match2.breach?.bossMaxHp ?? 5e3} (SHD ${match2.breach?.bossShield ?? 0})` : null;
+    const breachLine = match2.mode === "breach_defense" || match2.breach?.bossActive ? `WAVE ${match2.breach?.wave ?? 1}/${match2.breach?.maxWaves ?? 5} [P${match2.breach?.bossPhase ?? 1}]  |  BOSS HP: ${match2.breach?.bossHp ?? 0}/${match2.breach?.bossMaxHp ?? 8e3}` : match2.mode === "reactor_convoy" ? `CONVOY ESCORT: ${Math.round(match2.convoy?.progressPct ?? 0)}%` : match2.mode === "jaeger_duel" ? `DUEL CHAMP: ${match2.duel?.championId ?? "OPEN"} (STREAK: ${match2.duel?.winStreak ?? 0})` : null;
     const rank = computePilotRank(match2, player);
     const medals = computeEarnedMedals(match2, player).map((m) => MEDAL_LABELS[m]);
     const drift = match2.mechDrift?.[weightKey];
@@ -4466,6 +4602,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     }
     if (!parsed.breach) {
       parsed.breach = createInitialBreach();
+    }
+    if (!parsed.convoy) {
+      parsed.convoy = createInitialConvoy();
+    }
+    if (!parsed.duel) {
+      parsed.duel = createInitialDuel();
     }
     if (!parsed.comfort) {
       parsed.comfort = createInitialComfortSettings();
@@ -4849,6 +4991,39 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         await persistMatch();
         return p;
       }, "setWeatherPreset"),
+      tickReactorConvoy: /* @__PURE__ */ __name(async (deltaPct = 10) => {
+        const c = tickReactorConvoy(match, deltaPct);
+        await persistMatch();
+        await scene.ShowToast?.(`REACTOR CONVOY: ${Math.round(c.progressPct)}%`).catch(() => void 0);
+        return c;
+      }, "tickReactorConvoy"),
+      queueForDuel: /* @__PURE__ */ __name(async () => {
+        const d = queueForDuel(match, meUid);
+        await persistMatch();
+        await scene.ShowToast?.(`DUEL COLISEUM QUEUE: ${d.queue.length}`).catch(() => void 0);
+        return d;
+      }, "queueForDuel"),
+      recordDuelWinner: /* @__PURE__ */ __name(async (winnerId) => {
+        const d = recordDuelWinner(match, winnerId);
+        await persistMatch();
+        return d;
+      }, "recordDuelWinner"),
+      traversePilotTunnel: /* @__PURE__ */ __name(async (entryId) => {
+        const res = traversePilotTunnel(match, meUid, entryId);
+        await scene.TeleportTo?.(new BS.Vector3(res.destPos.x, res.destPos.y, res.destPos.z), 90, true).catch(() => void 0);
+        await persistMatch();
+        await scene.ShowToast?.(`PILOT TUNNEL -> ${res.destId}`).catch(() => void 0);
+        return res;
+      }, "traversePilotTunnel"),
+      triggerCraneCrateDrop: /* @__PURE__ */ __name(async () => {
+        const p = ensurePlayer(match, meUid, meName);
+        const weight = p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+        const res = triggerCraneCrateDrop(match, meUid, weight);
+        blasts.burstAt({ x: 0, y: 2.5, z: -20 });
+        await persistMatch();
+        await scene.ShowToast?.("CRANE SUPPLY DROP: FULL REPAIR + +50% CORE").catch(() => void 0);
+        return res;
+      }, "triggerCraneCrateDrop"),
       onShot: /* @__PURE__ */ __name(async (weaponKind, hitName, xCm, yCm, zCm, isAntiTitan) => {
         const payload = parseShotPayload(weaponKind, hitName, xCm, yCm, zCm, isAntiTitan);
         if (!payload) return null;
@@ -4866,10 +5041,17 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
           }
           return { kind: "fuel_cell", payload, result: exp };
         }
-        if (payload.hitName === SCENE_IDS.bossSiegeUnit || payload.hitName === SCENE_IDS.weakpointBossCore) {
-          const isWeakpoint = payload.hitName === SCENE_IDS.weakpointBossCore;
-          const bossRes = applyBossDamage(match, payload.damage, isWeakpoint, meUid, now);
-          if (isWeakpoint || bossRes.defeated) {
+        if (payload.hitName === SCENE_IDS.craneDropCrate) {
+          const p = ensurePlayer(match, meUid, meName);
+          const weight = p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+          const drop = triggerCraneCrateDrop(match, meUid, weight);
+          blasts.burstAt(payload.point);
+          await persistMatch();
+          return { kind: "crane_drop", payload, result: drop };
+        }
+        if (payload.hitName === SCENE_IDS.bossSiegeUnit || payload.hitName === SCENE_IDS.weakpointBossCore || payload.hitName === SCENE_IDS.bossWeakpoints.kneeL || payload.hitName === SCENE_IDS.bossWeakpoints.kneeR || payload.hitName === SCENE_IDS.bossWeakpoints.dorsal) {
+          const bossRes = payload.hitName === SCENE_IDS.bossWeakpoints.kneeL ? applyBossPartDamage(match, "kneeL", payload.damage, meUid, now) : payload.hitName === SCENE_IDS.bossWeakpoints.kneeR ? applyBossPartDamage(match, "kneeR", payload.damage, meUid, now) : payload.hitName === SCENE_IDS.bossWeakpoints.dorsal ? applyBossPartDamage(match, "dorsal", payload.damage, meUid, now) : payload.hitName === SCENE_IDS.weakpointBossCore ? applyBossPartDamage(match, "core", payload.damage, meUid, now) : applyBossDamage(match, payload.damage, false, meUid, now);
+          if (bossRes.isCrit || bossRes.defeated) {
             blasts.burstAt(payload.point);
           }
           await persistMatch();
@@ -5238,7 +5420,27 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
             void persistMatch();
           });
         }
+        const craneCrate = await scene.Find(SCENE_IDS.craneDropCrate);
+        if (craneCrate) {
+          craneCrate.On("click", () => void api.triggerCraneCrateDrop());
+        }
+        const convoyObj = await scene.Find(SCENE_IDS.convoyCrawler);
+        if (convoyObj) {
+          convoyObj.On("click", () => void api.tickReactorConvoy(10));
+        }
+        const duelObj = await scene.Find(SCENE_IDS.duelConsole);
+        if (duelObj) {
+          duelObj.On("click", () => void api.queueForDuel());
+        }
       })(),
+      ...[SCENE_IDS.tunnels.west, SCENE_IDS.tunnels.center, SCENE_IDS.tunnels.east].map(
+        async (tunnelId) => {
+          const tObj = await scene.Find(tunnelId);
+          if (tObj) {
+            tObj.On("click", () => void api.traversePilotTunnel(tunnelId));
+          }
+        }
+      ),
       ...[
         SCENE_IDS.rodeoBatteries.boss,
         SCENE_IDS.rodeoBatteries.dummy1,

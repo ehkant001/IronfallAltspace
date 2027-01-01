@@ -7,6 +7,7 @@ import {
   addWeaponHeat,
   ANTI_TITAN_BONUS_MULTIPLIER,
   applyBossDamage,
+  applyBossPartDamage,
   applyCombatHit,
   applyDroneHit,
   applyLoadoutPreset,
@@ -48,6 +49,8 @@ import {
   MECH_SPECS,
   parseShotPayload,
   pullOverheadEjectHandle,
+  queueForDuel,
+  recordDuelWinner,
   recordRangeShot,
   rematchRound,
   resetRangeTargets,
@@ -65,8 +68,11 @@ import {
   tickDroneRespawns,
   tickFuelCellRespawns,
   tickHardpoints,
+  tickReactorConvoy,
   tickShieldRegen,
   tickWeaponHeat,
+  traversePilotTunnel,
+  triggerCraneCrateDrop,
   triggerFuelCellExplosion,
   triggerJaegerDrop,
   triggerNuclearEject,
@@ -167,6 +173,15 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "GrappleNode_4",
       "PilotGadget_Station",
       "Weather_MonsoonRig",
+      "Weakpoint_BossKneeL",
+      "Weakpoint_BossKneeR",
+      "Weakpoint_BossDorsal",
+      "TunnelEntry_West",
+      "TunnelEntry_Center",
+      "TunnelEntry_East",
+      "CraneDrop_Crate",
+      "Convoy_Crawler",
+      "Duel_Console",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
@@ -698,7 +713,7 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.ok(p1.coreMeter >= WEAKPOINT_CORE_BONUS);
 
     // Finishing blow defeats Boss and triggers victory + postmatch
-    const kill = applyBossDamage(match, 5000, false, "u1", 4000);
+    const kill = applyBossDamage(match, BOSS_MAX_HP, false, "u1", 4000);
     assert.equal(kill.defeated, true);
     assert.equal(match.breach.victory, true);
     assert.equal(match.roundPhase, "postmatch");
@@ -770,7 +785,7 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     p1.coreMeter = 100;
     activateReactorCore(match, "heavy", "u1", 2000);
     startBreachWave(match, 5);
-    applyBossDamage(match, 7000, false, "u1", 3000);
+    applyBossDamage(match, BOSS_MAX_HP + BOSS_MAX_SHIELD, false, "u1", 3000);
 
     assert.equal(computePilotRank(match, p1), "SHATTERDOME LEGEND");
     const medals = computeEarnedMedals(match, p1);
@@ -933,6 +948,50 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(match.weather, "golden_dusk");
     assert.equal(cycleWeatherPreset(match), "monsoon_storm");
     assert.equal(setWeatherPreset(match, "red_alert_breach"), "red_alert_breach");
+  });
+
+  it("runs Multi-Phase 40m Mega-Boss, Reactor Convoy Escort, Jaeger Duel & Tunnels/Crane", () => {
+    const match = createInitialMatch("breach_defense", 0);
+    const p1 = ensurePlayer(match, "u1", "VanguardAce", "militia");
+    startRound(match, "breach_defense", 1000);
+    startBreachWave(match, 5);
+
+    assert.equal(match.breach.bossPhase, 1);
+    assert.equal(match.breach.bossMaxHp, 8000);
+
+    // Destroying knee actuator triggers Phase 2 (2.0x chest core crit)
+    const kneeBreak = applyBossPartDamage(match, "kneeL", 1200, "u1", 2000);
+    assert.equal(kneeBreak.bossPhase, 2);
+    assert.equal(kneeBreak.phaseTriggered, true);
+
+    const p2Core = applyBossPartDamage(match, "core", 1000, "u1", 2500);
+    assert.equal(p2Core.finalDamage, 2000);
+
+    // Reactor Convoy Escort progresses to 100% delivery
+    const convoyMatch = createInitialMatch("reactor_convoy", 0);
+    startRound(convoyMatch, "reactor_convoy", 1000);
+    tickReactorConvoy(convoyMatch, 60);
+    assert.equal(convoyMatch.convoy.progressPct, 60);
+    tickReactorConvoy(convoyMatch, 40);
+    assert.equal(convoyMatch.convoy.delivered, true);
+    assert.equal(convoyMatch.roundPhase, "postmatch");
+
+    // Jaeger Duel Coliseum queue & win streak
+    queueForDuel(match, "u1");
+    const d = queueForDuel(match, "u2");
+    assert.equal(d.active, true);
+    recordDuelWinner(match, "u1");
+    assert.equal(match.duel.championId, "u1");
+    assert.equal(match.duel.winStreak, 1);
+    recordDuelWinner(match, "u1");
+    assert.equal(match.duel.winStreak, 2);
+
+    // Underground Pilot Tunnel & Crane Supply Drop
+    const tun = traversePilotTunnel(match, "u1", "TunnelEntry_West");
+    assert.equal(tun.destId, "TunnelEntry_Center");
+    const crate = triggerCraneCrateDrop(match, "u1", "medium");
+    assert.equal(crate.dropped, true);
+    assert.ok(p1.coreMeter >= 50);
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

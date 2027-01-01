@@ -1,7 +1,7 @@
 {
     "lightmaps": [
-        "file:cd5a5b266e3298553a2f4072fd76bbe6",
-        "file:945643655c9a8f1f855b23e8785b36bb"
+        "file:96ca571e24eeebbfd8b89c8521603486",
+        "file:469804cd55b969069be717cf6f3e24a0"
     ],
     "baked": [
         {
@@ -789,6 +789,30 @@
             "state": "0.00 3.22 0.00 0.000 0.000 0.000 1.000 6.04 0.18 0.36 mesh Cube 24"
         },
         {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/DuelPlinth",
+            "state": "-28.00 0.50 -78.00 0.000 0.309 0.000 0.951 3.80 1.00 1.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/DuelScreen",
+            "state": "-28.00 1.85 -78.00 0.000 0.309 0.000 0.951 3.80 1.30 0.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/DuelTrim",
+            "state": "-28.00 2.55 -78.00 0.000 0.309 0.000 0.951 3.90 0.12 0.26 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/Sign_Duel/SignBacking",
+            "state": "0.00 3.60 0.00 0.000 0.000 0.000 1.000 7.40 1.15 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/Sign_Duel/TopGlowBar",
+            "state": "0.00 4.26 0.00 0.000 0.000 0.000 1.000 7.64 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/Sign_Duel/BotGlowBar",
+            "state": "0.00 2.95 0.00 0.000 0.000 0.000 1.000 7.64 0.18 0.36 mesh Cube 24"
+        },
+        {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayDeckPlate",
             "state": "-72.00 0.16 -42.00 0.000 0.000 0.000 1.000 18.50 0.16 18.50 mesh Cylinder 88"
         },
@@ -1242,15 +1266,15 @@
         },
         {
             "path": "FrontierFoundryArena/LiveFiringRange/Sign_BreachBoss/SignBacking",
-            "state": "78.00 35.80 0.00 0.000 -0.707 0.000 0.707 28.00 3.20 0.30 mesh Cube 24"
+            "state": "78.00 43.40 0.00 0.000 -0.707 0.000 0.707 34.00 3.60 0.30 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/LiveFiringRange/Sign_BreachBoss/TopGlowBar",
-            "state": "78.00 37.48 0.00 0.000 -0.707 0.000 0.707 28.24 0.18 0.36 mesh Cube 24"
+            "state": "78.00 45.28 0.00 0.000 -0.707 0.000 0.707 34.24 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/LiveFiringRange/Sign_BreachBoss/BotGlowBar",
-            "state": "78.00 34.12 0.00 0.000 -0.707 0.000 0.707 28.24 0.18 0.36 mesh Cube 24"
+            "state": "78.00 41.52 0.00 0.000 -0.707 0.000 0.707 34.24 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/LiveFiringRange/TacticalCoverProps/JerseyBarrier_0/Base",
@@ -1723,6 +1747,138 @@
         {
             "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/GrappleNode_4/AnchorGlowV",
             "state": "54.00 24.00 16.00 0.000 0.000 0.000 1.000 0.35 2.80 0.35 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/TreadL",
+            "state": "6.00 0.90 -18.90 0.000 0.000 0.000 1.000 15.60 1.80 1.50 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/TreadR",
+            "state": "6.00 0.90 -13.10 0.000 0.000 0.000 1.000 15.60 1.80 1.50 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/ChassisDeck",
+            "state": "6.00 2.20 -16.00 0.000 0.000 0.000 1.000 16.00 1.40 6.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/FrontArmoredCab",
+            "state": "11.80 3.80 -16.00 0.000 0.000 0.000 1.000 4.20 2.20 5.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/CabVisorGlow",
+            "state": "13.95 4.10 -16.00 0.000 0.000 0.000 1.000 0.18 0.65 3.80 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/BumperHazard",
+            "state": "14.10 1.80 -16.00 0.000 0.000 0.000 1.000 0.60 1.20 6.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/CoilCage_0",
+            "state": "2.20 4.20 -16.00 0.000 0.000 0.000 1.000 3.40 0.35 3.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/CoilCage_1",
+            "state": "6.60 4.20 -16.00 0.000 0.000 0.000 1.000 3.40 0.35 3.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/Sign_Convoy/SignBacking",
+            "state": "0.00 7.60 0.00 0.000 0.000 0.000 1.000 11.00 1.40 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/Sign_Convoy/TopGlowBar",
+            "state": "0.00 8.38 0.00 0.000 0.000 0.000 1.000 11.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/Convoy_Crawler/Sign_Convoy/BotGlowBar",
+            "state": "0.00 6.82 0.00 0.000 0.000 0.000 1.000 11.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_West/HatchFrame",
+            "state": "-44.00 0.22 -14.00 0.000 0.000 0.000 1.000 4.20 0.44 4.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_West/HatchDoor",
+            "state": "-44.00 0.48 -14.00 0.000 0.000 0.000 1.000 3.20 0.14 3.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_West/HatchRimGlow",
+            "state": "-44.00 0.56 -14.00 0.000 0.000 0.000 1.000 3.40 0.08 3.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_West/TunnelEntry_West_Sign/SignBacking",
+            "state": "0.00 2.40 0.00 0.000 0.000 0.000 1.000 5.20 0.95 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_West/TunnelEntry_West_Sign/TopGlowBar",
+            "state": "0.00 2.96 0.00 0.000 0.000 0.000 1.000 5.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_West/TunnelEntry_West_Sign/BotGlowBar",
+            "state": "0.00 1.85 0.00 0.000 0.000 0.000 1.000 5.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_Center/HatchFrame",
+            "state": "2.00 0.22 -8.00 0.000 0.000 0.000 1.000 4.20 0.44 4.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_Center/HatchDoor",
+            "state": "2.00 0.48 -8.00 0.000 0.000 0.000 1.000 3.20 0.14 3.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_Center/HatchRimGlow",
+            "state": "2.00 0.56 -8.00 0.000 0.000 0.000 1.000 3.40 0.08 3.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_Center/TunnelEntry_Center_Sign/SignBacking",
+            "state": "0.00 2.40 0.00 0.000 0.000 0.000 1.000 5.20 0.95 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_Center/TunnelEntry_Center_Sign/TopGlowBar",
+            "state": "0.00 2.96 0.00 0.000 0.000 0.000 1.000 5.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_Center/TunnelEntry_Center_Sign/BotGlowBar",
+            "state": "0.00 1.85 0.00 0.000 0.000 0.000 1.000 5.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_East/HatchFrame",
+            "state": "58.00 0.22 -34.00 0.000 0.000 0.000 1.000 4.20 0.44 4.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_East/HatchDoor",
+            "state": "58.00 0.48 -34.00 0.000 0.000 0.000 1.000 3.20 0.14 3.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_East/HatchRimGlow",
+            "state": "58.00 0.56 -34.00 0.000 0.000 0.000 1.000 3.40 0.08 3.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_East/TunnelEntry_East_Sign/SignBacking",
+            "state": "0.00 2.40 0.00 0.000 0.000 0.000 1.000 5.20 0.95 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_East/TunnelEntry_East_Sign/TopGlowBar",
+            "state": "0.00 2.96 0.00 0.000 0.000 0.000 1.000 5.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/TunnelEntry_East/TunnelEntry_East_Sign/BotGlowBar",
+            "state": "0.00 1.85 0.00 0.000 0.000 0.000 1.000 5.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/CraneDrop_Crate/CrateHull",
+            "state": "16.00 22.00 -24.00 0.000 0.000 0.000 1.000 4.20 3.60 4.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/CraneDrop_Crate/CrateGlowBand",
+            "state": "16.00 22.00 -24.00 0.000 0.000 0.000 1.000 4.40 0.65 4.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/CraneDrop_Crate/CableL",
+            "state": "14.60 28.20 -24.00 0.000 0.000 0.000 1.000 0.18 12.00 0.18 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/CraneDrop_Crate/CableR",
+            "state": "17.40 28.20 -24.00 0.000 0.000 0.000 1.000 0.18 12.00 0.18 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/BalconyDeck",

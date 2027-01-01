@@ -258,13 +258,13 @@ namespace IronfallAltspace.Editor
                 new Vector3(74f, 0f, 28f), faceWest,
                 rideLib, dummyPalette, "Mech_Light_Strider.fbx", 22.0f);
 
-            // v19 Colossal 32.0m Apex Titan Breach Boss Siege Unit dead-center on East Breach Gate!
+            // v38 Colossal 40.0m Category-IV Mega-Boss Siege Unit dead-center on East Breach Gate!
             var bossPalette = LoadBrandPalette("ApexSyndicate", 3, matDrone, matOchre, matChrome, matAmberGlow);
             MechKitbashBuilder.BuildBossSiegeUnit(
                 rangeRoot.transform, "Boss_SiegeUnit",
                 new Vector3(78f, 0f, 0f), faceWest,
-                rideLib, bossPalette, 32.0f);
-            BuildOverheadSign(rangeRoot.transform, "Sign_BreachBoss", new Vector3(78f, 35.8f, 0f), faceWest, "[ BREACH BOSS: APEX TITAN 32m ]", 28.0f, matHull, matOrangeGlow, 3.2f, 9.0f);
+                rideLib, bossPalette, 40.0f);
+            BuildOverheadSign(rangeRoot.transform, "Sign_BreachBoss", new Vector3(78f, 43.4f, 0f), faceWest, "[ CATEGORY-IV MEGA-BOSS: APEX COLOSSUS 40m ]", 34.0f, matHull, matOrangeGlow, 3.6f, 9.5f);
 
             // Tactical Pilot Cover along Range edges, leaving the 110m central Jaeger War Floor completely clear!
             BuildTacticalCover(rangeRoot.transform, matHazard, matSteel, matAmberGlow);
@@ -318,6 +318,14 @@ namespace IronfallAltspace.Editor
             BuildGrappleNode(tacticsRoot.transform, "GrappleNode_4", new Vector3(54f, 24.0f, 16f), matSteel, matCyanGlow);
             BuildPilotGadgetStation(arrival.transform, new Vector3(-25.5f, 0f, -69f), Quaternion.Euler(0f, 44f, 0f), matSteel, matHull, matCyanGlow, matAmberGlow);
             BuildWeatherMonsoonRig(arena.transform, matSteel, matCyanGlow, matAmberGlow);
+
+            // v39–v42 Chapter 4: 16m Armored Nuclear Convoy Crawler, Underground Pilot Tunnels, Crane Supply Drop & Duel Coliseum Console!
+            BuildConvoyCrawler(tacticsRoot.transform, new Vector3(6f, 0f, -16f), matSteel, matHull, matHazard, matCyanGlow);
+            BuildTunnelHatch(tacticsRoot.transform, "TunnelEntry_West", new Vector3(-44f, 0f, -14f), matSteel, matHazard, matAmberGlow);
+            BuildTunnelHatch(tacticsRoot.transform, "TunnelEntry_Center", new Vector3(2f, 0f, -8f), matSteel, matHazard, matAmberGlow);
+            BuildTunnelHatch(tacticsRoot.transform, "TunnelEntry_East", new Vector3(58f, 0f, -34f), matSteel, matHazard, matAmberGlow);
+            BuildCraneDropCrate(tacticsRoot.transform, new Vector3(16f, 22f, -24f), matSteel, matHazard, matAmberGlow);
+            BuildDuelConsole(arrival.transform, new Vector3(-28f, 0f, -78f), Quaternion.Euler(0f, 36f, 0f), matSteel, matHull, matAmberGlow);
 
             // =========================================================================
             // 5. PERIMETER ARMORED BUNKERS, EAST OBSERVATION CATWALK & NORTH PILOT GAUNTLET (Z=+88)
@@ -1130,6 +1138,92 @@ namespace IronfallAltspace.Editor
             }
         }
 
+        private static void BuildConvoyCrawler(Transform parent, Vector3 pos, Material steelMat, Material hullMat, Material hazardMat, Material cyanGlow)
+        {
+            var root = new GameObject("Convoy_Crawler");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.AddComponent<BSObjectId>();
+
+            // 16m-long Armored Nuclear Convoy Crawler facing +X East toward the Breach Gate!
+            MakeBox(root.transform, "TreadL", new Vector3(0f, 0.9f, -2.9f), new Vector3(15.6f, 1.8f, 1.5f), hullMat, true);
+            MakeBox(root.transform, "TreadR", new Vector3(0f, 0.9f, 2.9f), new Vector3(15.6f, 1.8f, 1.5f), hullMat, true);
+            MakeBox(root.transform, "ChassisDeck", new Vector3(0f, 2.2f, 0f), new Vector3(16.0f, 1.4f, 6.4f), steelMat, true);
+            MakeBox(root.transform, "FrontArmoredCab", new Vector3(5.8f, 3.8f, 0f), new Vector3(4.2f, 2.2f, 5.4f), hullMat, true);
+            MakeBox(root.transform, "CabVisorGlow", new Vector3(7.95f, 4.1f, 0f), new Vector3(0.18f, 0.65f, 3.8f), cyanGlow, false);
+            MakeBox(root.transform, "BumperHazard", new Vector3(8.1f, 1.8f, 0f), new Vector3(0.6f, 1.2f, 6.2f), hazardMat, false);
+
+            // Twin Glowing Cyan Nuclear Reactor Coils on crawler bed
+            for (int c = 0; c < 2; c++)
+            {
+                var coil = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                coil.name = $"ReactorCoil_{c}";
+                coil.transform.SetParent(root.transform, false);
+                coil.transform.localPosition = new Vector3(-3.8f + c * 4.4f, 4.2f, 0f);
+                coil.transform.localScale = new Vector3(3.0f, 1.5f, 3.0f);
+                coil.GetComponent<MeshRenderer>().sharedMaterial = cyanGlow;
+                Object.DestroyImmediate(coil.GetComponent<Collider>());
+                MakeBox(root.transform, $"CoilCage_{c}", new Vector3(-3.8f + c * 4.4f, 4.2f, 0f), new Vector3(3.4f, 0.35f, 3.4f), steelMat, false);
+            }
+            BuildOverheadSign(root.transform, "Sign_Convoy", new Vector3(0f, 7.6f, 0f), Quaternion.identity, "[ REACTOR CONVOY PAYLOAD ]", 11.0f, hullMat, cyanGlow, 1.4f, 4.2f);
+        }
+
+        private static void BuildTunnelHatch(Transform parent, string name, Vector3 pos, Material steelMat, Material hazardMat, Material amberGlow)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 0.8f, 0f);
+            col.size = new Vector3(4.0f, 1.6f, 4.0f);
+
+            MakeBox(root.transform, "HatchFrame", new Vector3(0f, 0.22f, 0f), new Vector3(4.2f, 0.44f, 4.2f), hazardMat, true);
+            MakeBox(root.transform, "HatchDoor", new Vector3(0f, 0.48f, 0f), new Vector3(3.2f, 0.14f, 3.2f), steelMat, false);
+            MakeBox(root.transform, "HatchRimGlow", new Vector3(0f, 0.56f, 0f), new Vector3(3.4f, 0.08f, 3.4f), amberGlow, false);
+            BuildOverheadSign(root.transform, $"{name}_Sign", new Vector3(0f, 2.4f, 0f), Quaternion.identity, "[ PILOT TUNNEL ACCESS ]", 5.2f, steelMat, amberGlow, 0.95f, 3.0f);
+        }
+
+        private static void BuildCraneDropCrate(Transform parent, Vector3 pos, Material steelMat, Material hazardMat, Material amberGlow)
+        {
+            var root = new GameObject("CraneDrop_Crate");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.size = new Vector3(4.6f, 4.2f, 4.6f);
+
+            MakeBox(root.transform, "CrateHull", Vector3.zero, new Vector3(4.2f, 3.6f, 4.2f), hazardMat, false);
+            MakeBox(root.transform, "CrateGlowBand", Vector3.zero, new Vector3(4.4f, 0.65f, 4.4f), amberGlow, false);
+            // Twin steel cables up to 34m South Crane Gantry
+            MakeBox(root.transform, "CableL", new Vector3(-1.4f, 6.2f, 0f), new Vector3(0.18f, 12.0f, 0.18f), steelMat, false);
+            MakeBox(root.transform, "CableR", new Vector3(1.4f, 6.2f, 0f), new Vector3(0.18f, 12.0f, 0.18f), steelMat, false);
+        }
+
+        private static void BuildDuelConsole(Transform parent, Vector3 pos, Quaternion rot, Material steelMat, Material hullMat, Material amberGlow)
+        {
+            var root = new GameObject("Duel_Console");
+            root.transform.SetParent(parent, false);
+            root.transform.SetPositionAndRotation(pos, rot);
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 1.4f, 0f);
+            col.size = new Vector3(4.2f, 2.8f, 2.0f);
+
+            MakeBox(root.transform, "DuelPlinth", new Vector3(0f, 0.5f, 0f), new Vector3(3.8f, 1.0f, 1.4f), hullMat, true);
+            MakeBox(root.transform, "DuelScreen", new Vector3(0f, 1.85f, 0f), new Vector3(3.8f, 1.3f, 0.2f), steelMat, false);
+            MakeBox(root.transform, "DuelTrim", new Vector3(0f, 2.55f, 0f), new Vector3(3.9f, 0.12f, 0.26f), amberGlow, false);
+            BuildOverheadSign(root.transform, "Sign_Duel", new Vector3(0f, 3.6f, 0f), Quaternion.identity, "[ 1v1 / 2v2 JAEGER DUEL COLISEUM ]", 7.4f, hullMat, amberGlow, 1.15f, 3.4f);
+        }
+
         private static void BuildWeaponSpawner(
             Transform parent, string spawnerName, Vector3 localPos, string meshFileName, Vector3 fallbackScale,
             Material weaponMat, Material railMat, string weaponKind, string isAntiTitan, float fireRate,
@@ -1537,20 +1631,20 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1 (Chapter 3 v37): Dramatic view showing sweeping Shatterdome Searchlight Beams (Weather_MonsoonRig),
-            // glowing cyan Grapple Nodes, Pilot Gadget Station (A-Wall + Sentry Turret), and glowing emerald Rodeo Battery Packs on the 32m Boss & 22m Jaegers!
+            // Shot 1 (Chapter 4 v42): Epic Shatterdome view showing the colossal 40m Category-IV Mega-Boss (with Knee/Core/Dorsal gold weakpoints),
+            // the 16m Armored Nuclear Convoy Crawler, suspended CraneDrop_Crate, and glowing amber Pilot Tunnel Hatch!
             CaptureOffscreenShot(
-                new Vector3(-16f, 18f, -54f),
-                new Vector3(56f, 18f, 2f),
+                new Vector3(-16f, 14f, -44f),
+                new Vector3(46f, 16f, -6f),
                 68f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch3_v37_rodeo_weather.png");
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch4_v42_megaboss_convoy.png");
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] Chapter 3 (v33-v37) Rodeo, Grapple, Gadgets & Weather Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] Chapter 4 (v38-v42) 40m Mega-Boss, Convoy & Tunnels Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)
