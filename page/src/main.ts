@@ -25,6 +25,8 @@ import {
   callTitanfall,
   type ComfortSettings,
   completeGauntlet,
+  computeEarnedMedals,
+  computePilotRank,
   type ConsoleAction,
   consumeDashCharge,
   createInitialBreach,
@@ -44,6 +46,7 @@ import {
   cycleComfortSettings,
   cycleHoloMapPing,
   cycleLoadoutPreset,
+  cycleMasteryCamo,
   cycleWeatherPreset,
   type DefenseModuleId,
   deliverPowerBattery,
@@ -61,6 +64,7 @@ import {
   joinNeuralDrift,
   leaveNeuralDrift,
   type LoadoutPresetId,
+  type MasteryCamo,
   MECH_CONSOLE_SPECS,
   MECH_SPECS,
   type MechWeightKey,
@@ -75,9 +79,12 @@ import {
   pullOverheadEjectHandle,
   queueForDuel,
   recordDuelWinner,
+  recordHallOfLegends,
   recordRangeShot,
   rematchRound,
   resetRangeTargets,
+  runLaunchSoakCheck,
+  selectMasteryCamo,
   selectNextLiveRangeTarget,
   selectVoiceCue,
   setBrand,
@@ -192,6 +199,12 @@ function hydrateMatch(raw: unknown): MatchState | null {
   }
   if (!parsed.weather) {
     parsed.weather = "golden_dusk";
+  }
+  if (!parsed.activeCamo) {
+    parsed.activeCamo = "standard";
+  }
+  if (!Array.isArray(parsed.hallOfLegends)) {
+    parsed.hallOfLegends = [];
   }
   if (!parsed.hardpoints) {
     parsed.hardpoints = createInitialHardpoints();
@@ -665,6 +678,21 @@ async function bootWorld(): Promise<void> {
       await scene.ShowToast?.("CRANE SUPPLY DROP: FULL REPAIR + +50% CORE").catch(() => undefined);
       return res;
     },
+    selectMasteryCamo: async (camo: MasteryCamo) => {
+      const c = selectMasteryCamo(match, camo);
+      await persistMatch();
+      return c;
+    },
+    recordHallOfLegends: async () => {
+      const p = ensurePlayer(match, meUid, meName);
+      const rank = computePilotRank(match, p);
+      const medals = computeEarnedMedals(match, p);
+      const score = match.militiaScore + match.apexScore + match.rangeTelemetry.totalDamage;
+      const entries = recordHallOfLegends(match, meUid, score, rank, medals, Date.now());
+      await persistMatch();
+      return entries;
+    },
+    runLaunchSoakTest: () => runLaunchSoakCheck(),
     onShot: async (
       weaponKind: unknown,
       hitName: unknown,
@@ -1045,6 +1073,9 @@ async function bootWorld(): Promise<void> {
       const gateFinish = await api.onGauntletGate("finish");
       check("gauntlet-finish", gateFinish.action === "finished" && gateFinish.finalSec !== null);
 
+      const soak = api.runLaunchSoakTest();
+      check("launch-1.0-soak", soak.passed && soak.modesChecked === 7 && soak.jaegersChecked === 6);
+
       console.log("[QA] DONE");
       return checks;
     },
@@ -1167,6 +1198,15 @@ async function bootWorld(): Promise<void> {
       const duelObj = await scene.Find(SCENE_IDS.duelConsole);
       if (duelObj) {
         duelObj.On("click", () => void api.queueForDuel());
+      }
+      const showroom = await scene.Find(SCENE_IDS.brandShowroomBooth);
+      if (showroom) {
+        showroom.On("click", () => {
+          cycleBrand(match);
+          const camo = cycleMasteryCamo(match);
+          void persistMatch();
+          void scene.ShowToast?.(`BRAND SHOWROOM: ${BRAND_SPECS[match.activeBrand].label} | ${camo.toUpperCase()}`).catch(() => undefined);
+        });
       }
     })(),
     ...[SCENE_IDS.tunnels.west, SCENE_IDS.tunnels.center, SCENE_IDS.tunnels.east].map(

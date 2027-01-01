@@ -23,11 +23,13 @@ import {
   completeGauntlet,
   computeEarnedMedals,
   computePilotRank,
+  computeUnlockedCamos,
   consumeDashCharge,
   createInitialMatch,
   cycleBrand,
   cycleComfortSettings,
   cycleHoloMapPing,
+  cycleMasteryCamo,
   cycleWeatherPreset,
   deliverPowerBattery,
   deployPilotGadget,
@@ -51,9 +53,12 @@ import {
   pullOverheadEjectHandle,
   queueForDuel,
   recordDuelWinner,
+  recordHallOfLegends,
   recordRangeShot,
   rematchRound,
   resetRangeTargets,
+  runLaunchSoakCheck,
+  selectMasteryCamo,
   selectNextLiveRangeTarget,
   selectVoiceCue,
   setBrand,
@@ -82,7 +87,7 @@ import {
   WEAKPOINT_CRIT_MULTIPLIER,
 } from "../src/rules.ts";
 import { listRegisteredSceneIds, SCENE_IDS } from "../src/sceneIds.ts";
-import { buildCommandValues, buildScoreboardValues } from "../src/ui.ts";
+import { buildCommandValues, buildJumbotronValues, buildScoreboardValues } from "../src/ui.ts";
 
 describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
   it("loads all page modules safely without BS global defined", async () => {
@@ -182,6 +187,9 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "CraneDrop_Crate",
       "Convoy_Crawler",
       "Duel_Console",
+      "Stadium_Jumbotron",
+      "HallOfLegends_Wall",
+      "BrandShowroom_Booth",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
@@ -992,6 +1000,50 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     const crate = triggerCraneCrateDrop(match, "u1", "medium");
     assert.equal(crate.dropped, true);
     assert.ok(p1.coreMeter >= 50);
+  });
+
+  it("manages Mastery Camos, Hall of Legends, 30m Jumbotron & 1.0 Launch Soak Test", () => {
+    const match = createInitialMatch("breach_defense", 0);
+    const p1 = ensurePlayer(match, "u1", "FoundryChamp", "militia");
+    ensurePlayer(match, "u2", "RivalAce", "apex");
+    startRound(match, "breach_defense", 1000);
+
+    // Mastery Camo selection & unlocking
+    assert.equal(match.activeCamo, "standard");
+    assert.deepEqual(computeUnlockedCamos(match, p1), ["standard"]);
+    assert.equal(cycleMasteryCamo(match), "obsidian_carbon");
+    assert.equal(selectMasteryCamo(match, "breach_plasma"), "breach_plasma");
+
+    p1.kills = 2;
+    match.rangeTelemetry.critsLanded = 3;
+    match.bestGauntletSec = 19.5;
+    match.breach.victory = true;
+    assert.equal(computeUnlockedCamos(match, p1).length, 5);
+
+    // Hall of Legends sorts by highest score
+    recordHallOfLegends(match, "u2", 400, "ACE MARSHAL", ["FIRST_BLOOD"], 2000);
+    const boardEntries = recordHallOfLegends(
+      match,
+      "u1",
+      1250,
+      "SHATTERDOME LEGEND",
+      ["FIRST_BLOOD", "BOSS_SLAYER"],
+      3000,
+    );
+    assert.equal(boardEntries[0].playerId, "u1");
+    assert.equal(boardEntries[1].playerId, "u2");
+
+    // 30m Stadium Jumbotron broadcast values
+    const jumbo = buildJumbotronValues(match, 5000);
+    assert.ok(String(jumbo.lines.title).includes("IRONFALL ARENA 1.0"));
+    assert.ok(String(jumbo.lines.boss).includes("40m MEGA-BOSS"));
+
+    // Automated 1.0 Launch Soak Test (7 modes + 6 Jaegers)
+    const soak = runLaunchSoakCheck();
+    assert.equal(soak.passed, true);
+    assert.equal(soak.modesChecked, 7);
+    assert.equal(soak.jaegersChecked, 6);
+    assert.deepEqual(soak.errors, []);
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

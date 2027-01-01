@@ -1,7 +1,8 @@
 {
     "lightmaps": [
-        "file:96ca571e24eeebbfd8b89c8521603486",
-        "file:469804cd55b969069be717cf6f3e24a0"
+        "file:7ba5cd111c40d6726e86f0e2dcd495a9",
+        "file:3aab6c0688d8b9db353f6e7aa6197eef",
+        "file:ea8aa285eabfa8d08a634db789a8d620"
     ],
     "baked": [
         {
@@ -790,15 +791,15 @@
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/DuelPlinth",
-            "state": "-28.00 0.50 -78.00 0.000 0.309 0.000 0.951 3.80 1.00 1.40 mesh Cube 24"
+            "state": "-22.00 0.50 -80.00 0.000 0.292 0.000 0.956 3.80 1.00 1.40 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/DuelScreen",
-            "state": "-28.00 1.85 -78.00 0.000 0.309 0.000 0.951 3.80 1.30 0.20 mesh Cube 24"
+            "state": "-22.00 1.85 -80.00 0.000 0.292 0.000 0.956 3.80 1.30 0.20 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/DuelTrim",
-            "state": "-28.00 2.55 -78.00 0.000 0.309 0.000 0.951 3.90 0.12 0.26 mesh Cube 24"
+            "state": "-22.00 2.55 -80.00 0.000 0.292 0.000 0.956 3.90 0.12 0.26 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/Sign_Duel/SignBacking",
@@ -811,6 +812,90 @@
         {
             "path": "FrontierFoundryArena/SpawnArrivalDeck/Duel_Console/Sign_Duel/BotGlowBar",
             "state": "0.00 2.95 0.00 0.000 0.000 0.000 1.000 7.64 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BoothDeck",
+            "state": "-35.00 0.16 -72.00 0.000 0.407 0.000 0.914 7.40 0.32 2.80 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BoothArchL",
+            "state": "-37.28 2.00 -69.47 0.000 0.407 0.000 0.914 0.42 4.00 0.55 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BoothArchR",
+            "state": "-32.72 2.00 -74.53 0.000 0.407 0.000 0.914 0.42 4.00 0.55 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BoothArchTop",
+            "state": "-35.00 4.05 -72.00 0.000 0.407 0.000 0.914 7.40 0.40 0.65 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BoothGlow",
+            "state": "-34.81 3.80 -71.83 0.000 0.407 0.000 0.914 6.60 0.14 0.22 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BrandSwatch_1",
+            "state": "-36.73 1.45 -70.60 0.000 0.407 0.000 0.914 0.78 2.20 0.24 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BrandSwatch_2",
+            "state": "-36.00 1.45 -71.42 0.000 0.407 0.000 0.914 0.78 2.20 0.24 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BrandSwatch_3",
+            "state": "-35.26 1.45 -72.23 0.000 0.407 0.000 0.914 0.78 2.20 0.24 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BrandSwatch_4",
+            "state": "-34.52 1.45 -73.05 0.000 0.407 0.000 0.914 0.78 2.20 0.24 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/BrandSwatch_5",
+            "state": "-33.79 1.45 -73.87 0.000 0.407 0.000 0.914 0.78 2.20 0.24 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/Sign_BrandShowroom/SignBacking",
+            "state": "0.00 5.15 0.00 0.000 0.000 0.000 1.000 9.60 1.25 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/Sign_BrandShowroom/TopGlowBar",
+            "state": "0.00 5.86 0.00 0.000 0.000 0.000 1.000 9.84 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/BrandShowroom_Booth/Sign_BrandShowroom/BotGlowBar",
+            "state": "0.00 4.45 0.00 0.000 0.000 0.000 1.000 9.84 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/HallOfLegends_Wall/TrophyPlinth",
+            "state": "35.00 0.35 -72.00 0.000 -0.407 0.000 0.914 7.60 0.70 2.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/HallOfLegends_Wall/MonumentWall",
+            "state": "35.19 2.55 -72.17 0.000 -0.407 0.000 0.914 7.20 3.80 0.35 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/HallOfLegends_Wall/GoldPillarL",
+            "state": "32.67 2.45 -74.81 0.000 -0.407 0.000 0.914 0.45 4.30 0.65 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/HallOfLegends_Wall/GoldPillarR",
+            "state": "37.55 2.45 -69.39 0.000 -0.407 0.000 0.914 0.45 4.30 0.65 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/HallOfLegends_Wall/GoldCrownBar",
+            "state": "35.07 4.55 -72.07 0.000 -0.407 0.000 0.914 7.80 0.24 0.55 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/HallOfLegends_Wall/Sign_HallOfLegends/SignBacking",
+            "state": "0.00 5.55 0.00 0.000 0.000 0.000 1.000 10.20 1.25 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/HallOfLegends_Wall/Sign_HallOfLegends/TopGlowBar",
+            "state": "0.00 6.26 0.00 0.000 0.000 0.000 1.000 10.44 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/SpawnArrivalDeck/HallOfLegends_Wall/Sign_HallOfLegends/BotGlowBar",
+            "state": "0.00 4.85 0.00 0.000 0.000 0.000 1.000 10.44 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/WestJaegerHangar/MechPad_Light/BayDeckPlate",
@@ -2015,6 +2100,50 @@
         {
             "path": "FrontierFoundryArena/Weather_MonsoonRig/SearchlightBeam_3",
             "state": "36.00 20.00 36.00 -0.120 0.019 0.155 0.980 2.40 16.50 2.40 mesh Cylinder 88"
+        },
+        {
+            "path": "FrontierFoundryArena/StadiumJumbotron_Frame/JumbotronBacking",
+            "state": "0.00 27.50 107.45 0.000 -1.000 0.000 0.000 31.40 12.20 0.80 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/StadiumJumbotron_Frame/JumbotronPylonL",
+            "state": "15.90 27.50 107.00 0.000 -1.000 0.000 0.000 1.20 13.40 1.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/StadiumJumbotron_Frame/JumbotronPylonR",
+            "state": "-15.90 27.50 107.00 0.000 -1.000 0.000 0.000 1.20 13.40 1.40 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/StadiumJumbotron_Frame/JumbotronGlowL",
+            "state": "15.20 27.50 106.35 0.000 -1.000 0.000 0.000 0.30 11.80 0.25 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/StadiumJumbotron_Frame/JumbotronGlowR",
+            "state": "-15.20 27.50 106.35 0.000 -1.000 0.000 0.000 0.30 11.80 0.25 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/StadiumJumbotron_Frame/JumbotronTopTrim",
+            "state": "0.00 33.75 106.45 0.000 -1.000 0.000 0.000 32.00 0.45 0.55 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/StadiumJumbotron_Frame/JumbotronBotTrim",
+            "state": "0.00 21.25 106.45 0.000 -1.000 0.000 0.000 32.00 0.45 0.55 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/Stadium_Jumbotron",
+            "state": "0.00 27.50 106.85 0.000 -1.000 0.000 0.000 30.00 11.00 0.22 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/Sign_JumbotronHeader/SignBacking",
+            "state": "0.00 35.30 106.65 0.000 -1.000 0.000 0.000 32.00 2.40 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/Sign_JumbotronHeader/TopGlowBar",
+            "state": "0.00 36.58 106.65 0.000 -1.000 0.000 0.000 32.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/Sign_JumbotronHeader/BotGlowBar",
+            "state": "0.00 34.02 106.65 0.000 -1.000 0.000 0.000 32.24 0.18 0.36 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NE/BunkerBase",

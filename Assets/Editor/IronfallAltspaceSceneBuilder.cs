@@ -325,7 +325,12 @@ namespace IronfallAltspace.Editor
             BuildTunnelHatch(tacticsRoot.transform, "TunnelEntry_Center", new Vector3(2f, 0f, -8f), matSteel, matHazard, matAmberGlow);
             BuildTunnelHatch(tacticsRoot.transform, "TunnelEntry_East", new Vector3(58f, 0f, -34f), matSteel, matHazard, matAmberGlow);
             BuildCraneDropCrate(tacticsRoot.transform, new Vector3(16f, 22f, -24f), matSteel, matHazard, matAmberGlow);
-            BuildDuelConsole(arrival.transform, new Vector3(-28f, 0f, -78f), Quaternion.Euler(0f, 36f, 0f), matSteel, matHull, matAmberGlow);
+            BuildDuelConsole(arrival.transform, new Vector3(-22f, 0f, -80f), Quaternion.Euler(0f, 34f, 0f), matSteel, matHull, matAmberGlow);
+
+            // v43–v47 Chapter 5 IRONFALL ARENA 1.0 FRANCHISE LAUNCH: 30m Stadium Jumbotron, 5-Brand Paint Booth & Hall of Legends!
+            BuildStadiumJumbotron(arena.transform, new Vector3(0f, 27.5f, 107.0f), matSteel, matHull, matCyanGlow, matAmberGlow);
+            BuildBrandShowroomBooth(arrival.transform, new Vector3(-35f, 0f, -72f), Quaternion.Euler(0f, 48f, 0f), matSteel, matHull, matCobalt, matOlive, matOchre, matDrone, matCyanGlow, matAmberGlow);
+            BuildHallOfLegendsWall(arrival.transform, new Vector3(35f, 0f, -72f), Quaternion.Euler(0f, -48f, 0f), matSteel, matHull, matAmberGlow);
 
             // =========================================================================
             // 5. PERIMETER ARMORED BUNKERS, EAST OBSERVATION CATWALK & NORTH PILOT GAUNTLET (Z=+88)
@@ -1224,6 +1229,75 @@ namespace IronfallAltspace.Editor
             BuildOverheadSign(root.transform, "Sign_Duel", new Vector3(0f, 3.6f, 0f), Quaternion.identity, "[ 1v1 / 2v2 JAEGER DUEL COLISEUM ]", 7.4f, hullMat, amberGlow, 1.15f, 3.4f);
         }
 
+        private static void BuildStadiumJumbotron(Transform parent, Vector3 pos, Material steelMat, Material hullMat, Material cyanGlow, Material amberGlow)
+        {
+            // Colossal 30m x 11m Curved-Frame Shatterdome Stadium Jumbotron on North Wall facing -Z South!
+            var frame = new GameObject("StadiumJumbotron_Frame");
+            frame.transform.SetParent(parent, false);
+            frame.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, 180f, 0f));
+
+            MakeBox(frame.transform, "JumbotronBacking", new Vector3(0f, 0f, -0.45f), new Vector3(31.4f, 12.2f, 0.8f), steelMat, false);
+            MakeBox(frame.transform, "JumbotronPylonL", new Vector3(-15.9f, 0f, 0f), new Vector3(1.2f, 13.4f, 1.4f), steelMat, false);
+            MakeBox(frame.transform, "JumbotronPylonR", new Vector3(15.9f, 0f, 0f), new Vector3(1.2f, 13.4f, 1.4f), steelMat, false);
+            MakeBox(frame.transform, "JumbotronGlowL", new Vector3(-15.2f, 0f, 0.65f), new Vector3(0.30f, 11.8f, 0.25f), cyanGlow, false);
+            MakeBox(frame.transform, "JumbotronGlowR", new Vector3(15.2f, 0f, 0.65f), new Vector3(0.30f, 11.8f, 0.25f), cyanGlow, false);
+            MakeBox(frame.transform, "JumbotronTopTrim", new Vector3(0f, 6.25f, 0.55f), new Vector3(32.0f, 0.45f, 0.55f), amberGlow, false);
+            MakeBox(frame.transform, "JumbotronBotTrim", new Vector3(0f, -6.25f, 0.55f), new Vector3(32.0f, 0.45f, 0.55f), cyanGlow, false);
+
+            var screen = MakeBox(parent, "Stadium_Jumbotron", pos + new Vector3(0f, 0f, -0.15f), new Vector3(30.0f, 11.0f, 0.22f), hullMat, false);
+            screen.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            screen.AddComponent<BSObjectId>();
+
+            BuildOverheadSign(parent, "Sign_JumbotronHeader", pos + new Vector3(0f, 7.8f, -0.35f), Quaternion.Euler(0f, 180f, 0f), "IRONFALL ARENA 1.0  —  LIVE SHATTERDOME BROADCAST", 32.0f, hullMat, amberGlow, 2.4f, 8.0f);
+        }
+
+        private static void BuildBrandShowroomBooth(
+            Transform parent, Vector3 pos, Quaternion rot,
+            Material steelMat, Material hullMat,
+            Material matCobalt, Material matOlive, Material matOchre, Material matCrimson, Material cyanGlow, Material amberGlow)
+        {
+            var root = new GameObject("BrandShowroom_Booth");
+            root.transform.SetParent(parent, false);
+            root.transform.SetPositionAndRotation(pos, rot);
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 1.8f, 0f);
+            col.size = new Vector3(7.2f, 3.6f, 2.4f);
+
+            MakeBox(root.transform, "BoothDeck", new Vector3(0f, 0.16f, 0f), new Vector3(7.4f, 0.32f, 2.8f), hullMat, true);
+            MakeBox(root.transform, "BoothArchL", new Vector3(-3.4f, 2.0f, 0f), new Vector3(0.42f, 4.0f, 0.55f), steelMat, false);
+            MakeBox(root.transform, "BoothArchR", new Vector3(3.4f, 2.0f, 0f), new Vector3(0.42f, 4.0f, 0.55f), steelMat, false);
+            MakeBox(root.transform, "BoothArchTop", new Vector3(0f, 4.05f, 0f), new Vector3(7.4f, 0.40f, 0.65f), steelMat, false);
+            MakeBox(root.transform, "BoothGlow", new Vector3(0f, 3.80f, 0.25f), new Vector3(6.6f, 0.14f, 0.22f), cyanGlow, false);
+
+            // 5 Color-Coded Brand Swatch Monoliths (Valkyrie, Aegis, Ironforge, Apex, Hyperion)
+            Material[] swatches = { matCobalt, matOlive, matOchre, matCrimson, amberGlow };
+            for (int i = 0; i < swatches.Length; i++)
+            {
+                float sx = -2.2f + i * 1.1f;
+                MakeBox(root.transform, $"BrandSwatch_{i + 1}", new Vector3(sx, 1.45f, -0.35f), new Vector3(0.78f, 2.2f, 0.24f), swatches[i], false);
+            }
+            BuildOverheadSign(root.transform, "Sign_BrandShowroom", new Vector3(0f, 5.15f, 0f), Quaternion.identity, "[ 5-BRAND PAINT BOOTH & MASTERY CAMOS ]", 9.6f, hullMat, cyanGlow, 1.25f, 3.5f);
+        }
+
+        private static void BuildHallOfLegendsWall(Transform parent, Vector3 pos, Quaternion rot, Material steelMat, Material hullMat, Material amberGlow)
+        {
+            var root = new GameObject("HallOfLegends_Wall");
+            root.transform.SetParent(parent, false);
+            root.transform.SetPositionAndRotation(pos, rot);
+            root.AddComponent<BSObjectId>();
+
+            MakeBox(root.transform, "TrophyPlinth", new Vector3(0f, 0.35f, 0f), new Vector3(7.6f, 0.70f, 2.0f), hullMat, true);
+            MakeBox(root.transform, "MonumentWall", new Vector3(0f, 2.55f, -0.25f), new Vector3(7.2f, 3.8f, 0.35f), hullMat, true);
+            MakeBox(root.transform, "GoldPillarL", new Vector3(-3.65f, 2.45f, -0.15f), new Vector3(0.45f, 4.3f, 0.65f), steelMat, false);
+            MakeBox(root.transform, "GoldPillarR", new Vector3(3.65f, 2.45f, -0.15f), new Vector3(0.45f, 4.3f, 0.65f), steelMat, false);
+            MakeBox(root.transform, "GoldCrownBar", new Vector3(0f, 4.55f, -0.10f), new Vector3(7.8f, 0.24f, 0.55f), amberGlow, false);
+            BuildOverheadSign(root.transform, "Sign_HallOfLegends", new Vector3(0f, 5.55f, 0f), Quaternion.identity, "[ HALL OF LEGENDS — SHATTERDOME CHAMPIONS ]", 10.2f, hullMat, amberGlow, 1.25f, 3.5f);
+        }
+
         private static void BuildWeaponSpawner(
             Transform parent, string spawnerName, Vector3 localPos, string meshFileName, Vector3 fallbackScale,
             Material weaponMat, Material railMat, string weaponKind, string isAntiTitan, float fireRate,
@@ -1631,20 +1705,28 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1 (Chapter 4 v42): Epic Shatterdome view showing the colossal 40m Category-IV Mega-Boss (with Knee/Core/Dorsal gold weakpoints),
-            // the 16m Armored Nuclear Convoy Crawler, suspended CraneDrop_Crate, and glowing amber Pilot Tunnel Hatch!
+            // Shot 1 (v47 1.0 FRANCHISE LAUNCH): Panoramic shot from the 22.5m Glass Spectator Balcony capturing ALL of Ironfall Arena 1.0:
+            // All 6 towering Jaegers (20m-26m), 30m North-Wall Stadium Jumbotron, 40m Category-IV Mega-Boss, 16m Convoy Crawler, Searchlights & Sky-Drop Beam!
             CaptureOffscreenShot(
-                new Vector3(-16f, 14f, -44f),
-                new Vector3(46f, 16f, -6f),
-                68f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\ch4_v42_megaboss_convoy.png");
+                new Vector3(0f, 24.15f, -93.6f),
+                new Vector3(0f, 14.0f, 14f),
+                70f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\v47_launch_stadium_vista.png");
+
+            // Shot 2 (v47 1.0 FRANCHISE LAUNCH): Spawn Arrival Plaza showing 3D Holo-Map Table, 5-Brand Paint Booth,
+            // Hall of Legends Wall, Duel Coliseum Console, Spectator Teleport Kiosk & sweeping view into the Shatterdome!
+            CaptureOffscreenShot(
+                new Vector3(0f, 4.2f, -90f),
+                new Vector3(0f, 4.5f, -66f),
+                78f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\v47_launch_spawn_plaza.png");
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] Chapter 4 (v38-v42) 40m Mega-Boss, Convoy & Tunnels Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] v47 IRONFALL ARENA 1.0 FRANCHISE LAUNCH Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)

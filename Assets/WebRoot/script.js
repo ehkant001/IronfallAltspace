@@ -1137,6 +1137,9 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     duelConsole: "Duel_Console",
     spectatorDeckTeleport: "SpectatorDeck_Teleport",
     spectatorBoardLive: "SpectatorBoard_Live",
+    stadiumJumbotron: "Stadium_Jumbotron",
+    hallOfLegendsWall: "HallOfLegends_Wall",
+    brandShowroomBooth: "BrandShowroom_Booth",
     holoMapTable: "HoloMap_Table",
     holoMapMarkerBoss: "HoloMap_Marker_Boss",
     coPilotSeats: {
@@ -1633,6 +1636,89 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return setWeatherPreset(state, next);
   }
   __name(cycleWeatherPreset, "cycleWeatherPreset");
+  var MASTERY_CAMO_ORDER = [
+    "standard",
+    "obsidian_carbon",
+    "shatterdome_gold",
+    "mirror_chrome",
+    "breach_plasma"
+  ];
+  var MASTERY_CAMO_LABELS = {
+    standard: "STANDARD ISSUE",
+    obsidian_carbon: "OBSIDIAN CARBON",
+    shatterdome_gold: "SHATTERDOME GOLD",
+    mirror_chrome: "MIRROR CHROME",
+    breach_plasma: "BREACH PLASMA"
+  };
+  function selectMasteryCamo(state, camo) {
+    state.activeCamo = camo;
+    pushKillFeed(state, `[MASTERY CAMO] ${MASTERY_CAMO_LABELS[camo]}`);
+    return camo;
+  }
+  __name(selectMasteryCamo, "selectMasteryCamo");
+  function cycleMasteryCamo(state) {
+    const idx = MASTERY_CAMO_ORDER.indexOf(state.activeCamo ?? "standard");
+    const next = MASTERY_CAMO_ORDER[(idx + 1) % MASTERY_CAMO_ORDER.length];
+    return selectMasteryCamo(state, next);
+  }
+  __name(cycleMasteryCamo, "cycleMasteryCamo");
+  function recordHallOfLegends(state, playerId, score, rank, medals, nowMs = 0) {
+    if (!Array.isArray(state.hallOfLegends)) state.hallOfLegends = [];
+    const name = state.players[playerId]?.name ?? playerId;
+    const entry = {
+      playerId,
+      name,
+      score,
+      rank,
+      medals: [...medals],
+      recordedAtMs: nowMs
+    };
+    const filtered = state.hallOfLegends.filter((e) => e.playerId !== playerId);
+    filtered.push(entry);
+    filtered.sort((a, b) => b.score - a.score);
+    state.hallOfLegends = filtered.slice(0, 10);
+    pushKillFeed(state, `[HALL OF LEGENDS] ${name} — ${rank} (${score} PTS)`);
+    return state.hallOfLegends;
+  }
+  __name(recordHallOfLegends, "recordHallOfLegends");
+  function runLaunchSoakCheck() {
+    const errors = [];
+    const launchModes = [
+      "jaeger_brawl",
+      "attrition",
+      "king_of_shatterdome",
+      "breach_defense",
+      "reactor_convoy",
+      "jaeger_duel",
+      "proving_grounds"
+    ];
+    for (const mode of launchModes) {
+      const m = createInitialMatch(mode, 1e3);
+      ensurePlayer(m, "soak-p1", "SoakPilot", "militia");
+      startRound(m, mode, 2e3);
+      if (m.phase !== "playing" || m.mode !== mode) {
+        errors.push(`mode ${mode} failed to start`);
+      }
+    }
+    const m2 = createInitialMatch("breach_defense", 1e3);
+    const p = ensurePlayer(m2, "soak-p1", "SoakPilot", "militia");
+    startRound(m2, "breach_defense", 2e3);
+    for (const weight of ALL_MECH_WEIGHT_KEYS) {
+      p.coreMeter = 100;
+      const core = activateReactorCore(m2, weight, "soak-p1", 3e3);
+      if (!core.activated) {
+        errors.push(`jaeger ${weight} core failed`);
+      }
+      resetRangeTargets(m2);
+    }
+    return {
+      passed: errors.length === 0,
+      modesChecked: launchModes.length,
+      jaegersChecked: ALL_MECH_WEIGHT_KEYS.length,
+      errors
+    };
+  }
+  __name(runLaunchSoakCheck, "runLaunchSoakCheck");
   var BRAND_ORDER = [
     "valkyrie",
     "aegis",
@@ -3017,6 +3103,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       mvpSummary: null,
       coreUltimatesUsed: 0,
       activePreset: "SHATTERDOME_GUARD",
+      activeCamo: "standard",
+      hallOfLegends: [],
       comfort: createInitialComfortSettings(),
       weather: "golden_dusk",
       activeGadget: null,
@@ -4417,11 +4505,48 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     };
   }
   __name(buildScoreboardValues, "buildScoreboardValues");
+  function buildJumbotronValues(match2, nowMs) {
+    const elapsedSec = match2.phase === "playing" ? Math.max(0, (nowMs - match2.startedAtMs) / 1e3) : 0;
+    const remainingSec = Math.max(0, match2.durationSec - elapsedSec);
+    const bossLine = `40m MEGA-BOSS [P${match2.breach?.bossPhase ?? 1}]: ${match2.breach?.bossHp ?? 0}/${match2.breach?.bossMaxHp ?? 8e3} HP  |  DUEL CHAMP: ${match2.duel?.championId ?? "OPEN"} (${match2.duel?.winStreak ?? 0}W)`;
+    const feed = match2.killFeed.slice(0, 3);
+    return {
+      lines: {
+        title: `IRONFALL ARENA 1.0  //  ${MODE_CONFIG[match2.mode].label}`,
+        scores: `MILITIA ${match2.militiaScore}   —   ${match2.apexScore} APEX`,
+        boss: bossLine,
+        status: `TIME: ${formatTimer(remainingSec)}  |  WEATHER: ${WEATHER_LABELS[match2.weather ?? "golden_dusk"]}  |  CAMO: ${MASTERY_CAMO_LABELS[match2.activeCamo ?? "standard"]}`,
+        feed0: feed[0] ?? "6 JAEGERS ONLINE — SHATTERDOME LIVE BROADCAST",
+        feed1: feed[1] ?? null,
+        feed2: feed[2] ?? null
+      },
+      badges: {
+        title: { words: "LIVE 1.0", colour: FOUNDRY_PALETTE.gold }
+      }
+    };
+  }
+  __name(buildJumbotronValues, "buildJumbotronValues");
+  function buildHallOfLegendsValues(match2) {
+    const entries = (match2.hallOfLegends ?? []).slice(0, 5);
+    return {
+      lines: {
+        title: "HALL OF LEGENDS // SHATTERDOME CHAMPIONS",
+        row0: entries[0] ? `#1 ${entries[0].name} — ${entries[0].rank} (${entries[0].score} PTS)` : "#1 OPEN — CLAIM SHATTERDOME LEGEND",
+        row1: entries[1] ? `#2 ${entries[1].name} — ${entries[1].rank} (${entries[1].score} PTS)` : null,
+        row2: entries[2] ? `#3 ${entries[2].name} — ${entries[2].rank} (${entries[2].score} PTS)` : null,
+        row3: entries[3] ? `#4 ${entries[3].name} — ${entries[3].rank} (${entries[3].score} PTS)` : null,
+        row4: entries[4] ? `#5 ${entries[4].name} — ${entries[4].rank} (${entries[4].score} PTS)` : null
+      }
+    };
+  }
+  __name(buildHallOfLegendsValues, "buildHallOfLegendsValues");
   async function createArenaBoards(scene, handlers) {
-    const [commandOpened, scoreOpened, spectatorOpened] = await Promise.all([
+    const [commandOpened, scoreOpened, spectatorOpened, jumbotronOpened, hallOpened] = await Promise.all([
       openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1180]),
       openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Proving Grounds Telemetry", [1200, 1020]),
-      openPanel(scene, SCENE_IDS.spectatorBoardLive, "Shatterdome Spectator Live Feed", [1200, 1020])
+      openPanel(scene, SCENE_IDS.spectatorBoardLive, "Shatterdome Spectator Live Feed", [1200, 1020]),
+      openPanel(scene, SCENE_IDS.stadiumJumbotron, "Shatterdome 30m Stadium Jumbotron", [1600, 900]),
+      openPanel(scene, SCENE_IDS.hallOfLegendsWall, "Hall of Legends Monument", [1200, 900])
     ]);
     let commandBoard = null;
     if (commandOpened) {
@@ -4501,15 +4626,44 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       layout: scoreLayout,
       shownAtStart: true
     }) : null;
+    const jumbotronBoard = jumbotronOpened ? board(jumbotronOpened, FOUNDRY_THEME, {
+      face: "paper",
+      layout: [
+        { kind: "line", key: "title", variant: "title", badge: true },
+        { kind: "line", key: "scores", variant: "hero", gapAbove: 14 },
+        { kind: "line", key: "boss", variant: "heading", gapAbove: 14 },
+        { kind: "line", key: "status", variant: "body-large", gapAbove: 10 },
+        { kind: "line", key: "feed0", variant: "body-large", gapAbove: 16 },
+        { kind: "line", key: "feed1", variant: "body", gapAbove: 6 },
+        { kind: "line", key: "feed2", variant: "body", gapAbove: 6 }
+      ],
+      shownAtStart: true
+    }) : null;
+    const hallBoard = hallOpened ? board(hallOpened, FOUNDRY_THEME, {
+      face: "paper",
+      layout: [
+        { kind: "line", key: "title", variant: "title" },
+        { kind: "line", key: "row0", variant: "heading", gapAbove: 18 },
+        { kind: "line", key: "row1", variant: "body-large", gapAbove: 10 },
+        { kind: "line", key: "row2", variant: "body-large", gapAbove: 10 },
+        { kind: "line", key: "row3", variant: "body-large", gapAbove: 10 },
+        { kind: "line", key: "row4", variant: "body-large", gapAbove: 10 }
+      ],
+      shownAtStart: true
+    }) : null;
     return {
       commandReady: commandBoard !== null,
       scoreboardReady: scoreBoard !== null,
       spectatorReady: spectatorBoard !== null,
+      jumbotronReady: jumbotronBoard !== null,
+      hallReady: hallBoard !== null,
       update(match2, localPlayer2, nowMs) {
         commandBoard?.set(buildCommandValues(match2, localPlayer2));
         const scoreValues = buildScoreboardValues(match2, nowMs, localPlayer2);
         scoreBoard?.set(scoreValues);
         spectatorBoard?.set(scoreValues);
+        jumbotronBoard?.set(buildJumbotronValues(match2, nowMs));
+        hallBoard?.set(buildHallOfLegendsValues(match2));
       }
     };
   }
@@ -4593,6 +4747,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     }
     if (!parsed.weather) {
       parsed.weather = "golden_dusk";
+    }
+    if (!parsed.activeCamo) {
+      parsed.activeCamo = "standard";
+    }
+    if (!Array.isArray(parsed.hallOfLegends)) {
+      parsed.hallOfLegends = [];
     }
     if (!parsed.hardpoints) {
       parsed.hardpoints = createInitialHardpoints();
@@ -5024,6 +5184,21 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         await scene.ShowToast?.("CRANE SUPPLY DROP: FULL REPAIR + +50% CORE").catch(() => void 0);
         return res;
       }, "triggerCraneCrateDrop"),
+      selectMasteryCamo: /* @__PURE__ */ __name(async (camo) => {
+        const c = selectMasteryCamo(match, camo);
+        await persistMatch();
+        return c;
+      }, "selectMasteryCamo"),
+      recordHallOfLegends: /* @__PURE__ */ __name(async () => {
+        const p = ensurePlayer(match, meUid, meName);
+        const rank = computePilotRank(match, p);
+        const medals = computeEarnedMedals(match, p);
+        const score = match.militiaScore + match.apexScore + match.rangeTelemetry.totalDamage;
+        const entries = recordHallOfLegends(match, meUid, score, rank, medals, Date.now());
+        await persistMatch();
+        return entries;
+      }, "recordHallOfLegends"),
+      runLaunchSoakTest: /* @__PURE__ */ __name(() => runLaunchSoakCheck(), "runLaunchSoakTest"),
       onShot: /* @__PURE__ */ __name(async (weaponKind, hitName, xCm, yCm, zCm, isAntiTitan) => {
         const payload = parseShotPayload(weaponKind, hitName, xCm, yCm, zCm, isAntiTitan);
         if (!payload) return null;
@@ -5315,6 +5490,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         check("gauntlet-start", gateStart.action === "started");
         const gateFinish = await api.onGauntletGate("finish");
         check("gauntlet-finish", gateFinish.action === "finished" && gateFinish.finalSec !== null);
+        const soak = api.runLaunchSoakTest();
+        check("launch-1.0-soak", soak.passed && soak.modesChecked === 7 && soak.jaegersChecked === 6);
         console.log("[QA] DONE");
         return checks;
       }, "runQa")
@@ -5431,6 +5608,15 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         const duelObj = await scene.Find(SCENE_IDS.duelConsole);
         if (duelObj) {
           duelObj.On("click", () => void api.queueForDuel());
+        }
+        const showroom = await scene.Find(SCENE_IDS.brandShowroomBooth);
+        if (showroom) {
+          showroom.On("click", () => {
+            cycleBrand(match);
+            const camo = cycleMasteryCamo(match);
+            void persistMatch();
+            void scene.ShowToast?.(`BRAND SHOWROOM: ${BRAND_SPECS[match.activeBrand].label} | ${camo.toUpperCase()}`).catch(() => void 0);
+          });
         }
       })(),
       ...[SCENE_IDS.tunnels.west, SCENE_IDS.tunnels.center, SCENE_IDS.tunnels.east].map(

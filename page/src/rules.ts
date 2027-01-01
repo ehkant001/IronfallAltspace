@@ -54,6 +54,12 @@ export type WeatherPreset =
   | "monsoon_storm"
   | "neon_night_ops"
   | "red_alert_breach";
+export type MasteryCamo =
+  | "standard"
+  | "obsidian_carbon"
+  | "shatterdome_gold"
+  | "mirror_chrome"
+  | "breach_plasma";
 export type VoiceCueEvent =
   | "drift_sync"
   | "core_ready"
@@ -246,6 +252,15 @@ export interface ModularLoadout {
   defense: DefenseModuleId;
 }
 
+export interface HallOfLegendsEntry {
+  playerId: string;
+  name: string;
+  score: number;
+  rank: PilotRank;
+  medals: MedalId[];
+  recordedAtMs: number;
+}
+
 export interface HardpointState {
   id: HardpointId;
   label: "A" | "B" | "C";
@@ -288,6 +303,8 @@ export interface MatchState {
   mvpSummary: string | null;
   coreUltimatesUsed: number;
   activePreset: LoadoutPresetId;
+  activeCamo: MasteryCamo;
+  hallOfLegends: HallOfLegendsEntry[];
   comfort: ComfortSettings;
   weather: WeatherPreset;
   activeGadget: PilotGadgetId | null;
@@ -818,6 +835,123 @@ export function cycleWeatherPreset(state: MatchState): WeatherPreset {
   const idx = WEATHER_PRESET_ORDER.indexOf(state.weather ?? "golden_dusk");
   const next = WEATHER_PRESET_ORDER[(idx + 1) % WEATHER_PRESET_ORDER.length];
   return setWeatherPreset(state, next);
+}
+
+export const MASTERY_CAMO_ORDER: readonly MasteryCamo[] = [
+  "standard",
+  "obsidian_carbon",
+  "shatterdome_gold",
+  "mirror_chrome",
+  "breach_plasma",
+];
+
+export const MASTERY_CAMO_LABELS: Record<MasteryCamo, string> = {
+  standard: "STANDARD ISSUE",
+  obsidian_carbon: "OBSIDIAN CARBON",
+  shatterdome_gold: "SHATTERDOME GOLD",
+  mirror_chrome: "MIRROR CHROME",
+  breach_plasma: "BREACH PLASMA",
+};
+
+export function selectMasteryCamo(state: MatchState, camo: MasteryCamo): MasteryCamo {
+  state.activeCamo = camo;
+  pushKillFeed(state, `[MASTERY CAMO] ${MASTERY_CAMO_LABELS[camo]}`);
+  return camo;
+}
+
+export function cycleMasteryCamo(state: MatchState): MasteryCamo {
+  const idx = MASTERY_CAMO_ORDER.indexOf(state.activeCamo ?? "standard");
+  const next = MASTERY_CAMO_ORDER[(idx + 1) % MASTERY_CAMO_ORDER.length];
+  return selectMasteryCamo(state, next);
+}
+
+export function computeUnlockedCamos(
+  state: MatchState,
+  player?: PlayerState,
+): MasteryCamo[] {
+  const unlocked: MasteryCamo[] = ["standard"];
+  if ((player?.kills ?? 0) >= 1 || (state.rangeTelemetry?.totalDamage ?? 0) >= 500) {
+    unlocked.push("obsidian_carbon");
+  }
+  if ((state.rangeTelemetry?.critsLanded ?? 0) >= 3 || (state.duel?.winStreak ?? 0) >= 1) {
+    unlocked.push("shatterdome_gold");
+  }
+  if (state.bestGauntletSec !== null || (state.coreUltimatesUsed ?? 0) >= 1) {
+    unlocked.push("mirror_chrome");
+  }
+  if (state.breach?.victory) {
+    unlocked.push("breach_plasma");
+  }
+  return unlocked;
+}
+
+export function recordHallOfLegends(
+  state: MatchState,
+  playerId: string,
+  score: number,
+  rank: PilotRank,
+  medals: MedalId[],
+  nowMs = 0,
+): HallOfLegendsEntry[] {
+  if (!Array.isArray(state.hallOfLegends)) state.hallOfLegends = [];
+  const name = state.players[playerId]?.name ?? playerId;
+  const entry: HallOfLegendsEntry = {
+    playerId,
+    name,
+    score,
+    rank,
+    medals: [...medals],
+    recordedAtMs: nowMs,
+  };
+  const filtered = state.hallOfLegends.filter((e) => e.playerId !== playerId);
+  filtered.push(entry);
+  filtered.sort((a, b) => b.score - a.score);
+  state.hallOfLegends = filtered.slice(0, 10);
+  pushKillFeed(state, `[HALL OF LEGENDS] ${name} — ${rank} (${score} PTS)`);
+  return state.hallOfLegends;
+}
+
+export function runLaunchSoakCheck(): {
+  passed: boolean;
+  modesChecked: number;
+  jaegersChecked: number;
+  errors: string[];
+} {
+  const errors: string[] = [];
+  const launchModes: readonly GameMode[] = [
+    "jaeger_brawl",
+    "attrition",
+    "king_of_shatterdome",
+    "breach_defense",
+    "reactor_convoy",
+    "jaeger_duel",
+    "proving_grounds",
+  ];
+  for (const mode of launchModes) {
+    const m = createInitialMatch(mode, 1000);
+    ensurePlayer(m, "soak-p1", "SoakPilot", "militia");
+    startRound(m, mode, 2000);
+    if (m.phase !== "playing" || m.mode !== mode) {
+      errors.push(`mode ${mode} failed to start`);
+    }
+  }
+  const m2 = createInitialMatch("breach_defense", 1000);
+  const p = ensurePlayer(m2, "soak-p1", "SoakPilot", "militia");
+  startRound(m2, "breach_defense", 2000);
+  for (const weight of ALL_MECH_WEIGHT_KEYS) {
+    p.coreMeter = 100;
+    const core = activateReactorCore(m2, weight, "soak-p1", 3000);
+    if (!core.activated) {
+      errors.push(`jaeger ${weight} core failed`);
+    }
+    resetRangeTargets(m2);
+  }
+  return {
+    passed: errors.length === 0,
+    modesChecked: launchModes.length,
+    jaegersChecked: ALL_MECH_WEIGHT_KEYS.length,
+    errors,
+  };
 }
 
 export const BRAND_ORDER: readonly BrandId[] = [
@@ -2524,6 +2658,8 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     mvpSummary: null,
     coreUltimatesUsed: 0,
     activePreset: "SHATTERDOME_GUARD",
+    activeCamo: "standard",
+    hallOfLegends: [],
     comfort: createInitialComfortSettings(),
     weather: "golden_dusk",
     activeGadget: null,

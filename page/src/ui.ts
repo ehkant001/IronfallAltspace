@@ -16,6 +16,7 @@ import {
   getDamageState,
   getMechSpecForTitan,
   LOADOUT_PRESETS,
+  MASTERY_CAMO_LABELS,
   MEDAL_LABELS,
   MODE_CONFIG,
   type MatchState,
@@ -140,6 +141,8 @@ export interface ArenaBoards {
   commandReady: boolean;
   scoreboardReady: boolean;
   spectatorReady: boolean;
+  jumbotronReady: boolean;
+  hallReady: boolean;
   update(match: MatchState, localPlayer: PlayerState | undefined, nowMs: number): void;
 }
 
@@ -360,14 +363,52 @@ export function buildScoreboardValues(
   };
 }
 
+export function buildJumbotronValues(match: MatchState, nowMs: number): BoardValues {
+  const elapsedSec =
+    match.phase === "playing" ? Math.max(0, (nowMs - match.startedAtMs) / 1000) : 0;
+  const remainingSec = Math.max(0, match.durationSec - elapsedSec);
+  const bossLine = `40m MEGA-BOSS [P${match.breach?.bossPhase ?? 1}]: ${match.breach?.bossHp ?? 0}/${match.breach?.bossMaxHp ?? 8000} HP  |  DUEL CHAMP: ${match.duel?.championId ?? "OPEN"} (${match.duel?.winStreak ?? 0}W)`;
+  const feed = match.killFeed.slice(0, 3);
+  return {
+    lines: {
+      title: `IRONFALL ARENA 1.0  //  ${MODE_CONFIG[match.mode].label}`,
+      scores: `MILITIA ${match.militiaScore}   —   ${match.apexScore} APEX`,
+      boss: bossLine,
+      status: `TIME: ${formatTimer(remainingSec)}  |  WEATHER: ${WEATHER_LABELS[match.weather ?? "golden_dusk"]}  |  CAMO: ${MASTERY_CAMO_LABELS[match.activeCamo ?? "standard"]}`,
+      feed0: feed[0] ?? "6 JAEGERS ONLINE — SHATTERDOME LIVE BROADCAST",
+      feed1: feed[1] ?? null,
+      feed2: feed[2] ?? null,
+    },
+    badges: {
+      title: { words: "LIVE 1.0", colour: FOUNDRY_PALETTE.gold },
+    },
+  };
+}
+
+export function buildHallOfLegendsValues(match: MatchState): BoardValues {
+  const entries = (match.hallOfLegends ?? []).slice(0, 5);
+  return {
+    lines: {
+      title: "HALL OF LEGENDS // SHATTERDOME CHAMPIONS",
+      row0: entries[0] ? `#1 ${entries[0].name} — ${entries[0].rank} (${entries[0].score} PTS)` : "#1 OPEN — CLAIM SHATTERDOME LEGEND",
+      row1: entries[1] ? `#2 ${entries[1].name} — ${entries[1].rank} (${entries[1].score} PTS)` : null,
+      row2: entries[2] ? `#3 ${entries[2].name} — ${entries[2].rank} (${entries[2].score} PTS)` : null,
+      row3: entries[3] ? `#4 ${entries[3].name} — ${entries[3].rank} (${entries[3].score} PTS)` : null,
+      row4: entries[4] ? `#5 ${entries[4].name} — ${entries[4].rank} (${entries[4].score} PTS)` : null,
+    },
+  };
+}
+
 export async function createArenaBoards(
   scene: BS.Scene,
   handlers: CommandHandlers,
 ): Promise<ArenaBoards> {
-  const [commandOpened, scoreOpened, spectatorOpened] = await Promise.all([
+  const [commandOpened, scoreOpened, spectatorOpened, jumbotronOpened, hallOpened] = await Promise.all([
     openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1180]),
     openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Proving Grounds Telemetry", [1200, 1020]),
     openPanel(scene, SCENE_IDS.spectatorBoardLive, "Shatterdome Spectator Live Feed", [1200, 1020]),
+    openPanel(scene, SCENE_IDS.stadiumJumbotron, "Shatterdome 30m Stadium Jumbotron", [1600, 900]),
+    openPanel(scene, SCENE_IDS.hallOfLegendsWall, "Hall of Legends Monument", [1200, 900]),
   ]);
 
   let commandBoard: Board | null = null;
@@ -457,15 +498,50 @@ export async function createArenaBoards(
       })
     : null;
 
+  const jumbotronBoard: Board | null = jumbotronOpened
+    ? board(jumbotronOpened, FOUNDRY_THEME, {
+        face: "paper",
+        layout: [
+          { kind: "line", key: "title", variant: "title", badge: true },
+          { kind: "line", key: "scores", variant: "hero", gapAbove: 14 },
+          { kind: "line", key: "boss", variant: "heading", gapAbove: 14 },
+          { kind: "line", key: "status", variant: "body-large", gapAbove: 10 },
+          { kind: "line", key: "feed0", variant: "body-large", gapAbove: 16 },
+          { kind: "line", key: "feed1", variant: "body", gapAbove: 6 },
+          { kind: "line", key: "feed2", variant: "body", gapAbove: 6 },
+        ],
+        shownAtStart: true,
+      })
+    : null;
+
+  const hallBoard: Board | null = hallOpened
+    ? board(hallOpened, FOUNDRY_THEME, {
+        face: "paper",
+        layout: [
+          { kind: "line", key: "title", variant: "title" },
+          { kind: "line", key: "row0", variant: "heading", gapAbove: 18 },
+          { kind: "line", key: "row1", variant: "body-large", gapAbove: 10 },
+          { kind: "line", key: "row2", variant: "body-large", gapAbove: 10 },
+          { kind: "line", key: "row3", variant: "body-large", gapAbove: 10 },
+          { kind: "line", key: "row4", variant: "body-large", gapAbove: 10 },
+        ],
+        shownAtStart: true,
+      })
+    : null;
+
   return {
     commandReady: commandBoard !== null,
     scoreboardReady: scoreBoard !== null,
     spectatorReady: spectatorBoard !== null,
+    jumbotronReady: jumbotronBoard !== null,
+    hallReady: hallBoard !== null,
     update(match, localPlayer, nowMs) {
       commandBoard?.set(buildCommandValues(match, localPlayer));
       const scoreValues = buildScoreboardValues(match, nowMs, localPlayer);
       scoreBoard?.set(scoreValues);
       spectatorBoard?.set(scoreValues);
+      jumbotronBoard?.set(buildJumbotronValues(match, nowMs));
+      hallBoard?.set(buildHallOfLegendsValues(match));
     },
   };
 }
