@@ -435,6 +435,54 @@ namespace IronfallAltspace.Editor
             Debug.Log($"[IronfallAltspaceSceneBuilder] Built & baked v22 Gold Master Shatterdome War Arena at {ScenePath}");
         }
 
+        [MenuItem("Ironfall Altspace/Build and Save Scene")]
+        public static void BuildAndSave()
+        {
+            BuildWorldScene();
+            AltspaceCreatorSdkBinder.BindActiveScene(exitOnBatchMode: false, saveScene: false);
+            AltspaceQuestOptimizer.Run(saveAndExit: false);
+            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (active.IsValid())
+            {
+                EditorSceneManager.MarkSceneDirty(active);
+                EditorSceneManager.SaveScene(active, ScenePath);
+                AssetDatabase.SaveAssets();
+            }
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(0);
+            }
+        }
+
+        private static GameObject TryInstantiateRangePropFbx(
+            Transform parent,
+            string instanceName,
+            string assetBaseName,
+            Vector3 localPos,
+            Quaternion localRot,
+            Vector3 localScale,
+            bool forceNonStatic)
+        {
+            string fbxPath = $"Assets/Models/RangeProps/{assetBaseName}.fbx";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (prefab == null) return null;
+
+            GameObject inst = PrefabUtility.InstantiatePrefab(prefab, parent) as GameObject;
+            if (inst == null) inst = Object.Instantiate(prefab, parent);
+            inst.name = instanceName;
+            inst.transform.localPosition = localPos;
+            inst.transform.localRotation = localRot;
+            inst.transform.localScale = localScale;
+            if (forceNonStatic)
+            {
+                foreach (var tr in inst.GetComponentsInChildren<Transform>(true))
+                {
+                    tr.gameObject.isStatic = false;
+                }
+            }
+            return inst;
+        }
+
         // =========================================================================
         // OVERHEAD SIGNBOARDS (3D TextMeshPro)
         // =========================================================================
@@ -725,10 +773,21 @@ namespace IronfallAltspace.Editor
             var stand = new GameObject(name + "_Pedestal");
             stand.transform.SetParent(parent, false);
             stand.transform.SetPositionAndRotation(basePos, rot);
-            MakeBox(stand.transform, "BasePlinth", new Vector3(0f, 0.16f, 0f), new Vector3(screenSize.x * 0.72f, 0.32f, 0.95f), frameMat, true);
-            MakeBox(stand.transform, "PillarL", new Vector3(-screenSize.x * 0.28f, 0.95f, 0f), new Vector3(0.24f, 1.55f, 0.28f), frameMat, true);
-            MakeBox(stand.transform, "PillarR", new Vector3(screenSize.x * 0.28f, 0.95f, 0f), new Vector3(0.24f, 1.55f, 0.28f), frameMat, true);
-            MakeBox(stand.transform, "TopBezel", new Vector3(0f, 2.3f + screenSize.y * 0.5f + 0.08f, 0f), new Vector3(screenSize.x + 0.16f, 0.12f, 0.22f), trimMat, false);
+            var pedestalModel = TryInstantiateRangePropFbx(
+                stand.transform,
+                name + "_PedestalModel",
+                "prop_command_console_pedestal",
+                Vector3.zero,
+                Quaternion.identity,
+                new Vector3(Mathf.Max(0.75f, screenSize.x / 4.0f), 1f, 1f),
+                forceNonStatic: false);
+            if (pedestalModel == null)
+            {
+                MakeBox(stand.transform, "BasePlinth", new Vector3(0f, 0.16f, 0f), new Vector3(screenSize.x * 0.72f, 0.32f, 0.95f), frameMat, true);
+                MakeBox(stand.transform, "PillarL", new Vector3(-screenSize.x * 0.28f, 0.95f, 0f), new Vector3(0.24f, 1.55f, 0.28f), frameMat, true);
+                MakeBox(stand.transform, "PillarR", new Vector3(screenSize.x * 0.28f, 0.95f, 0f), new Vector3(0.24f, 1.55f, 0.28f), frameMat, true);
+                MakeBox(stand.transform, "TopBezel", new Vector3(0f, 2.3f + screenSize.y * 0.5f + 0.08f, 0f), new Vector3(screenSize.x + 0.16f, 0.12f, 0.22f), trimMat, false);
+            }
 
             var board = MakeBox(parent, name, basePos + new Vector3(0f, 2.3f, 0f), screenSize, screenMat, true);
             board.transform.rotation = rot;
@@ -748,12 +807,23 @@ namespace IronfallAltspace.Editor
             col.size = new Vector3(6.2f, 9.6f, 2.0f);
             col.isTrigger = false;
 
-            var baseBox = MakeBox(root.transform, "StandBase", new Vector3(0f, 0.75f, 0f), new Vector3(6.8f, 1.5f, 3.2f), frameMat, false);
-            baseBox.isStatic = false;
-            var plate = MakeBox(root.transform, "ArmorPlate", new Vector3(0f, 5.5f, 0f), new Vector3(5.8f, 8.8f, 0.75f), armorMat, false);
-            plate.isStatic = false;
-            var core = MakeBox(root.transform, "BullseyeCore", new Vector3(0f, 5.8f, 0.45f), new Vector3(2.8f, 2.8f, 0.25f), bullseyeMat, false);
-            core.isStatic = false;
+            var model = TryInstantiateRangePropFbx(
+                root.transform,
+                "RangeTargetModel",
+                "prop_armored_siege_target",
+                Vector3.zero,
+                Quaternion.identity,
+                Vector3.one,
+                forceNonStatic: true);
+            if (model == null)
+            {
+                var baseBox = MakeBox(root.transform, "StandBase", new Vector3(0f, 0.75f, 0f), new Vector3(6.8f, 1.5f, 3.2f), frameMat, false);
+                baseBox.isStatic = false;
+                var plate = MakeBox(root.transform, "ArmorPlate", new Vector3(0f, 5.5f, 0f), new Vector3(5.8f, 8.8f, 0.75f), armorMat, false);
+                plate.isStatic = false;
+                var core = MakeBox(root.transform, "BullseyeCore", new Vector3(0f, 5.8f, 0.45f), new Vector3(2.8f, 2.8f, 0.25f), bullseyeMat, false);
+                core.isStatic = false;
+            }
         }
 
         private static void BuildWeaponRack(
@@ -893,17 +963,28 @@ namespace IronfallAltspace.Editor
             col.center = new Vector3(0f, 2.2f, 0f);
             col.size = new Vector3(2.4f, 4.4f, 2.4f);
 
-            MakeBox(root.transform, "Plinth", new Vector3(0f, 0.25f, 0f), new Vector3(2.6f, 0.50f, 2.6f), hazardMat, false);
-            var cyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            cyl.name = "PlasmaCoreCylinder";
-            cyl.transform.SetParent(root.transform, false);
-            cyl.transform.localPosition = new Vector3(0f, 2.25f, 0f);
-            cyl.transform.localScale = new Vector3(1.55f, 1.85f, 1.55f);
-            cyl.GetComponent<MeshRenderer>().sharedMaterial = orangeGlow;
-            Object.DestroyImmediate(cyl.GetComponent<Collider>());
+            var model = TryInstantiateRangePropFbx(
+                root.transform,
+                "FuelCellModel",
+                "prop_plasma_fuel_cell",
+                Vector3.zero,
+                Quaternion.identity,
+                Vector3.one,
+                forceNonStatic: true);
+            if (model == null)
+            {
+                MakeBox(root.transform, "Plinth", new Vector3(0f, 0.25f, 0f), new Vector3(2.6f, 0.50f, 2.6f), hazardMat, false);
+                var cyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                cyl.name = "PlasmaCoreCylinder";
+                cyl.transform.SetParent(root.transform, false);
+                cyl.transform.localPosition = new Vector3(0f, 2.25f, 0f);
+                cyl.transform.localScale = new Vector3(1.55f, 1.85f, 1.55f);
+                cyl.GetComponent<MeshRenderer>().sharedMaterial = orangeGlow;
+                Object.DestroyImmediate(cyl.GetComponent<Collider>());
 
-            MakeBox(root.transform, "TopCap", new Vector3(0f, 4.25f, 0f), new Vector3(2.0f, 0.40f, 2.0f), steelMat, false);
-            MakeBox(root.transform, "CageBand", new Vector3(0f, 2.25f, 0f), new Vector3(1.95f, 0.32f, 1.95f), steelMat, false);
+                MakeBox(root.transform, "TopCap", new Vector3(0f, 4.25f, 0f), new Vector3(2.0f, 0.40f, 2.0f), steelMat, false);
+                MakeBox(root.transform, "CageBand", new Vector3(0f, 2.25f, 0f), new Vector3(1.95f, 0.32f, 1.95f), steelMat, false);
+            }
         }
 
         private static void BuildSupplyPod(Transform parent, string name, Vector3 pos, string label, Material steelMat, Material glowMat)
@@ -919,9 +1000,20 @@ namespace IronfallAltspace.Editor
             col.center = new Vector3(0f, 1.6f, 0f);
             col.size = new Vector3(3.2f, 3.2f, 3.2f);
 
-            MakeBox(root.transform, "PodBase", new Vector3(0f, 0.25f, 0f), new Vector3(3.4f, 0.50f, 3.4f), steelMat, false);
-            MakeBox(root.transform, "PodBody", new Vector3(0f, 1.55f, 0f), new Vector3(2.2f, 2.2f, 2.2f), steelMat, false);
-            MakeBox(root.transform, "PodCoreBand", new Vector3(0f, 1.55f, 0f), new Vector3(2.35f, 0.45f, 2.35f), glowMat, false);
+            var model = TryInstantiateRangePropFbx(
+                root.transform,
+                "SupplyPodModel",
+                "prop_orbital_supply_pod",
+                Vector3.zero,
+                Quaternion.identity,
+                Vector3.one,
+                forceNonStatic: true);
+            if (model == null)
+            {
+                MakeBox(root.transform, "PodBase", new Vector3(0f, 0.25f, 0f), new Vector3(3.4f, 0.50f, 3.4f), steelMat, false);
+                MakeBox(root.transform, "PodBody", new Vector3(0f, 1.55f, 0f), new Vector3(2.2f, 2.2f, 2.2f), steelMat, false);
+                MakeBox(root.transform, "PodCoreBand", new Vector3(0f, 1.55f, 0f), new Vector3(2.35f, 0.45f, 2.35f), glowMat, false);
+            }
             MakeBox(root.transform, "PodSkyPin", new Vector3(0f, 8.5f, 0f), new Vector3(0.20f, 14f, 0.20f), glowMat, false);
             BuildOverheadSign(root.transform, $"{name}_Sign", new Vector3(0f, 4.2f, 0f), Quaternion.identity, label, 6.8f, steelMat, glowMat, 1.2f, 3.6f);
         }
