@@ -18,6 +18,16 @@ export type ConsoleAction = "fire" | "ordnance" | "core" | "boost" | "eject";
 export type OrdnanceId = "chain_blade" | "missile_salvo" | "seismic_slam";
 export type CoreUltimateId = "sword_core" | "salvo_core" | "siege_core";
 export type BrandId = "valkyrie" | "aegis" | "ironforge" | "apex" | "hyperion";
+export type PilotRank = "CADET" | "VANGUARD PILOT" | "ACE MARSHAL" | "SHATTERDOME LEGEND";
+export type MedalId =
+  | "FIRST_BLOOD"
+  | "CRIT_ACE"
+  | "BOSS_SLAYER"
+  | "GAUNTLET_RUNNER"
+  | "CORE_OVERLORD";
+export type LoadoutPresetId = "STRIKER_ASSAULT" | "SHATTERDOME_GUARD" | "APEX_JUGGERNAUT";
+export type TurnMode = "smooth" | "snap";
+export type AudioMix = "full" | "balanced" | "quiet";
 export type Team = "militia" | "apex";
 export type CombatantKind = "pilot" | "titan" | "grunt";
 export type WeaponId =
@@ -155,6 +165,20 @@ export interface FuelCellState {
   respawnAtMs: number;
 }
 
+export interface LoadoutPreset {
+  id: LoadoutPresetId;
+  label: string;
+  brand: BrandId;
+  titanClass: TitanClass;
+  weapon: WeaponId;
+}
+
+export interface ComfortSettings {
+  vignetteEnabled: boolean;
+  turnMode: TurnMode;
+  audioMix: AudioMix;
+}
+
 export interface HardpointState {
   id: HardpointId;
   label: "A" | "B" | "C";
@@ -194,6 +218,9 @@ export interface MatchState {
   apexScore: number;
   mvpUid: string | null;
   mvpSummary: string | null;
+  coreUltimatesUsed: number;
+  activePreset: LoadoutPresetId;
+  comfort: ComfortSettings;
   lastDropCall: { weight: MechWeightKey; playerId: string; calledAtMs: number } | null;
   gauntletStartedAtMs: number | null;
   gauntletTargetsLeft: number;
@@ -290,6 +317,137 @@ export const RANGE_TARGET_HP: Record<string, number> = {
   ArmoredMechDummy_1: 450,
   ArmoredMechDummy_2: 450,
 };
+
+export const MEDAL_LABELS: Record<MedalId, string> = {
+  FIRST_BLOOD: "FIRST BLOOD",
+  CRIT_ACE: "CRIT ACE",
+  BOSS_SLAYER: "BOSS SLAYER",
+  GAUNTLET_RUNNER: "GAUNTLET RUNNER",
+  CORE_OVERLORD: "CORE OVERLORD",
+};
+
+export const LOADOUT_PRESET_ORDER: readonly LoadoutPresetId[] = [
+  "STRIKER_ASSAULT",
+  "SHATTERDOME_GUARD",
+  "APEX_JUGGERNAUT",
+];
+
+export const LOADOUT_PRESETS: Record<LoadoutPresetId, LoadoutPreset> = {
+  STRIKER_ASSAULT: {
+    id: "STRIKER_ASSAULT",
+    label: "STRIKER ASSAULT",
+    brand: "valkyrie",
+    titanClass: "striker",
+    weapon: "charge_rifle",
+  },
+  SHATTERDOME_GUARD: {
+    id: "SHATTERDOME_GUARD",
+    label: "SHATTERDOME GUARD",
+    brand: "aegis",
+    titanClass: "vanguard",
+    weapon: "carbine",
+  },
+  APEX_JUGGERNAUT: {
+    id: "APEX_JUGGERNAUT",
+    label: "APEX JUGGERNAUT",
+    brand: "ironforge",
+    titanClass: "heavy",
+    weapon: "archer_rocket",
+  },
+};
+
+export function createInitialComfortSettings(): ComfortSettings {
+  return {
+    vignetteEnabled: true,
+    turnMode: "snap",
+    audioMix: "full",
+  };
+}
+
+export function updateComfortSettings(
+  state: MatchState,
+  patch: Partial<ComfortSettings>,
+): ComfortSettings {
+  if (!state.comfort) state.comfort = createInitialComfortSettings();
+  if (typeof patch.vignetteEnabled === "boolean") {
+    state.comfort.vignetteEnabled = patch.vignetteEnabled;
+  }
+  if (patch.turnMode === "smooth" || patch.turnMode === "snap") {
+    state.comfort.turnMode = patch.turnMode;
+  }
+  if (patch.audioMix === "full" || patch.audioMix === "balanced" || patch.audioMix === "quiet") {
+    state.comfort.audioMix = patch.audioMix;
+  }
+  return state.comfort;
+}
+
+export function cycleComfortSettings(state: MatchState): ComfortSettings {
+  if (!state.comfort) state.comfort = createInitialComfortSettings();
+  const mixes: readonly AudioMix[] = ["full", "balanced", "quiet"];
+  const nextTurn: TurnMode = state.comfort.turnMode === "snap" ? "smooth" : "snap";
+  const nextVignette = nextTurn === "snap";
+  const nextMix = mixes[(mixes.indexOf(state.comfort.audioMix) + 1) % mixes.length];
+  return updateComfortSettings(state, {
+    turnMode: nextTurn,
+    vignetteEnabled: nextVignette,
+    audioMix: nextMix,
+  });
+}
+
+export function applyLoadoutPreset(
+  state: MatchState,
+  playerId: string,
+  presetId: LoadoutPresetId,
+): LoadoutPreset {
+  const preset = LOADOUT_PRESETS[presetId];
+  state.activePreset = presetId;
+  state.activeBrand = preset.brand;
+  const player = state.players[playerId];
+  if (player) {
+    player.titanClass = preset.titanClass;
+    player.weapon = preset.weapon;
+    pushKillFeed(state, `[LOADOUT] ${player.name} -> ${preset.label}`);
+  }
+  return preset;
+}
+
+export function cycleLoadoutPreset(state: MatchState, playerId: string): LoadoutPreset {
+  const idx = LOADOUT_PRESET_ORDER.indexOf(state.activePreset ?? "SHATTERDOME_GUARD");
+  const next = LOADOUT_PRESET_ORDER[(idx + 1) % LOADOUT_PRESET_ORDER.length];
+  return applyLoadoutPreset(state, playerId, next);
+}
+
+export function computePilotRank(state: MatchState, player: PlayerState | undefined): PilotRank {
+  const kills = player?.kills ?? 0;
+  const crits = state.rangeTelemetry?.critsLanded ?? 0;
+  const dmg = state.rangeTelemetry?.totalDamage ?? 0;
+  const bossBonus = state.breach?.victory ? 120 : 0;
+  const xp = kills * 15 + crits * 20 + Math.floor(dmg / 100) * 5 + bossBonus;
+  if (xp >= 250) return "SHATTERDOME LEGEND";
+  if (xp >= 120) return "ACE MARSHAL";
+  if (xp >= 40) return "VANGUARD PILOT";
+  return "CADET";
+}
+
+export function computeEarnedMedals(state: MatchState, player: PlayerState | undefined): MedalId[] {
+  const medals: MedalId[] = [];
+  if ((player?.kills ?? 0) >= 1 || (state.rangeTelemetry?.targetsDestroyed ?? 0) >= 1) {
+    medals.push("FIRST_BLOOD");
+  }
+  if ((state.rangeTelemetry?.critsLanded ?? 0) >= 3) {
+    medals.push("CRIT_ACE");
+  }
+  if (state.breach?.victory) {
+    medals.push("BOSS_SLAYER");
+  }
+  if (state.bestGauntletSec !== null) {
+    medals.push("GAUNTLET_RUNNER");
+  }
+  if ((state.coreUltimatesUsed ?? 0) >= 1) {
+    medals.push("CORE_OVERLORD");
+  }
+  return medals;
+}
 
 export const BRAND_ORDER: readonly BrandId[] = [
   "valkyrie",
@@ -1429,6 +1587,7 @@ export function activateReactorCore(
   }
 
   attacker.coreMeter = 0;
+  state.coreUltimatesUsed = (state.coreUltimatesUsed ?? 0) + 1;
   state.mechVitals[weight].weaponHeat = 0;
   state.mechVitals[weight].overheated = false;
 
@@ -1552,6 +1711,9 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     apexScore: 0,
     mvpUid: null,
     mvpSummary: null,
+    coreUltimatesUsed: 0,
+    activePreset: "SHATTERDOME_GUARD",
+    comfort: createInitialComfortSettings(),
     lastDropCall: null,
     gauntletStartedAtMs: null,
     gauntletTargetsLeft: mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0,

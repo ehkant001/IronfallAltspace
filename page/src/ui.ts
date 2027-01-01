@@ -10,8 +10,12 @@ import {
 import {
   BRAND_SPECS,
   type BrandId,
+  computeEarnedMedals,
+  computePilotRank,
   type GameMode,
   getMechSpecForTitan,
+  LOADOUT_PRESETS,
+  MEDAL_LABELS,
   MODE_CONFIG,
   type MatchState,
   type PlayerState,
@@ -116,6 +120,8 @@ export interface CommandHandlers {
   onSelectTeam(team: Team): void;
   onSelectTitan(titan: TitanClass): void;
   onCycleBrand(): void;
+  onCyclePreset(): void;
+  onCycleComfort(): void;
   onResetTargets(): void;
   onSkyDrop(): void;
   onStartMatch(): void;
@@ -125,6 +131,7 @@ export interface CommandHandlers {
 export interface ArenaBoards {
   commandReady: boolean;
   scoreboardReady: boolean;
+  spectatorReady: boolean;
   update(match: MatchState, localPlayer: PlayerState | undefined, nowMs: number): void;
 }
 
@@ -163,6 +170,9 @@ export function buildCommandValues(
     dropPct >= 100
       ? `CALL JAEGER SKY-DROP (${mech.label} READY!)`
       : `JAEGER SKY-DROP METER (${dropPct}%)`;
+  const preset = LOADOUT_PRESETS[match.activePreset ?? "SHATTERDOME_GUARD"];
+  const comfort = match.comfort ?? { vignetteEnabled: true, turnMode: "snap", audioMix: "full" };
+  const comfortLabel = `VR COMFORT: ${comfort.turnMode.toUpperCase()} | VIG:${comfort.vignetteEnabled ? "ON" : "OFF"} | MIX:${comfort.audioMix.toUpperCase()}`;
 
   return {
     lines: {
@@ -198,6 +208,8 @@ export function buildCommandValues(
     },
     buttons: {
       cycleBrand: `CYCLE BRAND LIVERY (${brand.label} [${brand.code}])`,
+      cyclePreset: `LOADOUT PRESET: ${preset.label}`,
+      cycleComfort: comfortLabel,
       resetTargets: "RESET RANGE TARGETS",
       skyDrop: skyDropLabel,
       startMatch: match.phase === "playing" ? "RESTART MATCH" : match.roundPhase === "postmatch" ? "REMATCH" : "START MATCH",
@@ -272,13 +284,15 @@ export function buildScoreboardValues(
       ? `WAVE ${match.breach?.wave ?? 1}/${match.breach?.maxWaves ?? 5}  |  BOSS HP: ${match.breach?.bossHp ?? 0}/${match.breach?.bossMaxHp ?? 5000} (SHD ${match.breach?.bossShield ?? 0})`
       : null;
 
+  const rank = computePilotRank(match, player);
+  const medals = computeEarnedMedals(match, player).map((m) => MEDAL_LABELS[m]);
+  const rankBadgeText = medals.length > 0 ? `RANK: ${rank}  |  MEDALS: ${medals.join(", ")}` : `RANK: ${rank}`;
+
   const bestText = breachLine
     ? `BRAND: ${brand.label} (${brand.code})  |  ${breachLine}`
     : match.roundPhase === "postmatch" && match.mvpSummary
       ? `BRAND: ${brand.label} (${brand.code})  |  ${match.mvpSummary}`
-      : match.bestGauntletSec !== null
-        ? `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  BEST: ${match.bestGauntletSec.toFixed(2)}s`
-        : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]`;
+      : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  ${rankBadgeText}`;
 
   const statusBadge =
     match.winner === "militia"
@@ -331,9 +345,10 @@ export async function createArenaBoards(
   scene: BS.Scene,
   handlers: CommandHandlers,
 ): Promise<ArenaBoards> {
-  const [commandOpened, scoreOpened] = await Promise.all([
-    openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1080]),
+  const [commandOpened, scoreOpened, spectatorOpened] = await Promise.all([
+    openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1180]),
     openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Proving Grounds Telemetry", [1200, 1020]),
+    openPanel(scene, SCENE_IDS.spectatorBoardLive, "Shatterdome Spectator Live Feed", [1200, 1020]),
   ]);
 
   let commandBoard: Board | null = null;
@@ -374,6 +389,8 @@ export async function createArenaBoards(
       { kind: "meter", key: "titanMeter", gapAbove: 6 },
       { kind: "spacer" },
       { kind: "button", key: "cycleBrand", size: "md", press: () => handlers.onCycleBrand() },
+      { kind: "button", key: "cyclePreset", size: "md", press: () => handlers.onCyclePreset() },
+      { kind: "button", key: "cycleComfort", size: "md", press: () => handlers.onCycleComfort() },
       { kind: "button", key: "resetTargets", size: "md", press: () => handlers.onResetTargets() },
       { kind: "button", key: "skyDrop", size: "md", press: () => handlers.onSkyDrop() },
       { kind: "button", key: "startMatch", size: "lg", press: () => handlers.onStartMatch() },
@@ -387,37 +404,47 @@ export async function createArenaBoards(
     });
   }
 
-  let scoreBoard: Board | null = null;
-  if (scoreOpened) {
-    const scoreLayout: readonly BoardPart[] = [
-      { kind: "line", key: "title", variant: "title", badge: true },
-      { kind: "line", key: "scores", variant: "display", gapAbove: 10 },
-      { kind: "meter", key: "militiaProgress", gapAbove: 6 },
-      { kind: "meter", key: "apexProgress", gapAbove: 6 },
-      { kind: "line", key: "mechSpecs", variant: "body-large", gapAbove: 12 },
-      { kind: "line", key: "telemetry", variant: "body-large", gapAbove: 6 },
-      { kind: "line", key: "timer", variant: "heading", gapAbove: 10 },
-      { kind: "line", key: "brandAndBest", variant: "body", gapAbove: 6 },
-      { kind: "line", key: "feedHeader", variant: "eyebrow", gapAbove: 14 },
-      { kind: "line", key: "feed0", variant: "body", gapAbove: 4 },
-      { kind: "line", key: "feed1", variant: "body", gapAbove: 4 },
-      { kind: "line", key: "feed2", variant: "body", gapAbove: 4 },
-      { kind: "line", key: "feed3", variant: "body", gapAbove: 4 },
-    ];
+  const scoreLayout: readonly BoardPart[] = [
+    { kind: "line", key: "title", variant: "title", badge: true },
+    { kind: "line", key: "scores", variant: "display", gapAbove: 10 },
+    { kind: "meter", key: "militiaProgress", gapAbove: 6 },
+    { kind: "meter", key: "apexProgress", gapAbove: 6 },
+    { kind: "line", key: "mechSpecs", variant: "body-large", gapAbove: 12 },
+    { kind: "line", key: "telemetry", variant: "body-large", gapAbove: 6 },
+    { kind: "line", key: "timer", variant: "heading", gapAbove: 10 },
+    { kind: "line", key: "brandAndBest", variant: "body", gapAbove: 6 },
+    { kind: "line", key: "feedHeader", variant: "eyebrow", gapAbove: 14 },
+    { kind: "line", key: "feed0", variant: "body", gapAbove: 4 },
+    { kind: "line", key: "feed1", variant: "body", gapAbove: 4 },
+    { kind: "line", key: "feed2", variant: "body", gapAbove: 4 },
+    { kind: "line", key: "feed3", variant: "body", gapAbove: 4 },
+  ];
 
-    scoreBoard = board(scoreOpened, FOUNDRY_THEME, {
-      face: "paper",
-      layout: scoreLayout,
-      shownAtStart: true,
-    });
-  }
+  const scoreBoard: Board | null = scoreOpened
+    ? board(scoreOpened, FOUNDRY_THEME, {
+        face: "paper",
+        layout: scoreLayout,
+        shownAtStart: true,
+      })
+    : null;
+
+  const spectatorBoard: Board | null = spectatorOpened
+    ? board(spectatorOpened, FOUNDRY_THEME, {
+        face: "paper",
+        layout: scoreLayout,
+        shownAtStart: true,
+      })
+    : null;
 
   return {
     commandReady: commandBoard !== null,
     scoreboardReady: scoreBoard !== null,
+    spectatorReady: spectatorBoard !== null,
     update(match, localPlayer, nowMs) {
       commandBoard?.set(buildCommandValues(match, localPlayer));
-      scoreBoard?.set(buildScoreboardValues(match, nowMs, localPlayer));
+      const scoreValues = buildScoreboardValues(match, nowMs, localPlayer);
+      scoreBoard?.set(scoreValues);
+      spectatorBoard?.set(scoreValues);
     },
   };
 }

@@ -1097,6 +1097,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     repairBayWest: "RepairBay_West",
     bossSiegeUnit: "Boss_SiegeUnit",
     weakpointBossCore: "Weakpoint_BossCore",
+    spectatorDeckTeleport: "SpectatorDeck_Teleport",
+    spectatorBoardLive: "SpectatorBoard_Live",
     racks: {
       militia: "Rack_Militia",
       apex: "Rack_Apex"
@@ -1197,6 +1199,127 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     ArmoredMechDummy_1: 450,
     ArmoredMechDummy_2: 450
   };
+  var MEDAL_LABELS = {
+    FIRST_BLOOD: "FIRST BLOOD",
+    CRIT_ACE: "CRIT ACE",
+    BOSS_SLAYER: "BOSS SLAYER",
+    GAUNTLET_RUNNER: "GAUNTLET RUNNER",
+    CORE_OVERLORD: "CORE OVERLORD"
+  };
+  var LOADOUT_PRESET_ORDER = [
+    "STRIKER_ASSAULT",
+    "SHATTERDOME_GUARD",
+    "APEX_JUGGERNAUT"
+  ];
+  var LOADOUT_PRESETS = {
+    STRIKER_ASSAULT: {
+      id: "STRIKER_ASSAULT",
+      label: "STRIKER ASSAULT",
+      brand: "valkyrie",
+      titanClass: "striker",
+      weapon: "charge_rifle"
+    },
+    SHATTERDOME_GUARD: {
+      id: "SHATTERDOME_GUARD",
+      label: "SHATTERDOME GUARD",
+      brand: "aegis",
+      titanClass: "vanguard",
+      weapon: "carbine"
+    },
+    APEX_JUGGERNAUT: {
+      id: "APEX_JUGGERNAUT",
+      label: "APEX JUGGERNAUT",
+      brand: "ironforge",
+      titanClass: "heavy",
+      weapon: "archer_rocket"
+    }
+  };
+  function createInitialComfortSettings() {
+    return {
+      vignetteEnabled: true,
+      turnMode: "snap",
+      audioMix: "full"
+    };
+  }
+  __name(createInitialComfortSettings, "createInitialComfortSettings");
+  function updateComfortSettings(state, patch) {
+    if (!state.comfort) state.comfort = createInitialComfortSettings();
+    if (typeof patch.vignetteEnabled === "boolean") {
+      state.comfort.vignetteEnabled = patch.vignetteEnabled;
+    }
+    if (patch.turnMode === "smooth" || patch.turnMode === "snap") {
+      state.comfort.turnMode = patch.turnMode;
+    }
+    if (patch.audioMix === "full" || patch.audioMix === "balanced" || patch.audioMix === "quiet") {
+      state.comfort.audioMix = patch.audioMix;
+    }
+    return state.comfort;
+  }
+  __name(updateComfortSettings, "updateComfortSettings");
+  function cycleComfortSettings(state) {
+    if (!state.comfort) state.comfort = createInitialComfortSettings();
+    const mixes = ["full", "balanced", "quiet"];
+    const nextTurn = state.comfort.turnMode === "snap" ? "smooth" : "snap";
+    const nextVignette = nextTurn === "snap";
+    const nextMix = mixes[(mixes.indexOf(state.comfort.audioMix) + 1) % mixes.length];
+    return updateComfortSettings(state, {
+      turnMode: nextTurn,
+      vignetteEnabled: nextVignette,
+      audioMix: nextMix
+    });
+  }
+  __name(cycleComfortSettings, "cycleComfortSettings");
+  function applyLoadoutPreset(state, playerId, presetId) {
+    const preset = LOADOUT_PRESETS[presetId];
+    state.activePreset = presetId;
+    state.activeBrand = preset.brand;
+    const player = state.players[playerId];
+    if (player) {
+      player.titanClass = preset.titanClass;
+      player.weapon = preset.weapon;
+      pushKillFeed(state, `[LOADOUT] ${player.name} -> ${preset.label}`);
+    }
+    return preset;
+  }
+  __name(applyLoadoutPreset, "applyLoadoutPreset");
+  function cycleLoadoutPreset(state, playerId) {
+    const idx = LOADOUT_PRESET_ORDER.indexOf(state.activePreset ?? "SHATTERDOME_GUARD");
+    const next = LOADOUT_PRESET_ORDER[(idx + 1) % LOADOUT_PRESET_ORDER.length];
+    return applyLoadoutPreset(state, playerId, next);
+  }
+  __name(cycleLoadoutPreset, "cycleLoadoutPreset");
+  function computePilotRank(state, player) {
+    const kills = player?.kills ?? 0;
+    const crits = state.rangeTelemetry?.critsLanded ?? 0;
+    const dmg = state.rangeTelemetry?.totalDamage ?? 0;
+    const bossBonus = state.breach?.victory ? 120 : 0;
+    const xp = kills * 15 + crits * 20 + Math.floor(dmg / 100) * 5 + bossBonus;
+    if (xp >= 250) return "SHATTERDOME LEGEND";
+    if (xp >= 120) return "ACE MARSHAL";
+    if (xp >= 40) return "VANGUARD PILOT";
+    return "CADET";
+  }
+  __name(computePilotRank, "computePilotRank");
+  function computeEarnedMedals(state, player) {
+    const medals = [];
+    if ((player?.kills ?? 0) >= 1 || (state.rangeTelemetry?.targetsDestroyed ?? 0) >= 1) {
+      medals.push("FIRST_BLOOD");
+    }
+    if ((state.rangeTelemetry?.critsLanded ?? 0) >= 3) {
+      medals.push("CRIT_ACE");
+    }
+    if (state.breach?.victory) {
+      medals.push("BOSS_SLAYER");
+    }
+    if (state.bestGauntletSec !== null) {
+      medals.push("GAUNTLET_RUNNER");
+    }
+    if ((state.coreUltimatesUsed ?? 0) >= 1) {
+      medals.push("CORE_OVERLORD");
+    }
+    return medals;
+  }
+  __name(computeEarnedMedals, "computeEarnedMedals");
   var BRAND_ORDER = [
     "valkyrie",
     "aegis",
@@ -2090,6 +2213,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       };
     }
     attacker.coreMeter = 0;
+    state.coreUltimatesUsed = (state.coreUltimatesUsed ?? 0) + 1;
     state.mechVitals[weight].weaponHeat = 0;
     state.mechVitals[weight].overheated = false;
     let waves = 1;
@@ -2205,6 +2329,9 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       apexScore: 0,
       mvpUid: null,
       mvpSummary: null,
+      coreUltimatesUsed: 0,
+      activePreset: "SHATTERDOME_GUARD",
+      comfort: createInitialComfortSettings(),
       lastDropCall: null,
       gauntletStartedAtMs: null,
       gauntletTargetsLeft: mode === "gauntlet" ? SCENE_IDS.targetDrones.length : 0,
@@ -3465,6 +3592,9 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     const titanButtonLabel = player?.inTitan ? `EJECT ${mech.label}` : meter >= 100 ? `CALL TITANFALL (${mech.label})` : `CALL TITANFALL (${Math.round(meter)}%)`;
     const dropPct = Math.round(player?.dropMeter ?? 0);
     const skyDropLabel = dropPct >= 100 ? `CALL JAEGER SKY-DROP (${mech.label} READY!)` : `JAEGER SKY-DROP METER (${dropPct}%)`;
+    const preset = LOADOUT_PRESETS[match2.activePreset ?? "SHATTERDOME_GUARD"];
+    const comfort = match2.comfort ?? { vignetteEnabled: true, turnMode: "snap", audioMix: "full" };
+    const comfortLabel = `VR COMFORT: ${comfort.turnMode.toUpperCase()} | VIG:${comfort.vignetteEnabled ? "ON" : "OFF"} | MIX:${comfort.audioMix.toUpperCase()}`;
     return {
       lines: {
         title: "IRONFALL // MECH PROVING GROUNDS",
@@ -3492,6 +3622,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       },
       buttons: {
         cycleBrand: `CYCLE BRAND LIVERY (${brand.label} [${brand.code}])`,
+        cyclePreset: `LOADOUT PRESET: ${preset.label}`,
+        cycleComfort: comfortLabel,
         resetTargets: "RESET RANGE TARGETS",
         skyDrop: skyDropLabel,
         startMatch: match2.phase === "playing" ? "RESTART MATCH" : match2.roundPhase === "postmatch" ? "REMATCH" : "START MATCH",
@@ -3533,7 +3665,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       return `${hp.label}:${tag}`;
     }).join(" ") : "A:- B:- C:-";
     const breachLine = match2.mode === "breach_defense" || match2.breach?.bossActive ? `WAVE ${match2.breach?.wave ?? 1}/${match2.breach?.maxWaves ?? 5}  |  BOSS HP: ${match2.breach?.bossHp ?? 0}/${match2.breach?.bossMaxHp ?? 5e3} (SHD ${match2.breach?.bossShield ?? 0})` : null;
-    const bestText = breachLine ? `BRAND: ${brand.label} (${brand.code})  |  ${breachLine}` : match2.roundPhase === "postmatch" && match2.mvpSummary ? `BRAND: ${brand.label} (${brand.code})  |  ${match2.mvpSummary}` : match2.bestGauntletSec !== null ? `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  BEST: ${match2.bestGauntletSec.toFixed(2)}s` : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]`;
+    const rank = computePilotRank(match2, player);
+    const medals = computeEarnedMedals(match2, player).map((m) => MEDAL_LABELS[m]);
+    const rankBadgeText = medals.length > 0 ? `RANK: ${rank}  |  MEDALS: ${medals.join(", ")}` : `RANK: ${rank}`;
+    const bestText = breachLine ? `BRAND: ${brand.label} (${brand.code})  |  ${breachLine}` : match2.roundPhase === "postmatch" && match2.mvpSummary ? `BRAND: ${brand.label} (${brand.code})  |  ${match2.mvpSummary}` : `BRAND: ${brand.label} (${brand.code})  |  HP [${hpSummary}]  |  ${rankBadgeText}`;
     const statusBadge = match2.winner === "militia" ? { words: "MILITIA WIN", colour: FOUNDRY_PALETTE.cyan } : match2.winner === "apex" ? { words: "APEX WIN", colour: FOUNDRY_PALETTE.orange } : match2.phase === "playing" ? { words: "LIVE", colour: FOUNDRY_PALETTE.gold } : { words: brand.shortLabel, colour: brand.accentHex };
     const feed = match2.killFeed.slice(0, 4);
     return {
@@ -3567,9 +3702,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   }
   __name(buildScoreboardValues, "buildScoreboardValues");
   async function createArenaBoards(scene, handlers) {
-    const [commandOpened, scoreOpened] = await Promise.all([
-      openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1080]),
-      openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Proving Grounds Telemetry", [1200, 1020])
+    const [commandOpened, scoreOpened, spectatorOpened] = await Promise.all([
+      openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1180]),
+      openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Proving Grounds Telemetry", [1200, 1020]),
+      openPanel(scene, SCENE_IDS.spectatorBoardLive, "Shatterdome Spectator Live Feed", [1200, 1020])
     ]);
     let commandBoard = null;
     if (commandOpened) {
@@ -3609,6 +3745,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         { kind: "meter", key: "titanMeter", gapAbove: 6 },
         { kind: "spacer" },
         { kind: "button", key: "cycleBrand", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCycleBrand(), "press") },
+        { kind: "button", key: "cyclePreset", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCyclePreset(), "press") },
+        { kind: "button", key: "cycleComfort", size: "md", press: /* @__PURE__ */ __name(() => handlers.onCycleComfort(), "press") },
         { kind: "button", key: "resetTargets", size: "md", press: /* @__PURE__ */ __name(() => handlers.onResetTargets(), "press") },
         { kind: "button", key: "skyDrop", size: "md", press: /* @__PURE__ */ __name(() => handlers.onSkyDrop(), "press") },
         { kind: "button", key: "startMatch", size: "lg", press: /* @__PURE__ */ __name(() => handlers.onStartMatch(), "press") },
@@ -3620,35 +3758,40 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         shownAtStart: true
       });
     }
-    let scoreBoard = null;
-    if (scoreOpened) {
-      const scoreLayout = [
-        { kind: "line", key: "title", variant: "title", badge: true },
-        { kind: "line", key: "scores", variant: "display", gapAbove: 10 },
-        { kind: "meter", key: "militiaProgress", gapAbove: 6 },
-        { kind: "meter", key: "apexProgress", gapAbove: 6 },
-        { kind: "line", key: "mechSpecs", variant: "body-large", gapAbove: 12 },
-        { kind: "line", key: "telemetry", variant: "body-large", gapAbove: 6 },
-        { kind: "line", key: "timer", variant: "heading", gapAbove: 10 },
-        { kind: "line", key: "brandAndBest", variant: "body", gapAbove: 6 },
-        { kind: "line", key: "feedHeader", variant: "eyebrow", gapAbove: 14 },
-        { kind: "line", key: "feed0", variant: "body", gapAbove: 4 },
-        { kind: "line", key: "feed1", variant: "body", gapAbove: 4 },
-        { kind: "line", key: "feed2", variant: "body", gapAbove: 4 },
-        { kind: "line", key: "feed3", variant: "body", gapAbove: 4 }
-      ];
-      scoreBoard = board(scoreOpened, FOUNDRY_THEME, {
-        face: "paper",
-        layout: scoreLayout,
-        shownAtStart: true
-      });
-    }
+    const scoreLayout = [
+      { kind: "line", key: "title", variant: "title", badge: true },
+      { kind: "line", key: "scores", variant: "display", gapAbove: 10 },
+      { kind: "meter", key: "militiaProgress", gapAbove: 6 },
+      { kind: "meter", key: "apexProgress", gapAbove: 6 },
+      { kind: "line", key: "mechSpecs", variant: "body-large", gapAbove: 12 },
+      { kind: "line", key: "telemetry", variant: "body-large", gapAbove: 6 },
+      { kind: "line", key: "timer", variant: "heading", gapAbove: 10 },
+      { kind: "line", key: "brandAndBest", variant: "body", gapAbove: 6 },
+      { kind: "line", key: "feedHeader", variant: "eyebrow", gapAbove: 14 },
+      { kind: "line", key: "feed0", variant: "body", gapAbove: 4 },
+      { kind: "line", key: "feed1", variant: "body", gapAbove: 4 },
+      { kind: "line", key: "feed2", variant: "body", gapAbove: 4 },
+      { kind: "line", key: "feed3", variant: "body", gapAbove: 4 }
+    ];
+    const scoreBoard = scoreOpened ? board(scoreOpened, FOUNDRY_THEME, {
+      face: "paper",
+      layout: scoreLayout,
+      shownAtStart: true
+    }) : null;
+    const spectatorBoard = spectatorOpened ? board(spectatorOpened, FOUNDRY_THEME, {
+      face: "paper",
+      layout: scoreLayout,
+      shownAtStart: true
+    }) : null;
     return {
       commandReady: commandBoard !== null,
       scoreboardReady: scoreBoard !== null,
+      spectatorReady: spectatorBoard !== null,
       update(match2, localPlayer2, nowMs) {
         commandBoard?.set(buildCommandValues(match2, localPlayer2));
-        scoreBoard?.set(buildScoreboardValues(match2, nowMs, localPlayer2));
+        const scoreValues = buildScoreboardValues(match2, nowMs, localPlayer2);
+        scoreBoard?.set(scoreValues);
+        spectatorBoard?.set(scoreValues);
       }
     };
   }
@@ -3717,6 +3860,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     }
     if (!parsed.breach) {
       parsed.breach = createInitialBreach();
+    }
+    if (!parsed.comfort) {
+      parsed.comfort = createInitialComfortSettings();
+    }
+    if (typeof parsed.coreUltimatesUsed !== "number") {
+      parsed.coreUltimatesUsed = 0;
     }
     if (!parsed.roundPhase) {
       parsed.roundPhase = parsed.phase === "playing" ? "active" : parsed.phase === "ended" ? "postmatch" : "lobby";
@@ -3817,6 +3966,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     }
     __name(persistMatch, "persistMatch");
     const activeHardpoints = /* @__PURE__ */ new Set();
+    let onSpectatorBalcony = false;
     boards = await createArenaBoards(scene, {
       onSelectMode: /* @__PURE__ */ __name((mode) => {
         match.mode = mode;
@@ -3838,6 +3988,14 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         cycleBrand(match);
         void persistMatch();
       }, "onCycleBrand"),
+      onCyclePreset: /* @__PURE__ */ __name(() => {
+        cycleLoadoutPreset(match, meUid);
+        void persistMatch();
+      }, "onCyclePreset"),
+      onCycleComfort: /* @__PURE__ */ __name(() => {
+        cycleComfortSettings(match);
+        void persistMatch();
+      }, "onCycleComfort"),
       onResetTargets: /* @__PURE__ */ __name(() => {
         resetRangeTargets(match);
         void persistMatch();
@@ -3957,6 +4115,27 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         await persistMatch();
         return res;
       }, "reportHit"),
+      applyLoadoutPreset: /* @__PURE__ */ __name(async (presetId) => {
+        const preset = applyLoadoutPreset(match, meUid, presetId);
+        await persistMatch();
+        return preset;
+      }, "applyLoadoutPreset"),
+      setComfort: /* @__PURE__ */ __name(async (patch) => {
+        const c = updateComfortSettings(match, patch);
+        await persistMatch();
+        return c;
+      }, "setComfort"),
+      teleportSpectator: /* @__PURE__ */ __name(async () => {
+        onSpectatorBalcony = !onSpectatorBalcony;
+        if (onSpectatorBalcony) {
+          await scene.TeleportTo?.(new BS.Vector3(0, 22.8, -94), 0, true).catch(() => void 0);
+          await scene.ShowToast?.("SHATTERDOME SPECTATOR BALCONY (22.5m)").catch(() => void 0);
+        } else {
+          await scene.TeleportTo?.(new BS.Vector3(0, 1.2, -84), 0, true).catch(() => void 0);
+          await scene.ShowToast?.("RETURNED TO SPAWN PLAZA").catch(() => void 0);
+        }
+        return { onSpectatorBalcony };
+      }, "teleportSpectator"),
       onShot: /* @__PURE__ */ __name(async (weaponKind, hitName, xCm, yCm, zCm, isAntiTitan) => {
         const payload = parseShotPayload(weaponKind, hitName, xCm, yCm, zCm, isAntiTitan);
         if (!payload) return null;
@@ -4322,6 +4501,10 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
             if (ev.detail?.user && !ev.detail.user.isLocal) return;
             void api.activateSupplyPod("repair");
           });
+        }
+        const spectatorTp = await scene.Find(SCENE_IDS.spectatorDeckTeleport);
+        if (spectatorTp) {
+          spectatorTp.On("click", () => void api.teleportSpectator());
         }
       })()
     ]);

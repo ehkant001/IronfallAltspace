@@ -1,7 +1,7 @@
 {
     "lightmaps": [
-        "file:d93e2370215db3655f65fcdf7f4a0072",
-        "file:9b2d6580f46d71c117465247a92d630a"
+        "file:73fe13a55e62b4d99627f0512d8cfdd0",
+        "file:33b45ea066e14d9609898b59be56ee6c"
     ],
     "baked": [
         {
@@ -1451,6 +1451,94 @@
         {
             "path": "FrontierFoundryArena/ShatterdomeTacticalObjectives/RepairBay_West/RepairBaySign/BotGlowBar",
             "state": "0.00 11.92 0.00 0.000 0.000 0.000 1.000 13.04 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/BalconyDeck",
+            "state": "0.00 22.00 -96.00 0.000 0.000 0.000 1.000 44.00 0.70 10.00 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/BalconyFrontBeam",
+            "state": "0.00 21.85 -90.80 0.000 0.000 0.000 1.000 44.40 1.10 0.80 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/BalconyFrontGlow",
+            "state": "0.00 22.45 -90.40 0.000 0.000 0.000 1.000 44.20 0.16 0.22 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/BalconyPier_L",
+            "state": "-16.00 11.00 -102.00 0.000 0.000 0.000 1.000 2.40 22.00 3.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/BalconyPier_R",
+            "state": "16.00 11.00 -102.00 0.000 0.000 0.000 1.000 2.40 22.00 3.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/GlassBalustrade_Front",
+            "state": "0.00 22.85 -91.10 0.000 0.000 0.000 1.000 43.20 0.98 0.10 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/BalustradeHandrail",
+            "state": "0.00 23.36 -91.10 0.000 0.000 0.000 1.000 43.80 0.08 0.14 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/GlassBalustrade_L",
+            "state": "-21.90 22.85 -96.00 0.000 0.000 0.000 1.000 0.10 0.98 9.80 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/GlassBalustrade_R",
+            "state": "21.90 22.85 -96.00 0.000 0.000 0.000 1.000 0.10 0.98 9.80 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/Sign_SpectatorDeck/SignBacking",
+            "state": "0.00 27.60 -91.20 0.000 0.000 0.000 1.000 24.00 1.90 0.30 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/Sign_SpectatorDeck/TopGlowBar",
+            "state": "0.00 28.63 -91.20 0.000 0.000 0.000 1.000 24.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/Sign_SpectatorDeck/BotGlowBar",
+            "state": "0.00 26.57 -91.20 0.000 0.000 0.000 1.000 24.24 0.18 0.36 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorBoard_Live_Pedestal/BasePlinth",
+            "state": "14.50 22.51 -95.50 0.000 -0.292 0.000 0.956 4.03 0.32 0.95 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorBoard_Live_Pedestal/PillarL",
+            "state": "13.20 23.30 -96.38 0.000 -0.292 0.000 0.956 0.24 1.55 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorBoard_Live_Pedestal/PillarR",
+            "state": "15.80 23.30 -94.62 0.000 -0.292 0.000 0.956 0.24 1.55 0.28 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorBoard_Live_Pedestal/TopBezel",
+            "state": "14.50 26.23 -95.50 0.000 -0.292 0.000 0.956 5.76 0.12 0.22 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorBoard_Live",
+            "state": "14.50 24.65 -95.50 0.000 -0.292 0.000 0.956 5.60 3.00 0.18 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorDeck_Teleport/TpPad",
+            "state": "23.00 0.08 -76.00 0.000 -0.326 0.000 0.946 4.00 0.16 2.20 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorDeck_Teleport/TpPillarL",
+            "state": "21.74 0.90 -76.99 0.000 -0.326 0.000 0.946 0.22 1.80 0.24 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorDeck_Teleport/TpPillarR",
+            "state": "24.26 0.90 -75.01 0.000 -0.326 0.000 0.946 0.22 1.80 0.24 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorDeck_Teleport/TpBoard",
+            "state": "23.00 2.00 -76.00 0.000 -0.326 0.000 0.946 3.90 1.00 0.16 mesh Cube 24"
+        },
+        {
+            "path": "FrontierFoundryArena/ShatterdomeSpectatorBalcony/SpectatorDeck_Teleport/TpGlow",
+            "state": "23.00 2.55 -76.00 0.000 -0.326 0.000 0.946 4.00 0.10 0.20 mesh Cube 24"
         },
         {
             "path": "FrontierFoundryArena/ArmoredCombatBunkers/CombatBunker_NE/BunkerBase",

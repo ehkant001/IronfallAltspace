@@ -262,6 +262,9 @@ namespace IronfallAltspace.Editor
             BuildSupplyPod(tacticsRoot.transform, "SupplyPod_Repair", new Vector3(2f, 0f, 34f), "[ REPAIR BATTERY ]", matSteel, matTealGlow);
             BuildRepairBay(tacticsRoot.transform, "RepairBay_West", new Vector3(-34f, 0f, -56f), matSteel, matTealGlow);
 
+            // v22 Elevated Shatterdome Glass Spectator Balcony (Y=22.0m, South Wall) + Ground Teleport Kiosk!
+            BuildSpectatorBalcony(arena.transform, matSteel, matHull, matGrating, matCyanGlow, matAmberGlow);
+
             // =========================================================================
             // 5. PERIMETER ARMORED BUNKERS, EAST OBSERVATION CATWALK & NORTH PILOT GAUNTLET (Z=+88)
             // =========================================================================
@@ -344,11 +347,12 @@ namespace IronfallAltspace.Editor
             AssetDatabase.Refresh();
 
             BakeArenaLighting();
+            StaticOcclusionCulling.Compute();
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
 
             RunKitChecks();
-            Debug.Log($"[IronfallAltspaceSceneBuilder] Built & baked v12 Grand 220m Shatterdome War Arena at {ScenePath}");
+            Debug.Log($"[IronfallAltspaceSceneBuilder] Built & baked v22 Gold Master Shatterdome War Arena at {ScenePath}");
         }
 
         // =========================================================================
@@ -865,6 +869,80 @@ namespace IronfallAltspace.Editor
             BuildOverheadSign(root.transform, "RepairBaySign", new Vector3(0f, 12.8f, 0f), Quaternion.identity, "[ HANGAR REPAIR & REARM BAY ]", 12.8f, steelMat, emeraldGlow, 1.6f, 4.8f);
         }
 
+        private static void BuildSpectatorBalcony(Transform parent, Material steelMat, Material hullMat, Material gratingMat, Material cyanGlow, Material amberGlow)
+        {
+            var root = new GameObject("ShatterdomeSpectatorBalcony");
+            root.transform.SetParent(parent, false);
+
+            // Translucent cyan-tinted architectural glass balustrade material
+            string glassPath = "Assets/Materials/Mat_SpectatorGlass.mat";
+            var glassMat = AssetDatabase.LoadAssetAtPath<Material>(glassPath);
+            if (glassMat == null)
+            {
+                glassMat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Mat_SpectatorGlass" };
+                glassMat.SetFloat("_Surface", 1f);
+                glassMat.SetFloat("_Blend", 0f);
+                glassMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                glassMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                glassMat.SetFloat("_ZWrite", 0f);
+                glassMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                glassMat.renderQueue = 3000;
+                glassMat.SetColor("_BaseColor", new Color(0.28f, 0.85f, 1.0f, 0.22f));
+                glassMat.SetFloat("_Metallic", 0.1f);
+                glassMat.SetFloat("_Smoothness", 0.92f);
+                AssetDatabase.CreateAsset(glassMat, glassPath);
+            }
+
+            // Sweeping cantilevered steel & grating Observation Deck at Y=22.0m, Z=-96 (44m wide × 10m deep)
+            MakeBox(root.transform, "BalconyDeck", new Vector3(0f, 22.0f, -96f), new Vector3(44f, 0.70f, 10f), gratingMat, true);
+            MakeBox(root.transform, "BalconyFrontBeam", new Vector3(0f, 21.85f, -90.8f), new Vector3(44.4f, 1.1f, 0.8f), steelMat, false);
+            MakeBox(root.transform, "BalconyFrontGlow", new Vector3(0f, 22.45f, -90.4f), new Vector3(44.2f, 0.16f, 0.22f), cyanGlow, false);
+
+            // Structural cantilevered support piers anchored into South Perimeter Wall
+            MakeBox(root.transform, "BalconyPier_L", new Vector3(-16f, 11.0f, -102f), new Vector3(2.4f, 22.0f, 3.2f), steelMat, true);
+            MakeBox(root.transform, "BalconyPier_R", new Vector3(16f, 11.0f, -102f), new Vector3(2.4f, 22.0f, 3.2f), steelMat, true);
+
+            // Translucent Safety Glass Balustrade + Waist-Height Handrail (1.02m above deck for 100% unobstructed panoramic vista!)
+            MakeBox(root.transform, "GlassBalustrade_Front", new Vector3(0f, 22.85f, -91.1f), new Vector3(43.2f, 0.98f, 0.10f), glassMat, true);
+            MakeBox(root.transform, "BalustradeHandrail", new Vector3(0f, 23.36f, -91.1f), new Vector3(43.8f, 0.08f, 0.14f), steelMat, false);
+            MakeBox(root.transform, "GlassBalustrade_L", new Vector3(-21.9f, 22.85f, -96f), new Vector3(0.10f, 0.98f, 9.8f), glassMat, true);
+            MakeBox(root.transform, "GlassBalustrade_R", new Vector3(21.9f, 22.85f, -96f), new Vector3(0.10f, 0.98f, 9.8f), glassMat, true);
+
+            // Overhead Balcony Sign + Panoramic Live Telemetry Board on East Wing of Balcony
+            BuildOverheadSign(root.transform, "Sign_SpectatorDeck", new Vector3(0f, 27.6f, -91.2f), Quaternion.identity, "[ SHATTERDOME SPECTATOR OBSERVATION DECK ]", 24.0f, hullMat, cyanGlow, 1.9f, 6.2f);
+            BuildGroundedConsoleBoard(root.transform, "SpectatorBoard_Live", new Vector3(14.5f, 22.35f, -95.5f), Quaternion.Euler(0f, -34f, 0f), new Vector3(5.6f, 3.0f, 0.18f), hullMat, steelMat, amberGlow);
+
+            // Ground-Level Glowing SpectatorDeck_Teleport Kiosk beside Spawn Plaza (Right Flank, unobstructed center sightline!)
+            var tp = new GameObject("SpectatorDeck_Teleport");
+            tp.transform.SetParent(root.transform, false);
+            tp.transform.SetPositionAndRotation(new Vector3(23f, 0f, -76f), Quaternion.Euler(0f, -38f, 0f));
+            tp.layer = 5;
+            tp.AddComponent<BSObjectId>();
+
+            var col = tp.AddComponent<BoxCollider>();
+            col.isTrigger = false;
+            col.center = new Vector3(0f, 1.4f, 0f);
+            col.size = new Vector3(4.2f, 2.8f, 2.0f);
+
+            MakeBox(tp.transform, "TpPad", new Vector3(0f, 0.08f, 0f), new Vector3(4.0f, 0.16f, 2.2f), steelMat, false);
+            MakeBox(tp.transform, "TpPillarL", new Vector3(-1.6f, 0.9f, 0f), new Vector3(0.22f, 1.8f, 0.24f), steelMat, false);
+            MakeBox(tp.transform, "TpPillarR", new Vector3(1.6f, 0.9f, 0f), new Vector3(0.22f, 1.8f, 0.24f), steelMat, false);
+            MakeBox(tp.transform, "TpBoard", new Vector3(0f, 2.0f, 0f), new Vector3(3.9f, 1.0f, 0.16f), hullMat, false);
+            MakeBox(tp.transform, "TpGlow", new Vector3(0f, 2.55f, 0f), new Vector3(4.0f, 0.10f, 0.20f), cyanGlow, false);
+
+            var txtGo = new GameObject("TpLabelTMP");
+            txtGo.transform.SetParent(tp.transform, false);
+            txtGo.transform.localPosition = new Vector3(0f, 2.0f, 0.12f);
+            txtGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var tmp = txtGo.AddComponent<TextMeshPro>();
+            tmp.text = "[ CLICK: SPECTATOR BALCONY (22m) ]\nWATCH JAEGER BATTLES FROM ABOVE";
+            tmp.fontSize = 1.75f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+            tmp.rectTransform.sizeDelta = new Vector2(3.7f, 0.88f);
+        }
+
         private static void BuildWeaponSpawner(
             Transform parent, string spawnerName, Vector3 localPos, string meshFileName, Vector3 fallbackScale,
             Material weaponMat, Material railMat, string weaponKind, string isAntiTitan, float fireRate,
@@ -1272,20 +1350,34 @@ namespace IronfallAltspace.Editor
             }
             sb.AppendLine($"CHECKLIST_ERRORS={errors}");
 
-            // Shot 1 (Wave 2 v20): Dramatic 3/4 view looking across Explosive Fuel Cells, Supply Drop Pods,
-            // and glowing Repair Bay straight at the COLOSSAL 32m Apex Titan Breach Boss flanked by 22m Crimson Jaegers!
+            // Shot 1 (v22 Gold Master): Exact Standing Eye-Level POV (Y=24.1m = 1.75m above balcony deck) from the Glass Spectator Balcony
+            // looking cleanly OVER the waist-high glass rail across the ENTIRE 220m Shatterdome War Arena!
             CaptureOffscreenShot(
-                new Vector3(-18f, 16f, -54f),
-                new Vector3(72f, 15f, -2f),
-                64f,
-                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\wave2_v20_boss.png");
+                new Vector3(0f, 24.10f, -93.6f),
+                new Vector3(0f, 12.0f, 12f),
+                66f,
+                @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\v22_spectator_vista.png");
+
+            // Shot 2 (v22 Gold Master): Exact First-Person Conn-Pod 2.0 POV from ~19m high inside VANGUARD (23m)
+            // aiming straight downrange at the COLOSSAL 32m Apex Titan Breach Boss!
+            var vanguardSeat = GameObject.Find("FrontierFoundryArena/WestJaegerHangar/Mech_Medium_Vanguard/CockpitSeat");
+            if (vanguardSeat != null)
+            {
+                Vector3 eyePos = vanguardSeat.transform.position + vanguardSeat.transform.TransformDirection(new Vector3(0f, 0.08f, -0.05f));
+                Vector3 lookTarget = eyePos + vanguardSeat.transform.forward * 60f + new Vector3(0f, -3.2f, 0f);
+                CaptureOffscreenShot(
+                    eyePos,
+                    lookTarget,
+                    78f,
+                    @"C:\Users\ehkadmin\.gemini\antigravity\brain\cc10e6a9-3569-41e2-aad5-f1c5e6852142\v22_gold_cockpit.png");
+            }
 
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
 
             string report = sb.ToString();
             File.WriteAllText("proving_grounds_verify.txt", report);
-            Debug.Log("[IronfallAltspaceSceneBuilder] Wave 2 (v19+v20) Verification:\n" + report);
+            Debug.Log("[IronfallAltspaceSceneBuilder] v22 Gold Master Verification:\n" + report);
         }
 
         private static void CaptureOffscreenShot(Vector3 camPos, Vector3 lookAt, float fov, string outPath)

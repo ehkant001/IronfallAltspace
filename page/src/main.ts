@@ -14,15 +14,18 @@ import {
   addWeaponHeat,
   applyBossDamage,
   applyCombatHit,
+  applyLoadoutPreset,
   applyOrdnanceStrike,
   applyWeakpointOrTargetHit,
   BRAND_SPECS,
   type BrandId,
   callTitanfall,
+  type ComfortSettings,
   completeGauntlet,
   type ConsoleAction,
   consumeDashCharge,
   createInitialBreach,
+  createInitialComfortSettings,
   createInitialDrones,
   createInitialFuelCells,
   createInitialHardpoints,
@@ -31,6 +34,8 @@ import {
   createInitialMechVitals,
   createInitialRangeTelemetry,
   cycleBrand,
+  cycleComfortSettings,
+  cycleLoadoutPreset,
   ejectFromTitan,
   ensurePlayer,
   type GameMode,
@@ -39,6 +44,7 @@ import {
   type HardpointId,
   isValidBrandId,
   isWeakpointHit,
+  type LoadoutPresetId,
   MECH_CONSOLE_SPECS,
   MECH_SPECS,
   type MechWeightKey,
@@ -63,6 +69,7 @@ import {
   tickWeaponHeat,
   triggerFuelCellExplosion,
   triggerJaegerDrop,
+  updateComfortSettings,
 } from "./rules.ts";
 import { SCENE_IDS } from "./sceneIds.ts";
 import { type ArenaBoards, createArenaBoards } from "./ui.ts";
@@ -136,6 +143,12 @@ function hydrateMatch(raw: unknown): MatchState | null {
   }
   if (!parsed.breach) {
     parsed.breach = createInitialBreach();
+  }
+  if (!parsed.comfort) {
+    parsed.comfort = createInitialComfortSettings();
+  }
+  if (typeof parsed.coreUltimatesUsed !== "number") {
+    parsed.coreUltimatesUsed = 0;
   }
   if (!parsed.roundPhase) {
     parsed.roundPhase = parsed.phase === "playing" ? "active" : parsed.phase === "ended" ? "postmatch" : "lobby";
@@ -252,8 +265,9 @@ async function bootWorld(): Promise<void> {
   }
 
   const activeHardpoints = new Set<HardpointId>();
+  let onSpectatorBalcony = false;
 
-  // Build in-world BS.UI panels on Board_CommandConsole and Board_Scoreboard
+  // Build in-world BS.UI panels on Board_CommandConsole, Board_Scoreboard, and SpectatorBoard_Live
   boards = await createArenaBoards(scene, {
     onSelectMode: (mode) => {
       match.mode = mode;
@@ -273,6 +287,14 @@ async function bootWorld(): Promise<void> {
     },
     onCycleBrand: () => {
       cycleBrand(match);
+      void persistMatch();
+    },
+    onCyclePreset: () => {
+      cycleLoadoutPreset(match, meUid);
+      void persistMatch();
+    },
+    onCycleComfort: () => {
+      cycleComfortSettings(match);
       void persistMatch();
     },
     onResetTargets: () => {
@@ -401,6 +423,27 @@ async function bootWorld(): Promise<void> {
       const res = applyCombatHit(match, meUid, victimUid, damage, isAntiTitan);
       await persistMatch();
       return res;
+    },
+    applyLoadoutPreset: async (presetId: LoadoutPresetId) => {
+      const preset = applyLoadoutPreset(match, meUid, presetId);
+      await persistMatch();
+      return preset;
+    },
+    setComfort: async (patch: Partial<ComfortSettings>) => {
+      const c = updateComfortSettings(match, patch);
+      await persistMatch();
+      return c;
+    },
+    teleportSpectator: async () => {
+      onSpectatorBalcony = !onSpectatorBalcony;
+      if (onSpectatorBalcony) {
+        await scene.TeleportTo?.(new BS.Vector3(0, 22.8, -94), 0, true).catch(() => undefined);
+        await scene.ShowToast?.("SHATTERDOME SPECTATOR BALCONY (22.5m)").catch(() => undefined);
+      } else {
+        await scene.TeleportTo?.(new BS.Vector3(0, 1.2, -84), 0, true).catch(() => undefined);
+        await scene.ShowToast?.("RETURNED TO SPAWN PLAZA").catch(() => undefined);
+      }
+      return { onSpectatorBalcony };
     },
     onShot: async (
       weaponKind: unknown,
@@ -847,6 +890,10 @@ async function bootWorld(): Promise<void> {
           if (ev.detail?.user && !ev.detail.user.isLocal) return;
           void api.activateSupplyPod("repair");
         });
+      }
+      const spectatorTp = await scene.Find(SCENE_IDS.spectatorDeckTeleport);
+      if (spectatorTp) {
+        spectatorTp.On("click", () => void api.teleportSpectator());
       }
     })(),
   ]);

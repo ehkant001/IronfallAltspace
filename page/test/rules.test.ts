@@ -9,6 +9,7 @@ import {
   applyBossDamage,
   applyCombatHit,
   applyDroneHit,
+  applyLoadoutPreset,
   applyMechDamage,
   applyOrdnanceStrike,
   applyWeakpointOrTargetHit,
@@ -18,9 +19,12 @@ import {
   BRAND_SPECS,
   callTitanfall,
   completeGauntlet,
+  computeEarnedMedals,
+  computePilotRank,
   consumeDashCharge,
   createInitialMatch,
   cycleBrand,
+  cycleComfortSettings,
   DRONE_MAX_HP,
   DRONE_RESPAWN_MS,
   ejectFromTitan,
@@ -28,6 +32,7 @@ import {
   ensurePlayer,
   FUEL_CELL_RESPAWN_MS,
   handleGauntletGate,
+  LOADOUT_PRESETS,
   MECH_COMBAT_POOLS,
   MECH_CONSOLE_SPECS,
   MECH_SPECS,
@@ -49,6 +54,7 @@ import {
   tickWeaponHeat,
   triggerFuelCellExplosion,
   triggerJaegerDrop,
+  updateComfortSettings,
   WEAKPOINT_CORE_BONUS,
   WEAKPOINT_CRIT_MULTIPLIER,
 } from "../src/rules.ts";
@@ -121,6 +127,8 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
       "RepairBay_West",
       "Boss_SiegeUnit",
       "Weakpoint_BossCore",
+      "SpectatorDeck_Teleport",
+      "SpectatorBoard_Live",
       "Rack_Militia",
       "Rack_Apex",
       "TargetDrone_1",
@@ -691,6 +699,61 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     const repair = activateSupplyPod(match, "repair", "u1", "medium");
     assert.equal(repair.hull, 1100);
     assert.equal(repair.shield, 450);
+  });
+
+  it("computes Pilot Ranks, earns all 5 Medals, applies Loadout Presets, and updates VR Comfort", () => {
+    const match = createInitialMatch("breach_defense", 0);
+    const p1 = ensurePlayer(match, "u1", "Legend", "militia");
+    startRound(match, "breach_defense", 1000);
+
+    // Starts at CADET with no medals
+    assert.equal(computePilotRank(match, p1), "CADET");
+    assert.deepEqual(computeEarnedMedals(match, p1), []);
+
+    // Apply all 3 1-Click Loadout Presets
+    const pAssault = applyLoadoutPreset(match, "u1", "STRIKER_ASSAULT");
+    assert.equal(pAssault.brand, "valkyrie");
+    assert.equal(p1.titanClass, "striker");
+
+    const pGuard = applyLoadoutPreset(match, "u1", "SHATTERDOME_GUARD");
+    assert.equal(pGuard.brand, "aegis");
+    assert.equal(p1.titanClass, "vanguard");
+
+    const pJugg = applyLoadoutPreset(match, "u1", "APEX_JUGGERNAUT");
+    assert.equal(pJugg.brand, "ironforge");
+    assert.equal(p1.titanClass, "heavy");
+    assert.equal(LOADOUT_PRESETS.APEX_JUGGERNAUT.weapon, "archer_rocket");
+
+    // Earn all 5 Medals and climb to SHATTERDOME LEGEND
+    p1.kills = 4;
+    match.rangeTelemetry.critsLanded = 3;
+    match.rangeTelemetry.totalDamage = 2000;
+    match.bestGauntletSec = 21.4;
+    p1.coreMeter = 100;
+    activateReactorCore(match, "heavy", "u1", 2000);
+    startBreachWave(match, 5);
+    applyBossDamage(match, 7000, false, "u1", 3000);
+
+    assert.equal(computePilotRank(match, p1), "SHATTERDOME LEGEND");
+    const medals = computeEarnedMedals(match, p1);
+    assert.deepEqual(medals, [
+      "FIRST_BLOOD",
+      "CRIT_ACE",
+      "BOSS_SLAYER",
+      "GAUNTLET_RUNNER",
+      "CORE_OVERLORD",
+    ]);
+
+    // VR Comfort Settings update & cycle
+    assert.equal(match.comfort.turnMode, "snap");
+    updateComfortSettings(match, { turnMode: "smooth", vignetteEnabled: false, audioMix: "quiet" });
+    assert.equal(match.comfort.turnMode, "smooth");
+    assert.equal(match.comfort.vignetteEnabled, false);
+    assert.equal(match.comfort.audioMix, "quiet");
+
+    cycleComfortSettings(match);
+    assert.equal(match.comfort.turnMode, "snap");
+    assert.equal(match.comfort.audioMix, "full");
   });
 
   it("formats Proving Grounds Command Console and Telemetry Scoreboard without BS", () => {

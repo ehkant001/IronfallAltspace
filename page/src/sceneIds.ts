@@ -75,6 +75,8 @@ export const SCENE_IDS = {
   repairBayWest: "RepairBay_West",
   bossSiegeUnit: "Boss_SiegeUnit",
   weakpointBossCore: "Weakpoint_BossCore",
+  spectatorDeckTeleport: "SpectatorDeck_Teleport",
+  spectatorBoardLive: "SpectatorBoard_Live",
   racks: {
     militia: "Rack_Militia",
     apex: "Rack_Apex",
@@ -170,6 +172,8 @@ export function listRegisteredSceneIds(): string[] {
     SCENE_IDS.repairBayWest,
     SCENE_IDS.bossSiegeUnit,
     SCENE_IDS.weakpointBossCore,
+    SCENE_IDS.spectatorDeckTeleport,
+    SCENE_IDS.spectatorBoardLive,
     SCENE_IDS.racks.militia,
     SCENE_IDS.racks.apex,
     ...SCENE_IDS.targetDrones,
