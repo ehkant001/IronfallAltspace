@@ -116,6 +116,9 @@ public static class AltspaceCreatorSdkBinder
 
             if (isDynamic || alreadyHasId)
             {
+                bool isTopLevelContainerRoot = (t.parent == null && t.childCount > 8 && !isDynamic);
+                if (isTopLevelContainerRoot) continue;
+
                 if (objectIdType != null && !alreadyHasId)
                 {
                     t.gameObject.AddComponent(objectIdType);
@@ -126,6 +129,8 @@ public static class AltspaceCreatorSdkBinder
                 // Force dynamic hierarchies non-static so Unity Static Batching never freezes transforms
                 foreach (Transform child in t.GetComponentsInChildren<Transform>(true))
                 {
+                    MeshRenderer childMr = child.GetComponent<MeshRenderer>();
+                    if (childMr != null && childMr.lightmapIndex >= 0) continue;
                     if (child.gameObject.isStatic)
                     {
                         child.gameObject.isStatic = false;
