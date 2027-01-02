@@ -109,6 +109,16 @@ import {
   stepHorizontalCloudDeck,
   TACTICAL_BELT_SLOTS,
   tickReactorPickups,
+  claimDriftHemisphere,
+  createSeatOrStationLease,
+  getDriftSyncMultiplier,
+  KAIJU_STAGGER_MS,
+  KAIJU_TELEGRAPH_MS,
+  releaseDriftHemisphere,
+  renewDriftHemisphere,
+  settleRoundPayout,
+  stepKaijuTelegraph,
+  tickDriftSeatLeases,
   updateComfortSettings,
   WEAKPOINT_CORE_BONUS,
   WEAKPOINT_CRIT_MULTIPLIER,
@@ -1516,4 +1526,93 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.match(html, /phase-3/);
     assert.match(html, /btn-mute/);
   });
+
+  it("R61 enforces 2-pilot hemisphere drift seat leases, telegraphed Kaiju stagger windows, round reset & runId payout dedup", () => {
+    // 1. Generic createSeatOrStationLease contention + timeout
+    const lease = createSeatOrStationLease({ ttlMs: 5000, walkAwayRadiusM: 6 });
+    assert.equal(lease.claim("left", "p1", 1000, { pos: { x: 0, z: 0 }, anchor: { x: 0, z: 0 } }).ok, true);
+    assert.equal(lease.claim("left", "p2", 2000).reason, "seat-occupied");
+    assert.equal(lease.renew("left", "p2", 2500).reason, "not-holder");
+    assert.equal(lease.claim("left", "p2", 6001).ok, true);
+
+    // 2. 2-pilot Left/Right Hemisphere Neural Drift lease + walk-away release + multiplier
+    const match = createInitialMatch("breach_defense", 0);
+    ensurePlayer(match, "p1", "Raleigh", "militia");
+    ensurePlayer(match, "p2", "Mako", "militia");
+    ensurePlayer(match, "p3", "Stacker", "militia");
+    startRound(match, "breach_defense", 1000);
+    const run1 = match.runId;
+    assert.ok(run1);
+
+    const l1 = claimDriftHemisphere(match, "medium", "left", "p1", 2000, { pos: { x: 0, z: 0 }, anchor: { x: 0, z: 0 }, ttlMs: 6000 });
+    assert.equal(l1.ok, true);
+    assert.equal(l1.multiplier, 1.0);
+    // Same pilot cannot hold both hemispheres simultaneously
+    assert.equal(claimDriftHemisphere(match, "medium", "right", "p1", 2100).reason, "already-seated-other-hemisphere");
+    // Contention blocks p3 from stealing occupied left seat
+    assert.equal(claimDriftHemisphere(match, "medium", "left", "p3", 2200).reason, "seat-occupied");
+    // Distinct pilot claims right hemisphere -> synced 1.2x baseline (up to 1.4x harmonic bonus)
+    const r1 = claimDriftHemisphere(match, "medium", "right", "p2", 2300, { pos: { x: 1, z: 0 }, anchor: { x: 0, z: 0 }, ttlMs: 6000 });
+    assert.equal(r1.ok, true);
+    assert.equal(r1.drift.driftActive, true);
+    assert.equal(getDriftSyncMultiplier(match, "medium"), 1.2);
+    assert.equal(getDriftSyncMultiplier(match, "medium", 0.15), 1.35);
+
+    // Renew keeps lease alive; walk-away auto-releases right hemisphere
+    assert.equal(renewDriftHemisphere(match, "medium", "left", "p1", 5000, { x: 0, z: 0 }, 6000).ok, true);
+    const dropped = tickDriftSeatLeases(match, 5200, { p2: { x: 15, z: 0 } });
+    assert.equal(dropped.length, 1);
+    assert.equal(dropped[0].reason, "walk-away");
+    assert.equal(match.mechDrift.medium.driftActive, false);
+    assert.equal(getDriftSyncMultiplier(match, "medium"), 1.0);
+
+    // Timeout release clears remaining left seat
+    const timedOut = tickDriftSeatLeases(match, 11001);
+    assert.equal(timedOut.length, 1);
+    assert.equal(timedOut[0].reason, "timeout");
+    assert.equal(match.mechDrift.medium.pilotId, null);
+
+    // Manual release helper
+    claimDriftHemisphere(match, "medium", "left", "p1", 12000);
+    assert.equal(releaseDriftHemisphere(match, "medium", "p1").pilotId, null);
+
+    // 3. Telegraphed Kaiju weak-point stagger phases (grace blocked -> telegraph -> staggered -> recover)
+    const breachMatch = createInitialMatch("breach_defense", 12500);
+    ensurePlayer(breachMatch, "p1", "Raleigh", "militia");
+    startKaijuBreachPhase(breachMatch, 3, 13000);
+    const breachRunId = breachMatch.runId;
+    // Still inside 3000ms deploy grace -> no telegraph yet
+    assert.equal(stepKaijuTelegraph(breachMatch, 14000).transitioned, false);
+    const t1 = stepKaijuTelegraph(breachMatch, 16500);
+    assert.equal(t1.transitioned, true);
+    assert.equal(t1.staggerPhase, "telegraph");
+    assert.equal(t1.targetPart, "kneeL");
+    assert.ok(KAIJU_TELEGRAPH_MS >= 2000);
+
+    const stagHit = applyBossPartDamage(breachMatch, "kneeL", 250, "p1", 17000);
+    assert.equal(stagHit.staggerTriggered, true);
+    assert.equal(stagHit.staggerPhase, "staggered");
+    assert.equal(breachMatch.breach.weakPointWindowOpen, true);
+    assert.equal(breachMatch.breach.staggerCount, 1);
+    const t2 = stepKaijuTelegraph(breachMatch, 17000 + KAIJU_STAGGER_MS + 10);
+    assert.equal(t2.staggerPhase, "recover");
+
+    // 4. runId payout dedup & full round reset
+    breachMatch.militiaScore = 100;
+    const ended = endRoundToPostmatch(breachMatch, 22000);
+    assert.equal(ended.runId, breachRunId);
+    assert.ok(ended.payout.totalAwarded > 0);
+    const dup = settleRoundPayout(breachMatch, 22500);
+    assert.equal(dup.settled, false);
+    assert.equal(dup.duplicate, true);
+    assert.equal(dup.runId, breachRunId);
+
+    rematchRound(breachMatch, 25000);
+    assert.notEqual(breachMatch.runId, breachRunId);
+    assert.equal(breachMatch.breach.staggerPhase, "idle");
+    assert.equal(breachMatch.breach.staggerCount, 0);
+    assert.equal(breachMatch.driftLeases?.medium.left, null);
+    assert.ok(breachMatch.settledRunIds?.includes(breachRunId!));
+  });
 });
+

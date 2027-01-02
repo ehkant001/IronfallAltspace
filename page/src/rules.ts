@@ -204,6 +204,34 @@ export interface BreachState {
   bossMaxShield: number;
   victory: boolean;
   kaijuPhase?: KaijuBreachPhaseId;
+  staggerPhase?: KaijuStaggerPhase;
+  telegraphTargetPart?: "kneeL" | "kneeR" | "dorsal" | "core" | null;
+  telegraphUntilMs?: number;
+  staggerUntilMs?: number;
+  recoverUntilMs?: number;
+  weakPointWindowOpen?: boolean;
+  staggerCount?: number;
+  kaijuActionLabel?: string;
+}
+
+export type KaijuStaggerPhase = "idle" | "telegraph" | "staggered" | "recover";
+export type DriftHemisphere = "left" | "right";
+
+export interface LeaseEntry {
+  seatId: string;
+  holderId: string;
+  claimedAtMs: number;
+  expiresAtMs: number;
+  pos?: Partial<Vec3> | null;
+  anchor?: Partial<Vec3> | null;
+}
+
+export interface RoundPayoutRecord {
+  runId: string;
+  winner: Team | "draw";
+  totalAwarded: number;
+  byPlayer: Record<string, number>;
+  settledAtMs: number;
 }
 
 export interface ConvoyState {
@@ -291,6 +319,9 @@ export interface PlayerState {
 
 export interface MatchState {
   roundId: number;
+  runId?: string;
+  settledRunIds?: string[];
+  roundPayouts?: Record<string, RoundPayoutRecord>;
   mode: GameMode;
   phase: "lobby" | "playing" | "ended";
   roundPhase: RoundLifecyclePhase;
@@ -327,6 +358,7 @@ export interface MatchState {
   mechDash: Record<MechWeightKey, DashChargeState>;
   mechVitals: Record<MechWeightKey, MechVitalsState>;
   mechDrift: Record<MechWeightKey, DriftState>;
+  driftLeases?: Record<MechWeightKey, Record<DriftHemisphere, LeaseEntry | null>>;
   mechModules: Record<MechWeightKey, ModularLoadout>;
   rangeTelemetry: RangeTelemetry;
   killFeed: string[];
@@ -620,6 +652,105 @@ export function dispatchVoiceCue(state: MatchState, eventKind: VoiceCueEvent): s
   return cue;
 }
 
+export const DRIFT_LEASE_TTL_MS = 15000;
+export const DRIFT_WALK_AWAY_RADIUS_M = 8.0;
+
+export interface SeatOrStationLease {
+  readonly ttlMs: number;
+  readonly walkAwayRadiusM: number;
+  claim(seatId: string, holderId: string, nowMs: number, extra?: { pos?: Partial<Vec3> | null; anchor?: Partial<Vec3> | null }): { ok: boolean; reason?: string; holderId?: string; expiresAtMs?: number; lease?: LeaseEntry };
+  renew(seatId: string, holderId: string, nowMs: number, pos?: Partial<Vec3> | null): { ok: boolean; reason?: string; lease?: LeaseEntry };
+  release(seatId: string, holderId?: string): { ok: boolean; reason?: string; seatId?: string };
+  pruneExpired(nowMs: number, positionsByHolder?: Record<string, Partial<Vec3>>): Array<{ seatId: string; holderId: string }>;
+  get(seatId: string, nowMs?: number): LeaseEntry | null;
+  snapshot(nowMs?: number): Record<string, LeaseEntry>;
+  clear(): void;
+}
+
+export function createSeatOrStationLease(options?: { ttlMs?: number; walkAwayRadiusM?: number }): SeatOrStationLease {
+  const ttlMs = Math.max(1000, Number.isFinite(options?.ttlMs) ? Number(options?.ttlMs) : DRIFT_LEASE_TTL_MS);
+  const walkAwayRadiusM = Number.isFinite(options?.walkAwayRadiusM) ? Math.max(0, Number(options?.walkAwayRadiusM)) : 0;
+  const leases = new Map<string, LeaseEntry>();
+
+  const isExpired = (entry: LeaseEntry, nowMs: number): boolean => {
+    if (nowMs >= entry.expiresAtMs) return true;
+    if (walkAwayRadiusM > 0 && entry.pos && entry.anchor) {
+      const dx = (entry.pos.x ?? 0) - (entry.anchor.x ?? 0);
+      const dz = (entry.pos.z ?? 0) - (entry.anchor.z ?? 0);
+      if (Math.hypot(dx, dz) > walkAwayRadiusM) return true;
+    }
+    return false;
+  };
+
+  const pruneExpired = (nowMs: number, positionsByHolder?: Record<string, Partial<Vec3>>) => {
+    const dropped: Array<{ seatId: string; holderId: string }> = [];
+    for (const [seatId, entry] of leases.entries()) {
+      if (positionsByHolder && positionsByHolder[entry.holderId]) {
+        entry.pos = { ...positionsByHolder[entry.holderId] };
+      }
+      if (isExpired(entry, nowMs)) {
+        leases.delete(seatId);
+        dropped.push({ seatId, holderId: entry.holderId });
+      }
+    }
+    return dropped;
+  };
+
+  return {
+    ttlMs,
+    walkAwayRadiusM,
+    pruneExpired,
+    claim(seatId, holderId, nowMs, extra) {
+      pruneExpired(nowMs);
+      if (!seatId || !holderId) return { ok: false, reason: "invalid-arg" };
+      const existing = leases.get(seatId);
+      if (existing && existing.holderId !== holderId) {
+        return { ok: false, reason: "seat-occupied", holderId: existing.holderId, expiresAtMs: existing.expiresAtMs };
+      }
+      const record: LeaseEntry = {
+        seatId,
+        holderId,
+        claimedAtMs: existing ? existing.claimedAtMs : nowMs,
+        expiresAtMs: nowMs + ttlMs,
+        pos: extra?.pos ? { ...extra.pos } : null,
+        anchor: extra?.anchor ? { ...extra.anchor } : null,
+      };
+      leases.set(seatId, record);
+      return { ok: true, lease: { ...record } };
+    },
+    renew(seatId, holderId, nowMs, pos) {
+      pruneExpired(nowMs);
+      const existing = leases.get(seatId);
+      if (!existing) return { ok: false, reason: "vacant" };
+      if (existing.holderId !== holderId) return { ok: false, reason: "not-holder" };
+      existing.expiresAtMs = nowMs + ttlMs;
+      if (pos) existing.pos = { ...pos };
+      return { ok: true, lease: { ...existing } };
+    },
+    release(seatId, holderId) {
+      const existing = leases.get(seatId);
+      if (!existing) return { ok: false, reason: "vacant" };
+      if (holderId && existing.holderId !== holderId) return { ok: false, reason: "not-holder" };
+      leases.delete(seatId);
+      return { ok: true, seatId };
+    },
+    get(seatId, nowMs = Date.now()) {
+      pruneExpired(nowMs);
+      const entry = leases.get(seatId);
+      return entry ? { ...entry } : null;
+    },
+    snapshot(nowMs = Date.now()) {
+      pruneExpired(nowMs);
+      const out: Record<string, LeaseEntry> = {};
+      for (const [k, v] of leases.entries()) out[k] = { ...v };
+      return out;
+    },
+    clear() {
+      leases.clear();
+    },
+  };
+}
+
 export function createInitialMechDrift(): Record<MechWeightKey, DriftState> {
   const drift = {} as Record<MechWeightKey, DriftState>;
   for (const weight of ALL_MECH_WEIGHT_KEYS) {
@@ -631,6 +762,163 @@ export function createInitialMechDrift(): Record<MechWeightKey, DriftState> {
     };
   }
   return drift;
+}
+
+export function createInitialDriftLeases(): Record<MechWeightKey, Record<DriftHemisphere, LeaseEntry | null>> {
+  const out = {} as Record<MechWeightKey, Record<DriftHemisphere, LeaseEntry | null>>;
+  for (const weight of ALL_MECH_WEIGHT_KEYS) {
+    out[weight] = { left: null, right: null };
+  }
+  return out;
+}
+
+function syncDriftFromLeases(state: MatchState, weight: MechWeightKey, fireCue: boolean): DriftState {
+  if (!state.mechDrift) state.mechDrift = createInitialMechDrift();
+  if (!state.driftLeases) state.driftLeases = createInitialDriftLeases();
+  const seat = state.driftLeases[weight];
+  const d = state.mechDrift[weight];
+  const wasActive = d.driftActive;
+  d.pilotId = seat.left?.holderId ?? null;
+  d.coPilotId = seat.right?.holderId ?? null;
+  const bothLinked = Boolean(d.pilotId && d.coPilotId && d.pilotId !== d.coPilotId);
+  d.driftActive = bothLinked;
+  d.driftSyncPct = bothLinked ? 100 : d.pilotId || d.coPilotId ? 50 : 0;
+  if (fireCue && bothLinked && !wasActive) {
+    dispatchVoiceCue(state, "drift_sync");
+  }
+  return d;
+}
+
+function hydrateWeightLease(
+  state: MatchState,
+  weight: MechWeightKey,
+  nowMs: number,
+  ttlMs = DRIFT_LEASE_TTL_MS,
+  walkAwayRadiusM = DRIFT_WALK_AWAY_RADIUS_M,
+): SeatOrStationLease {
+  if (!state.driftLeases) state.driftLeases = createInitialDriftLeases();
+  const mgr = createSeatOrStationLease({ ttlMs, walkAwayRadiusM });
+  const pair = state.driftLeases[weight];
+  for (const hemi of ["left", "right"] as const) {
+    const rec = pair[hemi];
+    if (rec && rec.expiresAtMs > nowMs) {
+      const r = mgr.claim(hemi, rec.holderId, nowMs, { pos: rec.pos ?? null, anchor: rec.anchor ?? null });
+      if (r.lease) {
+        r.lease.claimedAtMs = rec.claimedAtMs;
+        r.lease.expiresAtMs = rec.expiresAtMs;
+      }
+    }
+  }
+  return mgr;
+}
+
+export function claimDriftHemisphere(
+  state: MatchState,
+  weight: MechWeightKey,
+  hemisphere: DriftHemisphere,
+  playerId: string,
+  nowMs: number,
+  options?: { pos?: Partial<Vec3> | null; anchor?: Partial<Vec3> | null; ttlMs?: number; walkAwayRadiusM?: number },
+): { ok: boolean; reason?: string; drift: DriftState; multiplier: number; lease?: LeaseEntry | null } {
+  if (!state.driftLeases) state.driftLeases = createInitialDriftLeases();
+  const ttlMs = options?.ttlMs ?? DRIFT_LEASE_TTL_MS;
+  const walkAwayRadiusM = options?.walkAwayRadiusM ?? DRIFT_WALK_AWAY_RADIUS_M;
+  tickDriftSeatLeases(state, nowMs);
+  const pair = state.driftLeases[weight];
+  const other: DriftHemisphere = hemisphere === "left" ? "right" : "left";
+  if (pair[other]?.holderId === playerId) {
+    const d = syncDriftFromLeases(state, weight, false);
+    return { ok: false, reason: "already-seated-other-hemisphere", drift: d, multiplier: getDriftSyncMultiplier(state, weight) };
+  }
+  const existing = pair[hemisphere];
+  if (existing && existing.holderId !== playerId && existing.expiresAtMs > nowMs) {
+    const d = syncDriftFromLeases(state, weight, false);
+    return { ok: false, reason: "seat-occupied", drift: d, multiplier: getDriftSyncMultiplier(state, weight) };
+  }
+  const mgr = hydrateWeightLease(state, weight, nowMs, ttlMs, walkAwayRadiusM);
+  const res = mgr.claim(hemisphere, playerId, nowMs, { pos: options?.pos ?? null, anchor: options?.anchor ?? null });
+  pair[hemisphere] = res.lease ?? null;
+  const drift = syncDriftFromLeases(state, weight, true);
+  return { ok: res.ok, reason: res.reason, drift, multiplier: getDriftSyncMultiplier(state, weight), lease: pair[hemisphere] };
+}
+
+export function renewDriftHemisphere(
+  state: MatchState,
+  weight: MechWeightKey,
+  hemisphere: DriftHemisphere,
+  playerId: string,
+  nowMs: number,
+  pos?: Partial<Vec3> | null,
+  ttlMs = DRIFT_LEASE_TTL_MS,
+): { ok: boolean; reason?: string; lease?: LeaseEntry | null } {
+  if (!state.driftLeases) state.driftLeases = createInitialDriftLeases();
+  const pair = state.driftLeases[weight];
+  const rec = pair[hemisphere];
+  if (!rec || rec.expiresAtMs <= nowMs) {
+    pair[hemisphere] = null;
+    syncDriftFromLeases(state, weight, false);
+    return { ok: false, reason: "vacant", lease: null };
+  }
+  if (rec.holderId !== playerId) return { ok: false, reason: "not-holder", lease: rec };
+  rec.expiresAtMs = nowMs + Math.max(1000, ttlMs);
+  if (pos) rec.pos = { ...pos };
+  return { ok: true, lease: { ...rec } };
+}
+
+export function releaseDriftHemisphere(
+  state: MatchState,
+  weight: MechWeightKey,
+  playerId: string,
+  hemisphere?: DriftHemisphere,
+): DriftState {
+  if (!state.driftLeases) state.driftLeases = createInitialDriftLeases();
+  const pair = state.driftLeases[weight];
+  for (const hemi of hemisphere ? [hemisphere] : (["left", "right"] as const)) {
+    if (pair[hemi]?.holderId === playerId) pair[hemi] = null;
+  }
+  return syncDriftFromLeases(state, weight, false);
+}
+
+export function tickDriftSeatLeases(
+  state: MatchState,
+  nowMs: number,
+  positionsByHolder?: Record<string, Partial<Vec3>>,
+  walkAwayRadiusM = DRIFT_WALK_AWAY_RADIUS_M,
+): Array<{ weight: MechWeightKey; hemisphere: DriftHemisphere; holderId: string; reason: "timeout" | "walk-away" }> {
+  if (!state.driftLeases) state.driftLeases = createInitialDriftLeases();
+  const released: Array<{ weight: MechWeightKey; hemisphere: DriftHemisphere; holderId: string; reason: "timeout" | "walk-away" }> = [];
+  for (const weight of ALL_MECH_WEIGHT_KEYS) {
+    const pair = state.driftLeases[weight];
+    let changed = false;
+    for (const hemi of ["left", "right"] as const) {
+      const rec = pair[hemi];
+      if (!rec) continue;
+      if (positionsByHolder && positionsByHolder[rec.holderId]) {
+        rec.pos = { ...positionsByHolder[rec.holderId] };
+      }
+      if (nowMs >= rec.expiresAtMs) {
+        released.push({ weight, hemisphere: hemi, holderId: rec.holderId, reason: "timeout" });
+        pair[hemi] = null;
+        changed = true;
+      } else if (walkAwayRadiusM > 0 && rec.pos && rec.anchor) {
+        const dist = Math.hypot((rec.pos.x ?? 0) - (rec.anchor.x ?? 0), (rec.pos.z ?? 0) - (rec.anchor.z ?? 0));
+        if (dist > walkAwayRadiusM) {
+          released.push({ weight, hemisphere: hemi, holderId: rec.holderId, reason: "walk-away" });
+          pair[hemi] = null;
+          changed = true;
+        }
+      }
+    }
+    if (changed) syncDriftFromLeases(state, weight, false);
+  }
+  return released;
+}
+
+export function getDriftSyncMultiplier(state: MatchState, weight: MechWeightKey, harmonicBonusPct = 0): number {
+  const d = state.mechDrift?.[weight];
+  if (!d?.driftActive) return 1.0;
+  const bonus = Math.max(0, Math.min(0.2, harmonicBonusPct));
+  return Math.round((1.2 + bonus) * 100) / 100;
 }
 
 export function joinNeuralDrift(
@@ -662,6 +950,10 @@ export function leaveNeuralDrift(
   const d = state.mechDrift[weight];
   if (d.pilotId === playerId) d.pilotId = null;
   if (d.coPilotId === playerId) d.coPilotId = null;
+  if (state.driftLeases?.[weight]) {
+    if (state.driftLeases[weight].left?.holderId === playerId) state.driftLeases[weight].left = null;
+    if (state.driftLeases[weight].right?.holderId === playerId) state.driftLeases[weight].right = null;
+  }
   d.driftActive = Boolean(d.pilotId && d.coPilotId);
   d.driftSyncPct = d.driftActive ? 100 : d.pilotId || d.coPilotId ? 50 : 0;
   return d;
@@ -1603,6 +1895,10 @@ export const MODE_CONFIG: Record<GameMode, { label: string; scoreLimit: number; 
   proving_grounds: { label: "PROVING GROUNDS", scoreLimit: 999, durationSec: 600 },
 };
 
+export const KAIJU_TELEGRAPH_MS = 2500;
+export const KAIJU_STAGGER_MS = 4000;
+export const KAIJU_RECOVER_MS = 1500;
+
 export function createInitialBreach(): BreachState {
   return {
     wave: 1,
@@ -1619,6 +1915,76 @@ export function createInitialBreach(): BreachState {
     bossMaxShield: BOSS_MAX_SHIELD,
     victory: false,
     kaijuPhase: "coastal_breach",
+    staggerPhase: "idle",
+    telegraphTargetPart: null,
+    telegraphUntilMs: 0,
+    staggerUntilMs: 0,
+    recoverUntilMs: 0,
+    weakPointWindowOpen: false,
+    staggerCount: 0,
+    kaijuActionLabel: "STANDBY",
+  };
+}
+
+function pickNextTelegraphPart(b: BreachState): "kneeL" | "kneeR" | "dorsal" | "core" {
+  if (b.bossKneeLeftHp > 0) return "kneeL";
+  if (b.bossKneeRightHp > 0) return "kneeR";
+  if (b.bossDorsalVentHp > 0) return "dorsal";
+  return "core";
+}
+
+export function stepKaijuTelegraph(
+  state: MatchState,
+  nowMs: number,
+): { staggerPhase: KaijuStaggerPhase; targetPart: "kneeL" | "kneeR" | "dorsal" | "core" | null; weakPointWindowOpen: boolean; transitioned: boolean; label: string } {
+  if (!state.breach) state.breach = createInitialBreach();
+  const b = state.breach;
+  const inGrace = state.deployGraceUntilMs !== undefined && nowMs < state.deployGraceUntilMs;
+  if (state.phase !== "playing" || inGrace || !b.bossActive || b.bossHp <= 0 || b.victory) {
+    return {
+      staggerPhase: b.staggerPhase ?? "idle",
+      targetPart: b.telegraphTargetPart ?? null,
+      weakPointWindowOpen: Boolean(b.weakPointWindowOpen),
+      transitioned: false,
+      label: b.kaijuActionLabel ?? "STANDBY",
+    };
+  }
+  const cur = b.staggerPhase ?? "idle";
+  let transitioned = false;
+  if (cur === "idle") {
+    b.staggerPhase = "telegraph";
+    b.telegraphTargetPart = pickNextTelegraphPart(b);
+    b.telegraphUntilMs = nowMs + KAIJU_TELEGRAPH_MS;
+    b.weakPointWindowOpen = false;
+    b.kaijuActionLabel = `TELEGRAPH: STRIKE ${b.telegraphTargetPart.toUpperCase()}`;
+    pushKillFeed(state, `[KAIJU TELEGRAPH] ${b.kaijuActionLabel}`);
+    transitioned = true;
+  } else if (cur === "telegraph" && nowMs >= (b.telegraphUntilMs ?? 0)) {
+    b.staggerPhase = "recover";
+    b.telegraphTargetPart = null;
+    b.recoverUntilMs = nowMs + KAIJU_RECOVER_MS;
+    b.weakPointWindowOpen = false;
+    b.kaijuActionLabel = "RECOVERING STANCE";
+    transitioned = true;
+  } else if (cur === "staggered" && nowMs >= (b.staggerUntilMs ?? 0)) {
+    b.staggerPhase = "recover";
+    b.weakPointWindowOpen = false;
+    b.recoverUntilMs = nowMs + KAIJU_RECOVER_MS;
+    b.kaijuActionLabel = "RECOVERING FROM STAGGER";
+    transitioned = true;
+  } else if (cur === "recover" && nowMs >= (b.recoverUntilMs ?? 0)) {
+    b.staggerPhase = "idle";
+    b.telegraphTargetPart = null;
+    b.weakPointWindowOpen = false;
+    b.kaijuActionLabel = "PATROLLING BREACH";
+    transitioned = true;
+  }
+  return {
+    staggerPhase: b.staggerPhase ?? "idle",
+    targetPart: b.telegraphTargetPart ?? null,
+    weakPointWindowOpen: Boolean(b.weakPointWindowOpen),
+    transitioned,
+    label: b.kaijuActionLabel ?? "STANDBY",
   };
 }
 
@@ -1636,18 +2002,38 @@ export function applyBossPartDamage(
   dmg: number,
   attackerUid?: string,
   nowMs = 0,
-): BossDamageResult & { bossPhase: 1 | 2; phaseTriggered: boolean } {
+): BossDamageResult & { bossPhase: 1 | 2; phaseTriggered: boolean; staggerTriggered: boolean; staggerPhase: KaijuStaggerPhase } {
   if (!state.breach) state.breach = createInitialBreach();
   const b = state.breach;
   b.bossActive = true;
   let phaseTriggered = false;
+  let staggerTriggered = false;
 
+  const prevKneeL = b.bossKneeLeftHp;
+  const prevKneeR = b.bossKneeRightHp;
+  const prevDorsal = b.bossDorsalVentHp;
   if (part === "kneeL") {
     b.bossKneeLeftHp = Math.max(0, b.bossKneeLeftHp - dmg);
   } else if (part === "kneeR") {
     b.bossKneeRightHp = Math.max(0, b.bossKneeRightHp - dmg);
   } else if (part === "dorsal") {
     b.bossDorsalVentHp = Math.max(0, b.bossDorsalVentHp - dmg);
+  }
+
+  const brokePartNow =
+    (prevKneeL > 0 && b.bossKneeLeftHp === 0) ||
+    (prevKneeR > 0 && b.bossKneeRightHp === 0) ||
+    (prevDorsal > 0 && b.bossDorsalVentHp === 0);
+  const hitTelegraph = b.staggerPhase === "telegraph" && b.telegraphTargetPart === part && dmg > 0;
+  if ((brokePartNow || hitTelegraph) && b.staggerPhase !== "staggered") {
+    b.staggerPhase = "staggered";
+    b.staggerUntilMs = nowMs + KAIJU_STAGGER_MS;
+    b.weakPointWindowOpen = true;
+    b.telegraphTargetPart = null;
+    b.staggerCount = (b.staggerCount ?? 0) + 1;
+    b.kaijuActionLabel = "STAGGERED — CORE EXPOSED";
+    staggerTriggered = true;
+    dispatchVoiceCue(state, "weakpoint_crit");
   }
 
   const brokenParts =
@@ -1663,13 +2049,19 @@ export function applyBossPartDamage(
 
   const isCore = part === "core";
   const effectiveDmg =
-    isCore && b.bossPhase === 2
+    isCore && (b.bossPhase === 2 || b.weakPointWindowOpen)
       ? Math.round((dmg * BOSS_PHASE2_CRIT_MULTIPLIER) / WEAKPOINT_CRIT_MULTIPLIER)
       : dmg;
 
   const res = applyBossDamage(state, effectiveDmg, true, attackerUid, nowMs);
   b.kaijuPhase = resolveKaijuBreachPhase(state).id;
-  return { ...res, bossPhase: b.bossPhase, phaseTriggered };
+  return {
+    ...res,
+    bossPhase: b.bossPhase,
+    phaseTriggered,
+    staggerTriggered,
+    staggerPhase: b.staggerPhase ?? "idle",
+  };
 }
 
 export function tickReactorConvoy(state: MatchState, deltaPct: number): ConvoyState {
@@ -2108,7 +2500,45 @@ export function tickHardpoints(
   return newlyCaptured;
 }
 
-export function endRoundToPostmatch(state: MatchState): { winner: Team | "draw"; mvpSummary: string } {
+export function settleRoundPayout(
+  state: MatchState,
+  nowMs = Date.now(),
+): { settled: boolean; duplicate: boolean; runId: string; payout: RoundPayoutRecord } {
+  if (!state.settledRunIds) state.settledRunIds = [];
+  if (!state.roundPayouts) state.roundPayouts = {};
+  const runId = state.runId || `run_${state.roundId}_${state.startedAtMs || 0}`;
+  state.runId = runId;
+  const existing = state.roundPayouts[runId];
+  if (existing || state.settledRunIds.includes(runId)) {
+    const rec: RoundPayoutRecord = existing ?? {
+      runId,
+      winner: state.winner ?? "draw",
+      totalAwarded: 0,
+      byPlayer: {},
+      settledAtMs: nowMs,
+    };
+    return { settled: false, duplicate: true, runId, payout: { ...rec, byPlayer: { ...rec.byPlayer } } };
+  }
+
+  const winner: Team | "draw" = state.winner ?? (
+    state.militiaScore > state.apexScore ? "militia" : state.apexScore > state.militiaScore ? "apex" : "draw"
+  );
+  const byPlayer: Record<string, number> = {};
+  let totalAwarded = 0;
+  for (const p of Object.values(state.players)) {
+    const winBonus = winner === "draw" ? 50 : p.team === winner ? 120 : 40;
+    const bossBonus = state.breach?.victory ? 100 : 0;
+    const reward = winBonus + bossBonus + p.kills * 25;
+    byPlayer[p.uid] = reward;
+    totalAwarded += reward;
+  }
+  const payout: RoundPayoutRecord = { runId, winner, totalAwarded, byPlayer, settledAtMs: nowMs };
+  state.settledRunIds.push(runId);
+  state.roundPayouts[runId] = payout;
+  return { settled: true, duplicate: false, runId, payout: { ...payout, byPlayer: { ...payout.byPlayer } } };
+}
+
+export function endRoundToPostmatch(state: MatchState, nowMs = Date.now()): { winner: Team | "draw"; mvpSummary: string; runId: string; payout: RoundPayoutRecord } {
   state.phase = "ended";
   state.roundPhase = "postmatch";
   state.deployGraceUntilMs = 0;
@@ -2123,8 +2553,9 @@ export function endRoundToPostmatch(state: MatchState): { winner: Team | "draw";
   state.mvpSummary = mvp
     ? `MVP: ${mvp.name} (${mvp.kills} KILLS | ${state.rangeTelemetry.totalDamage} DMG)`
     : `MATCH COMPLETE (${state.militiaScore} - ${state.apexScore})`;
+  const settled = settleRoundPayout(state, nowMs);
   pushKillFeed(state, `[POSTMATCH] ${state.mvpSummary}`);
-  return { winner: state.winner, mvpSummary: state.mvpSummary };
+  return { winner: state.winner, mvpSummary: state.mvpSummary, runId: settled.runId, payout: settled.payout };
 }
 
 export function rematchRound(state: MatchState, nowMs: number): MatchState {
@@ -2826,6 +3257,9 @@ export function ensurePlayer(
 export function startRound(state: MatchState, mode: GameMode, nowMs: number): MatchState {
   const cfg = MODE_CONFIG[mode];
   state.roundId += 1;
+  state.runId = `run_${state.roundId}_${Math.round(nowMs)}`;
+  if (!state.settledRunIds) state.settledRunIds = [];
+  if (!state.roundPayouts) state.roundPayouts = {};
   state.mode = mode;
   state.phase = "playing";
   state.roundPhase = "active";
@@ -2853,6 +3287,7 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   state.mechDash = createInitialMechDash();
   state.mechVitals = createInitialMechVitals();
   state.mechDrift = createInitialMechDrift();
+  state.driftLeases = createInitialDriftLeases();
   state.lastVoiceCue = null;
   state.rangeTelemetry = createInitialRangeTelemetry();
   state.killFeed = [];

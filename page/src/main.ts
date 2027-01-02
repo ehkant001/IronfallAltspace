@@ -78,6 +78,9 @@ import {
   isWeakpointHit,
   joinNeuralDrift,
   leaveNeuralDrift,
+  claimDriftHemisphere,
+  releaseDriftHemisphere,
+  type DriftHemisphere,
   type LoadoutPresetId,
   markEnemyHitStagger,
   type MasteryCamo,
@@ -113,6 +116,7 @@ import {
   stealPowerBattery,
   stepEnemyAnimations,
   stepHorizontalCloudDeck,
+  stepKaijuTelegraph,
   swapJaegerModule,
   TACTICAL_BELT_SLOTS,
   type TacticalBeltToolId,
@@ -120,6 +124,7 @@ import {
   type Team,
   type TitanClass,
   tickDashRecharge,
+  tickDriftSeatLeases,
   tickDroneRespawns,
   tickFuelCellRespawns,
   tickHardpoints,
@@ -772,15 +777,24 @@ async function bootWorld(): Promise<void> {
     const respawned = tickDroneRespawns(match, now);
     const fuelRespawned = tickFuelCellRespawns(match, now);
     const reactorRespawned = tickReactorPickups(match, now);
-    cloudDeck = stepHorizontalCloudDeck(cloudDeck, DRONE_TICK_MS / 1000, 360);
     const pos = getCurrentPlayerPos();
+    const expiredLeases = tickDriftSeatLeases(match, now, { [meUid]: pos });
+    const telegraph = stepKaijuTelegraph(match, now);
+    cloudDeck = stepHorizontalCloudDeck(cloudDeck, DRONE_TICK_MS / 1000, 360);
     if (beltAnchorGo) {
       const anchor = getCockpitBeltAnchor(pos, 0);
       void beltAnchorGo
         .SetPosition(new BS.Vector3(anchor.pos.x, anchor.pos.y, anchor.pos.z))
         .catch(() => undefined);
     }
-    if (respawned.length > 0 || fuelRespawned.length > 0 || reactorRespawned.length > 0 || hardpointChanged) {
+    if (
+      respawned.length > 0 ||
+      fuelRespawned.length > 0 ||
+      reactorRespawned.length > 0 ||
+      expiredLeases.length > 0 ||
+      telegraph.transitioned ||
+      hardpointChanged
+    ) {
       void persistMatch();
     } else if (match.phase === "playing") {
       queueSceneWork(() => {
@@ -1049,6 +1063,24 @@ async function bootWorld(): Promise<void> {
         await scene.ShowToast?.(selectVoiceCue("drift_sync")).catch(() => undefined);
       }
       return { drift, multiplier: getDriftDamageMultiplier(match, weight) };
+    },
+    claimDriftSeat: async (weight: MechWeightKey, hemisphere: DriftHemisphere) => {
+      const res = claimDriftHemisphere(match, weight, hemisphere, meUid, Date.now(), {
+        pos: getCurrentPlayerPos(),
+        anchor: { x: 0, y: 0, z: 0 },
+      });
+      if (res.ok) {
+        await persistMatch();
+        if (res.drift.driftActive) {
+          await scene.ShowToast?.(selectVoiceCue("drift_sync")).catch(() => undefined);
+        }
+      }
+      return res;
+    },
+    releaseDriftSeat: async (weight: MechWeightKey, hemisphere?: DriftHemisphere) => {
+      const drift = releaseDriftHemisphere(match, weight, meUid, hemisphere);
+      await persistMatch();
+      return drift;
     },
     leaveNeuralDrift: async (weight: MechWeightKey) => {
       const drift = leaveNeuralDrift(match, weight, meUid);
