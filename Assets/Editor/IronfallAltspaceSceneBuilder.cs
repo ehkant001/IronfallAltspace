@@ -36,7 +36,9 @@ namespace IronfallAltspace.Editor
         private static Color Hex(string hex) => UnityEngine.ColorUtility.TryParseHtmlString(hex, out var c) ? c : new Color(0.2f, 0.23f, 0.27f, 1f);
 
         [MenuItem("Ironfall Altspace/Build Frontier Foundry World Scene")]
-        public static void BuildWorldScene()
+        public static void BuildWorldScene() => BuildWorldSceneCore(bakeLighting: true);
+
+        private static void BuildWorldSceneCore(bool bakeLighting)
         {
             EnsureFolder("Assets/Scenes");
             EnsureFolder("Assets/Settings");
@@ -431,19 +433,22 @@ namespace IronfallAltspace.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            BakeArenaLighting();
-            StaticOcclusionCulling.Compute();
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            AssetDatabase.SaveAssets();
+            if (bakeLighting)
+            {
+                BakeArenaLighting();
+                StaticOcclusionCulling.Compute();
+                EditorSceneManager.SaveScene(scene, ScenePath);
+                AssetDatabase.SaveAssets();
 
-            RunKitChecks();
-            Debug.Log($"[IronfallAltspaceSceneBuilder] Built & baked v22 Gold Master Shatterdome War Arena at {ScenePath}");
+                RunKitChecks();
+                Debug.Log($"[IronfallAltspaceSceneBuilder] Built & baked v22 Gold Master Shatterdome War Arena at {ScenePath}");
+            }
         }
 
         [MenuItem("Ironfall Altspace/Build and Save Scene")]
         public static void BuildAndSave()
         {
-            BuildWorldScene();
+            BuildWorldSceneCore(bakeLighting: false);
             AltspaceCreatorSdkBinder.BindActiveScene(exitOnBatchMode: false, saveScene: false);
             AltspaceQuestOptimizer.Run(saveAndExit: false);
             var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -451,8 +456,20 @@ namespace IronfallAltspace.Editor
             {
                 EditorSceneManager.MarkSceneDirty(active);
                 EditorSceneManager.SaveScene(active, ScenePath);
+                EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
                 AssetDatabase.SaveAssets();
             }
+            BakeArenaLighting();
+            StaticOcclusionCulling.Compute();
+            active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (active.IsValid())
+            {
+                EditorSceneManager.MarkSceneDirty(active);
+                EditorSceneManager.SaveScene(active, ScenePath);
+                AssetDatabase.SaveAssets();
+            }
+            RunKitChecks();
+            Debug.Log($"[IronfallAltspaceSceneBuilder] Built, optimized & baked v22 Gold Master Shatterdome War Arena at {ScenePath}");
             if (Application.isBatchMode)
             {
                 EditorApplication.Exit(0);

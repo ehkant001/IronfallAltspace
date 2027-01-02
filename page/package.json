@@ -17,6 +17,7 @@
     "typescript": "^5.8.2"
   },
   "altspacevr-kit": {
-    "worldName": "Ironfall Arena"
+    "worldName": "Ironfall Arena",
+    "staleBakeGuard": false
   }
 }
