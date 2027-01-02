@@ -988,8 +988,68 @@ namespace IronfallAltspace.Editor
                     inst.transform.position += new Vector3(0f, worldDelta, 0f);
             }
 
+            TryWireMechLodGroup(inst, fbxFileName);
+
             Debug.Log($"[MechKitbashBuilder] Instantiated Giant Jaeger '{fbxFileName}' (scale={scaleFactor:0.00}x, {totalTris} tris) on '{parent.name}'");
             return inst;
+        }
+
+        private static void TryWireMechLodGroup(GameObject inst, string fbxFileName)
+        {
+            if (inst == null || inst.GetComponent<LODGroup>() != null) return;
+            var lod0Rends = inst.GetComponentsInChildren<Renderer>(true);
+            if (lod0Rends.Length == 0) return;
+
+            string baseNoExt = Path.GetFileNameWithoutExtension(fbxFileName);
+            string lod1Path = $"{MechModelsFolder}/{baseNoExt}_LOD1.fbx";
+            string lod2Path = $"{MechModelsFolder}/{baseNoExt}_LOD2.fbx";
+            var lod1Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(lod1Path);
+            var lod2Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(lod2Path);
+            if (lod1Prefab == null && lod2Prefab == null) return;
+
+            Material[] brandMats = lod0Rends[0].sharedMaterials;
+            var lods = new System.Collections.Generic.List<LOD> { new LOD(0.45f, lod0Rends) };
+
+            if (lod1Prefab != null)
+            {
+                var lod1Go = AttachMechLodChild(inst.transform, lod1Prefab, inst.name + "_LOD1", brandMats);
+                if (lod1Go != null) lods.Add(new LOD(0.18f, lod1Go.GetComponentsInChildren<Renderer>(true)));
+            }
+            if (lod2Prefab != null)
+            {
+                var lod2Go = AttachMechLodChild(inst.transform, lod2Prefab, inst.name + "_LOD2", brandMats);
+                if (lod2Go != null) lods.Add(new LOD(0.03f, lod2Go.GetComponentsInChildren<Renderer>(true)));
+            }
+
+            if (lods.Count > 1)
+            {
+                var group = inst.AddComponent<LODGroup>();
+                group.SetLODs(lods.ToArray());
+                group.RecalculateBounds();
+                EditorUtility.SetDirty(inst);
+            }
+        }
+
+        private static GameObject AttachMechLodChild(Transform parent, GameObject prefab, string name, Material[] brandMats)
+        {
+            var child = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            if (child == null) child = Object.Instantiate(prefab, parent);
+            if (child == null) return null;
+
+            child.name = name;
+            child.transform.localPosition = Vector3.zero;
+            child.transform.localRotation = Quaternion.identity;
+            child.transform.localScale = Vector3.one;
+
+            foreach (var cam in child.GetComponentsInChildren<Camera>(true)) Object.DestroyImmediate(cam);
+            foreach (var al in child.GetComponentsInChildren<AudioListener>(true)) Object.DestroyImmediate(al);
+            foreach (var l in child.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
+            foreach (var tr in child.GetComponentsInChildren<Transform>(true)) tr.gameObject.isStatic = false;
+            foreach (var mr in child.GetComponentsInChildren<Renderer>(true))
+            {
+                mr.sharedMaterials = brandMats;
+            }
+            return child;
         }
 
         private static Material MapSlotMaterial(string slotName, MechBrandPalette p)

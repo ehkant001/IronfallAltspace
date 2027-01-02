@@ -45,6 +45,9 @@ namespace IronfallAltspace.Editor
             EnsureFolder("Assets/Materials");
             EnsureFolder("Assets/Graphs");
 
+            // Ensure static Shatterdome/structural FBXs stay readable for stage-time AltspaceStaticMeshCombiner
+            EnsureStaticStructuralFbxsReadable();
+
             // 1. Generate 1024x1024 Arena & Brand PBR materials, meshes, audio, and VS graphs
             IronfallArenaMaterials.GenerateAllArenaMaterials();
             IronfallBrandMaterials.GenerateAllBrandMaterials();
@@ -221,10 +224,10 @@ namespace IronfallAltspace.Editor
                 rideLib, triArmPalette, triArmGraph, sawbladeClip, "APX-06", sawbladeClip, dashClip, stompClip, coreClip);
             BuildOverheadSign(mechBay.transform, "Sign_Bay06", new Vector3(34f, 28.5f, 54f), faceSouth, "BAY 06: TYPHOON-X [22m]", 19.5f, matHull, matAmberGlow, 3.0f, 9.0f);
 
-            // Dedicated Studio Lighting for North Specialist Hangar Bays 04–06!
-            AddStudioPointLight(mechBay.transform, "SpecialistFill_04", new Vector3(-34f, 18f, 32f), Hex("#E2F5FF"), 190f, 55f);
-            AddStudioPointLight(mechBay.transform, "SpecialistFill_05", new Vector3(0f, 20f, 32f), Hex("#E6FFF6"), 210f, 58f);
-            AddStudioPointLight(mechBay.transform, "SpecialistFill_06", new Vector3(34f, 19f, 32f), Hex("#FFE7C8"), 205f, 56f);
+            // Dedicated Studio Lighting for North Specialist Hangar Bays 04–06 (Bay 05 primary realtime; Bays 04/06 baked to stay <= 4 non-baked lights!)
+            AddStudioPointLight(mechBay.transform, "SpecialistFill_04", new Vector3(-34f, 18f, 32f), Hex("#E2F5FF"), 190f, 55f, LightmapBakeType.Baked);
+            AddStudioPointLight(mechBay.transform, "SpecialistFill_05", new Vector3(0f, 20f, 32f), Hex("#E6FFF6"), 210f, 58f, LightmapBakeType.Realtime);
+            AddStudioPointLight(mechBay.transform, "SpecialistFill_06", new Vector3(34f, 19f, 32f), Hex("#FFE7C8"), 205f, 56f, LightmapBakeType.Baked);
 
             // Monumental 32m Shatterdome Hangar Gantry & Studio Lighting
             BuildWestHangarStudioLights(mechBay.transform, matSteel, matCyanGlow, matAmberGlow);
@@ -702,13 +705,14 @@ namespace IronfallAltspace.Editor
             MakeBox(lightsRoot.transform, "BayStrip_03", new Vector3(-48f, 30.8f, 38f), new Vector3(0.85f, 0.30f, 16f), warmGlow, false);
 
             // High-output studio key & rim lights illuminating the towering 20m–26m Jaegers!
-            AddStudioPointLight(lightsRoot.transform, "JaegerFill_01", new Vector3(-44f, 17f, -38f), Hex("#E8F4FF"), 180f, 56f);
-            AddStudioPointLight(lightsRoot.transform, "JaegerFill_02", new Vector3(-44f, 19f, 0f), Hex("#FFF3E0"), 210f, 60f);
-            AddStudioPointLight(lightsRoot.transform, "JaegerFill_03", new Vector3(-44f, 21f, 38f), Hex("#FFE6C2"), 220f, 62f);
-            AddStudioPointLight(lightsRoot.transform, "JaegerRim_W", new Vector3(-86f, 22f, 0f), Hex("#9CD4FF"), 160f, 75f);
+            // Keep top 3 accent lights realtime (JaegerFill_03=220, JaegerFill_02=210, SpecialistFill_05=210) + FrontierSunKey (Mixed) = 4 non-baked total.
+            AddStudioPointLight(lightsRoot.transform, "JaegerFill_01", new Vector3(-44f, 17f, -38f), Hex("#E8F4FF"), 180f, 56f, LightmapBakeType.Baked);
+            AddStudioPointLight(lightsRoot.transform, "JaegerFill_02", new Vector3(-44f, 19f, 0f), Hex("#FFF3E0"), 210f, 60f, LightmapBakeType.Realtime);
+            AddStudioPointLight(lightsRoot.transform, "JaegerFill_03", new Vector3(-44f, 21f, 38f), Hex("#FFE6C2"), 220f, 62f, LightmapBakeType.Realtime);
+            AddStudioPointLight(lightsRoot.transform, "JaegerRim_W", new Vector3(-86f, 22f, 0f), Hex("#9CD4FF"), 160f, 75f, LightmapBakeType.Baked);
         }
 
-        private static void AddStudioPointLight(Transform parent, string name, Vector3 pos, Color color, float intensity, float range)
+        private static void AddStudioPointLight(Transform parent, string name, Vector3 pos, Color color, float intensity, float range, LightmapBakeType bakeType = LightmapBakeType.Baked)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -719,7 +723,32 @@ namespace IronfallAltspace.Editor
             l.intensity = intensity;
             l.range = range;
             l.shadows = LightShadows.None;
-            l.lightmapBakeType = LightmapBakeType.Realtime;
+            l.lightmapBakeType = bakeType;
+        }
+
+        private static void EnsureStaticStructuralFbxsReadable()
+        {
+            string[] roots = { "Assets/Models/RangeProps", "Assets/ThirdParty/FrontierEquipment" };
+            int updated = 0;
+            foreach (string folder in roots)
+            {
+                if (!AssetDatabase.IsValidFolder(folder)) continue;
+                string[] guids = AssetDatabase.FindAssets("t:Model", new[] { folder });
+                foreach (string guid in guids)
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (!StaticStructuralFbxImportPostprocessor.IsStaticStructuralModel(path)) continue;
+                    var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+                    if (importer == null || importer.isReadable) continue;
+                    importer.isReadable = true;
+                    importer.SaveAndReimport();
+                    updated++;
+                }
+            }
+            if (updated > 0)
+            {
+                Debug.Log($"[IronfallAltspaceSceneBuilder] Enabled isReadable on {updated} static structural FBX importer(s).");
+            }
         }
 
         private static void BuildArmoredBunkerTower(Transform parent, string name, Vector3 pos, Material hazardMat, Material steelMat, Material gratingMat, Material glowMat)
