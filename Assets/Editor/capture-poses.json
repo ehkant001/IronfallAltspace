@@ -1,0 +1,68 @@
+{
+  "world": "Ironfall Arena",
+  "worldId": "8627",
+  "scenePath": "Assets/Scenes/IronfallAltspace.unity",
+  "convention": "eye = world metres [x,y,z]; yawDeg 0 = +Z (north), +90 = +X (east), -90 = -X (west); pitchDeg positive looks DOWN; fovDeg is vertical.",
+  "poses": [
+    {
+      "name": "hero_card_16x9",
+      "width": 1920,
+      "height": 1080,
+      "eye": [0.0, 1.7, -84.0],
+      "yawDeg": -41.0,
+      "pitchDeg": 3.0,
+      "fovDeg": 62,
+      "notes": "Clear-spawn panorama: 3 illuminated Mech Boarding Bays (Striker / Vanguard / Colossus) across the war floor. Output: Assets/WebRoot/world-card-16x9.png"
+    },
+    {
+      "name": "hero_header",
+      "width": 1600,
+      "height": 400,
+      "eye": [-6.0, 3.0, -80.0],
+      "yawDeg": -42.0,
+      "pitchDeg": 5.0,
+      "fovDeg": 40,
+      "notes": "Wide 4:1 header crop of the three bay mechs."
+    },
+    {
+      "name": "spawn_clear",
+      "width": 1280,
+      "height": 720,
+      "eye": [0.0, 1.65, -84.0],
+      "yawDeg": 0.0,
+      "pitchDeg": 0.0,
+      "fovDeg": 70,
+      "notes": "Proof shot: nothing inside x=[-2,2], z=[-86,-20] (no holo-map, vertical beam or pole); HoloMap at x=-10.5, scoreboard at x>=10."
+    },
+    {
+      "name": "bay_console",
+      "width": 1280,
+      "height": 720,
+      "eye": [-41.91, 1.55, -42.0],
+      "yawDeg": -90.0,
+      "pitchDeg": 24.8,
+      "fovDeg": 62,
+      "notes": "1.2 m from the Striker bay console, perpendicular to the tilted plates: crisp 1. BOARD MECH / 2. TEST WEAPONS / 3. LAUNCH 3-WAVE KAIJU BREACH (LAUNCH WAVE) plates."
+    },
+    {
+      "name": "bay_console_wide",
+      "width": 1280,
+      "height": 720,
+      "eye": [-40.0, 1.7, -42.0],
+      "yawDeg": -90.0,
+      "pitchDeg": 14.0,
+      "fovDeg": 62,
+      "notes": "2.5 m wider framing of the Striker console with the BAY 01 STRIKER header plate above."
+    },
+    {
+      "name": "holomap_side",
+      "width": 1280,
+      "height": 720,
+      "eye": [-5.0, 1.7, -72.0],
+      "yawDeg": -110.0,
+      "pitchDeg": 8.0,
+      "fovDeg": 60,
+      "notes": "Side view of the tactical HoloMap table (x=-10.5, z=-74) angled toward spawn."
+    }
+  ]
+}

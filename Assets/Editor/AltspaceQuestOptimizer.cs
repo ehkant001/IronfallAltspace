@@ -670,16 +670,100 @@ public static class AltspaceQuestOptimizer
         return string.IsNullOrEmpty(cleaned) ? "Material" : cleaned;
     }
 
+    // ---------------------------------------------------------------------------------------------------------
+    // STRICT LOD WIRING (shared with MechKitbashBuilder): LOD0 = LOD0-only renderers, ZERO overlap with _LOD1/_LOD2,
+    // embedded "*_LOD1/_LOD2" FBX nodes are routed to their own tier, and stale ungrouped LOD clones are removed.
+    // ---------------------------------------------------------------------------------------------------------
+    public const float Lod0ScreenHeight = 0.45f;
+    public const float Lod1ScreenHeight = 0.18f;
+    public const float Lod2ScreenHeight = 0.03f;
+
+    /// <summary>Returns 1 or 2 when the transform (or an ancestor below <paramref name="root"/>) is named *_LOD1 / *_LOD2, else 0.</summary>
+    public static int DetectLodTierFromName(Transform t, Transform root)
+    {
+        for (Transform cur = t; cur != null; cur = cur.parent)
+        {
+            string n = cur.name;
+            if (n.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase) || string.Equals(n, "LOD1", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (n.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase) || string.Equals(n, "LOD2", StringComparison.OrdinalIgnoreCase)) return 2;
+            if (cur == root) break;
+        }
+        return 0;
+    }
+
+    /// <summary>Destroys previously attached ungrouped "&lt;root&gt;_LOD1" / "&lt;root&gt;_LOD2" clone children (idempotent rebuilds).</summary>
+    public static int RemoveStaleLodClones(GameObject root)
+    {
+        int removed = 0;
+        for (int i = root.transform.childCount - 1; i >= 0; i--)
+        {
+            Transform c = root.transform.GetChild(i);
+            if (c.name == root.name + "_LOD1" || c.name == root.name + "_LOD2")
+            {
+                UnityEngine.Object.DestroyImmediate(c.gameObject);
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    /// <summary>
+    /// Builds a LODGroup on <paramref name="root"/> from the renderers present BEFORE the extra LOD clones are attached
+    /// (<paramref name="lod0Source"/>), plus the clones' renderers. Each renderer lands in exactly one tier.
+    /// </summary>
+    public static bool ApplyStrictLodGroup(GameObject root, Renderer[] lod0Source, Renderer[] lod1Clone, Renderer[] lod2Clone)
+    {
+        if (root == null || root.GetComponent<LODGroup>() != null) return false;
+        var claimed = new HashSet<Renderer>();
+        var tiers = new List<Renderer>[] { new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };
+
+        // Clone tiers claim first so an embedded/duplicated renderer can never also sit in LOD0.
+        if (lod2Clone != null) foreach (Renderer r in lod2Clone) if (r != null && claimed.Add(r)) tiers[2].Add(r);
+        if (lod1Clone != null) foreach (Renderer r in lod1Clone) if (r != null && claimed.Add(r)) tiers[1].Add(r);
+        if (lod0Source != null)
+        {
+            foreach (Renderer r in lod0Source)
+            {
+                if (r == null || claimed.Contains(r)) continue;
+                int tier = DetectLodTierFromName(r.transform, root.transform);
+                claimed.Add(r);
+                tiers[tier].Add(r);
+            }
+        }
+        if (tiers[0].Count == 0) return false;
+
+        var lods = new List<LOD>();
+        float[] heights = { Lod0ScreenHeight, Lod1ScreenHeight, Lod2ScreenHeight };
+        for (int i = 0; i < 3; i++)
+        {
+            if (tiers[i].Count == 0) continue;
+            if (i > 0) foreach (Renderer r in tiers[i]) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lods.Add(new LOD(heights[i], tiers[i].ToArray()));
+        }
+        if (lods.Count < 2) return false;
+
+        LODGroup group = root.AddComponent<LODGroup>();
+        group.fadeMode = LODFadeMode.None;
+        group.SetLODs(lods.ToArray());
+        group.RecalculateBounds();
+        EditorUtility.SetDirty(root);
+        return true;
+    }
+
     private static int WireSiblingLodGroups(OptimizationReport report)
     {
         int wired = 0;
         var seen = new HashSet<GameObject>();
         foreach (Transform t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
         {
-            if (t == null || t.GetComponent<LODGroup>() != null) continue;
+            if (t == null) continue;
             GameObject root = PrefabUtility.GetNearestPrefabInstanceRoot(t.gameObject);
-            if (root == null || seen.Contains(root) || root.GetComponent<LODGroup>() != null) continue;
+            if (root == null || seen.Contains(root)) continue;
             seen.Add(root);
+            if (root.GetComponent<LODGroup>() != null) continue;
+            // Skip roots that are LOD clones themselves or live inside another LODGroup already (no nested/duplicate groups)
+            if (root.name.EndsWith("_LOD1", StringComparison.OrdinalIgnoreCase) || root.name.EndsWith("_LOD2", StringComparison.OrdinalIgnoreCase)) continue;
+            if (root.GetComponentInParent<LODGroup>(true) != null) continue;
 
             string assetPath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(root);
             if (string.IsNullOrEmpty(assetPath) || !assetPath.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
@@ -690,10 +774,11 @@ public static class AltspaceQuestOptimizer
             string lod2Path = baseNoExt + "_LOD2.fbx";
             if (!File.Exists(lod1Path) && !File.Exists(lod2Path)) continue;
 
-            var lod0Rends = root.GetComponentsInChildren<Renderer>(true);
+            RemoveStaleLodClones(root);
+            Renderer[] lod0Rends = root.GetComponentsInChildren<Renderer>(true);
             if (lod0Rends.Length == 0) continue;
 
-            var lodList = new List<LOD> { new LOD(0.45f, lod0Rends) };
+            Renderer[] lod1Rends = null, lod2Rends = null;
             GameObject lod1Prefab = File.Exists(lod1Path) ? AssetDatabase.LoadAssetAtPath<GameObject>(lod1Path) : null;
             if (lod1Prefab != null)
             {
@@ -702,7 +787,7 @@ public static class AltspaceQuestOptimizer
                 inst.transform.localPosition = Vector3.zero;
                 inst.transform.localRotation = Quaternion.identity;
                 inst.transform.localScale = Vector3.one;
-                lodList.Add(new LOD(0.18f, inst.GetComponentsInChildren<Renderer>(true)));
+                lod1Rends = inst.GetComponentsInChildren<Renderer>(true);
             }
             GameObject lod2Prefab = File.Exists(lod2Path) ? AssetDatabase.LoadAssetAtPath<GameObject>(lod2Path) : null;
             if (lod2Prefab != null)
@@ -712,14 +797,11 @@ public static class AltspaceQuestOptimizer
                 inst.transform.localPosition = Vector3.zero;
                 inst.transform.localRotation = Quaternion.identity;
                 inst.transform.localScale = Vector3.one;
-                lodList.Add(new LOD(0.03f, inst.GetComponentsInChildren<Renderer>(true)));
+                lod2Rends = inst.GetComponentsInChildren<Renderer>(true);
             }
 
-            LODGroup group = root.AddComponent<LODGroup>();
-            group.SetLODs(lodList.ToArray());
-            group.RecalculateBounds();
-            EditorUtility.SetDirty(root);
-            wired++;
+            if (ApplyStrictLodGroup(root, lod0Rends, lod1Rends, lod2Rends)) wired++;
+            else RemoveStaleLodClones(root);
         }
         return wired;
     }

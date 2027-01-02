@@ -1143,6 +1143,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     hallOfLegendsWall: "HallOfLegends_Wall",
     brandShowroomBooth: "BrandShowroom_Booth",
     holoMapTable: "HoloMap_Table",
+    // 3 physical Mech Boarding Bay control consoles (1. BOARD MECH / 2. TEST WEAPONS / 3. LAUNCH 3-WAVE KAIJU BREACH)
+    bayControls: {
+      striker: { board: "Bay_Striker_BoardMech", weapons: "Bay_Striker_TestWeapons", launch: "Bay_Striker_LaunchKaiju" },
+      vanguard: { board: "Bay_Vanguard_BoardMech", weapons: "Bay_Vanguard_TestWeapons", launch: "Bay_Vanguard_LaunchKaiju" },
+      colossus: { board: "Bay_Colossus_BoardMech", weapons: "Bay_Colossus_TestWeapons", launch: "Bay_Colossus_LaunchKaiju" }
+    },
     holoMapMarkerBoss: "HoloMap_Marker_Boss",
     coPilotSeats: {
       light: "CoPilotSeat_Light",
@@ -5476,6 +5482,26 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   }
   __name(formatTimer, "formatTimer");
+  var KAIJU_LOOP_WAVES = [
+    { index: 1, name: "Coastal Breach Drones" },
+    { index: 2, name: "Reactor Surge" },
+    { index: 3, name: "Category-IV Kaiju Boss" }
+  ];
+  function buildKaijuLoopLines(match2) {
+    const cur = resolveKaijuBreachPhase(match2).index;
+    const live = match2.phase === "playing" && (match2.mode === "breach_defense" || match2.breach?.bossActive === true);
+    const waves = KAIJU_LOOP_WAVES.map((w) => {
+      let tag;
+      if (!live) tag = w.index === 1 ? "READY" : "QUEUED";
+      else if (w.index < cur) tag = "CLEARED";
+      else if (w.index === cur) tag = "ACTIVE";
+      else tag = "NEXT";
+      return `WAVE ${w.index}: ${w.name.toUpperCase()}  [${tag}]`;
+    });
+    const status = live ? `LIVE — WAVE ${cur}/3  |  BOSS HP: ${match2.breach?.bossHp ?? 0}/${match2.breach?.bossMaxHp ?? 8e3}` : "PRESS 3. LAUNCH 3-WAVE KAIJU BREACH TO BEGIN";
+    return { header: "3-WAVE KAIJU BREACH", waves, status };
+  }
+  __name(buildKaijuLoopLines, "buildKaijuLoopLines");
   function buildCommandValues(match2, player, nowMs = Date.now(), playerPos) {
     const team = player?.team ?? "militia";
     const titan = player?.titanClass ?? "vanguard";
@@ -5492,12 +5518,18 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
     const comfort = match2.comfort ?? { vignetteEnabled: true, turnMode: "snap", audioMix: "full" };
     const comfortLabel = `VR COMFORT: ${comfort.turnMode.toUpperCase()} | VIG:${comfort.vignetteEnabled ? "ON" : "OFF"} | MIX:${comfort.audioMix.toUpperCase()}`;
     const kaijuPhase = resolveKaijuBreachPhase(match2);
+    const kaijuLoop = buildKaijuLoopLines(match2);
     const beltSlot = TACTICAL_BELT_SLOTS.find((s) => s.id === (match2.activeBeltTool ?? "plasma_caster")) ?? TACTICAL_BELT_SLOTS[0];
     const activeNodes = Object.values(match2.reactorPickups ?? {}).filter((n) => n.active).length;
     return {
       lines: {
         title: "IRONFALL // MECH PROVING GROUNDS",
         sanctuaryBanner: sanctuary.protected ? SETUP_SANCTUARY_BANNER : null,
+        kaijuHeader: kaijuLoop.header,
+        kaijuWave1: kaijuLoop.waves[0],
+        kaijuWave2: kaijuLoop.waves[1],
+        kaijuWave3: kaijuLoop.waves[2],
+        kaijuStatus: kaijuLoop.status,
         modeHeader: `GAME MODE: ${MODE_CONFIG[match2.mode].label}`,
         teamHeader: `FACTION: ${TEAM_LABELS[team]}`,
         titanHeader: `CHASSIS: ${mech.callsign} [${mech.weightClass}] — ${mech.primaryWeapon}`,
@@ -5526,12 +5558,13 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         cycleComfort: comfortLabel,
         cycleWeather: `WEATHER: ${WEATHER_LABELS[match2.weather ?? "golden_dusk"]}`,
         cycleGadget: `PILOT GADGET: ${(match2.activeGadget ?? "a_wall").toUpperCase()}`,
-        cycleKaijuPhase: `KAIJU PHASE ${kaijuPhase.index}/3: ${kaijuPhase.label}`,
+        cycleKaijuPhase: `SKIP TO WAVE ${kaijuPhase.index === 3 ? 1 : kaijuPhase.index + 1}/3 (NOW: ${kaijuPhase.label})`,
         cycleBelt: `TACTICAL BELT: ${beltSlot.label.toUpperCase()} [${beltSlot.keyHint}]`,
         toggleMute: `SFX AUDIO: ${match2.audioMuted ? "MUTED" : "ON"}`,
         resetTargets: "RESET RANGE TARGETS",
         skyDrop: skyDropLabel,
         startMatch: match2.phase === "playing" ? "RESTART MATCH" : match2.roundPhase === "postmatch" ? "REMATCH" : "START ROUND",
+        launchKaiju: match2.phase === "playing" && match2.mode === "breach_defense" ? "3. RESTART 3-WAVE KAIJU BREACH" : "3. LAUNCH 3-WAVE KAIJU BREACH",
         titanAction: titanButtonLabel
       }
     };
@@ -5655,7 +5688,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
   __name(buildHallOfLegendsValues, "buildHallOfLegendsValues");
   async function createArenaBoards(scene, handlers) {
     const [commandOpened, scoreOpened, spectatorOpened, jumbotronOpened, hallOpened] = await Promise.all([
-      openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1180]),
+      openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1380]),
       openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Proving Grounds Telemetry", [1200, 1020]),
       openPanel(scene, SCENE_IDS.spectatorBoardLive, "Shatterdome Spectator Live Feed", [1200, 1020]),
       openPanel(scene, SCENE_IDS.stadiumJumbotron, "Shatterdome 30m Stadium Jumbotron", [1600, 900]),
@@ -5666,6 +5699,12 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
       const commandLayout = [
         { kind: "line", key: "title", variant: "title" },
         { kind: "line", key: "sanctuaryBanner", variant: "label", gapAbove: 4 },
+        { kind: "line", key: "kaijuHeader", variant: "heading", gapAbove: 8 },
+        { kind: "line", key: "kaijuWave1", variant: "body-large", gapAbove: 4 },
+        { kind: "line", key: "kaijuWave2", variant: "body-large", gapAbove: 2 },
+        { kind: "line", key: "kaijuWave3", variant: "body-large", gapAbove: 2 },
+        { kind: "line", key: "kaijuStatus", variant: "label", gapAbove: 4 },
+        { kind: "button", key: "launchKaiju", size: "lg", press: /* @__PURE__ */ __name(() => handlers.onLaunchKaijuBreach?.(), "press") },
         { kind: "line", key: "modeHeader", variant: "heading", gapAbove: 10, badge: true },
         {
           kind: "choices",
@@ -6261,6 +6300,9 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         deployPilotGadget(match, meUid, next);
         void persistMatch();
       }, "onCycleGadget"),
+      onLaunchKaijuBreach: /* @__PURE__ */ __name(() => {
+        void api.startKaijuPhase(1);
+      }, "onLaunchKaijuBreach"),
       onCycleKaijuPhase: /* @__PURE__ */ __name(() => {
         const cur = resolveKaijuBreachPhase(match).index;
         const next = cur === 3 ? 1 : cur + 1;
@@ -6300,6 +6342,7 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         if (changed) void persistMatch();
       }, "onTitanAction")
     });
+    boards?.update(match, match.players[meUid], Date.now(), getCurrentPlayerPos());
     store.watch(STATE_PATH, (value) => {
       const next = hydrateMatch(value);
       if (next) {
@@ -7118,6 +7161,24 @@ ${lines.map((line) => `  ${line}`).join("\n")}`, "deviceClockTiming")
         const holoMap = await scene.Find(SCENE_IDS.holoMapTable);
         if (holoMap) {
           holoMap.On("click", () => void api.clickHoloMap());
+        }
+        const bayDefs = [
+          { ids: SCENE_IDS.bayControls.striker, titan: "striker", weight: "light" },
+          { ids: SCENE_IDS.bayControls.vanguard, titan: "vanguard", weight: "medium" },
+          { ids: SCENE_IDS.bayControls.colossus, titan: "heavy", weight: "heavy" }
+        ];
+        for (const bay of bayDefs) {
+          const boardBtn = await scene.Find(bay.ids.board);
+          boardBtn?.On("click", () => {
+            const p = ensurePlayer(match, meUid, meName);
+            p.titanClass = bay.titan;
+            if (!p.inTitan) callTitanfall(p);
+            void persistMatch();
+          });
+          const weaponsBtn = await scene.Find(bay.ids.weapons);
+          weaponsBtn?.On("click", () => void api.onConsoleAction(bay.weight, "fire"));
+          const launchBtn = await scene.Find(bay.ids.launch);
+          launchBtn?.On("click", () => void api.startKaijuPhase(1));
         }
         const gadgetStation = await scene.Find(SCENE_IDS.pilotGadgetStation);
         if (gadgetStation) {

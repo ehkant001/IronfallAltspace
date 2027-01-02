@@ -141,6 +141,7 @@ export interface CommandHandlers {
   onStartMatch(): void;
   onTitanAction(): void;
   onCycleKaijuPhase?(): void;
+  onLaunchKaijuBreach?(): void;
   onToggleMute?(): void;
   onActivateBelt?(): void;
 }
@@ -164,6 +165,34 @@ function formatTimer(totalSec: number): string {
   const mins = Math.floor(clamped / 60);
   const secs = clamped % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+/** 3-Wave Kaiju Breach loop shown right up front on the command console. */
+export const KAIJU_LOOP_WAVES: readonly { index: 1 | 2 | 3; name: string }[] = [
+  { index: 1, name: "Coastal Breach Drones" },
+  { index: 2, name: "Reactor Surge" },
+  { index: 3, name: "Category-IV Kaiju Boss" },
+];
+
+export function buildKaijuLoopLines(match: MatchState): {
+  header: string;
+  waves: [string, string, string];
+  status: string;
+} {
+  const cur = resolveKaijuBreachPhase(match).index;
+  const live = match.phase === "playing" && (match.mode === "breach_defense" || match.breach?.bossActive === true);
+  const waves = KAIJU_LOOP_WAVES.map((w) => {
+    let tag: string;
+    if (!live) tag = w.index === 1 ? "READY" : "QUEUED";
+    else if (w.index < cur) tag = "CLEARED";
+    else if (w.index === cur) tag = "ACTIVE";
+    else tag = "NEXT";
+    return `WAVE ${w.index}: ${w.name.toUpperCase()}  [${tag}]`;
+  }) as [string, string, string];
+  const status = live
+    ? `LIVE — WAVE ${cur}/3  |  BOSS HP: ${match.breach?.bossHp ?? 0}/${match.breach?.bossMaxHp ?? 8000}`
+    : "PRESS 3. LAUNCH 3-WAVE KAIJU BREACH TO BEGIN";
+  return { header: "3-WAVE KAIJU BREACH", waves, status };
 }
 
 export function buildCommandValues(
@@ -205,6 +234,7 @@ export function buildCommandValues(
   const comfort = match.comfort ?? { vignetteEnabled: true, turnMode: "snap", audioMix: "full" };
   const comfortLabel = `VR COMFORT: ${comfort.turnMode.toUpperCase()} | VIG:${comfort.vignetteEnabled ? "ON" : "OFF"} | MIX:${comfort.audioMix.toUpperCase()}`;
   const kaijuPhase = resolveKaijuBreachPhase(match);
+  const kaijuLoop = buildKaijuLoopLines(match);
   const beltSlot = TACTICAL_BELT_SLOTS.find((s) => s.id === (match.activeBeltTool ?? "plasma_caster")) ?? TACTICAL_BELT_SLOTS[0];
   const activeNodes = Object.values(match.reactorPickups ?? {}).filter((n) => n.active).length;
 
@@ -212,6 +242,11 @@ export function buildCommandValues(
     lines: {
       title: "IRONFALL // MECH PROVING GROUNDS",
       sanctuaryBanner: sanctuary.protected ? SETUP_SANCTUARY_BANNER : null,
+      kaijuHeader: kaijuLoop.header,
+      kaijuWave1: kaijuLoop.waves[0],
+      kaijuWave2: kaijuLoop.waves[1],
+      kaijuWave3: kaijuLoop.waves[2],
+      kaijuStatus: kaijuLoop.status,
       modeHeader: `GAME MODE: ${MODE_CONFIG[match.mode].label}`,
       teamHeader: `FACTION: ${TEAM_LABELS[team]}`,
       titanHeader: `CHASSIS: ${mech.callsign} [${mech.weightClass}] — ${mech.primaryWeapon}`,
@@ -251,12 +286,13 @@ export function buildCommandValues(
       cycleComfort: comfortLabel,
       cycleWeather: `WEATHER: ${WEATHER_LABELS[match.weather ?? "golden_dusk"]}`,
       cycleGadget: `PILOT GADGET: ${(match.activeGadget ?? "a_wall").toUpperCase()}`,
-      cycleKaijuPhase: `KAIJU PHASE ${kaijuPhase.index}/3: ${kaijuPhase.label}`,
+      cycleKaijuPhase: `SKIP TO WAVE ${kaijuPhase.index === 3 ? 1 : kaijuPhase.index + 1}/3 (NOW: ${kaijuPhase.label})`,
       cycleBelt: `TACTICAL BELT: ${beltSlot.label.toUpperCase()} [${beltSlot.keyHint}]`,
       toggleMute: `SFX AUDIO: ${match.audioMuted ? "MUTED" : "ON"}`,
       resetTargets: "RESET RANGE TARGETS",
       skyDrop: skyDropLabel,
       startMatch: match.phase === "playing" ? "RESTART MATCH" : match.roundPhase === "postmatch" ? "REMATCH" : "START ROUND",
+      launchKaiju: match.phase === "playing" && match.mode === "breach_defense" ? "3. RESTART 3-WAVE KAIJU BREACH" : "3. LAUNCH 3-WAVE KAIJU BREACH",
       titanAction: titanButtonLabel,
     },
   };
@@ -453,7 +489,7 @@ export async function createArenaBoards(
   handlers: CommandHandlers,
 ): Promise<ArenaBoards> {
   const [commandOpened, scoreOpened, spectatorOpened, jumbotronOpened, hallOpened] = await Promise.all([
-    openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1180]),
+    openPanel(scene, SCENE_IDS.commandBoard, "Ironfall Command Console", [1200, 1380]),
     openPanel(scene, SCENE_IDS.scoreBoard, "Ironfall Proving Grounds Telemetry", [1200, 1020]),
     openPanel(scene, SCENE_IDS.spectatorBoardLive, "Shatterdome Spectator Live Feed", [1200, 1020]),
     openPanel(scene, SCENE_IDS.stadiumJumbotron, "Shatterdome 30m Stadium Jumbotron", [1600, 900]),
@@ -465,6 +501,12 @@ export async function createArenaBoards(
     const commandLayout: readonly BoardPart[] = [
       { kind: "line", key: "title", variant: "title" },
       { kind: "line", key: "sanctuaryBanner", variant: "label", gapAbove: 4 },
+      { kind: "line", key: "kaijuHeader", variant: "heading", gapAbove: 8 },
+      { kind: "line", key: "kaijuWave1", variant: "body-large", gapAbove: 4 },
+      { kind: "line", key: "kaijuWave2", variant: "body-large", gapAbove: 2 },
+      { kind: "line", key: "kaijuWave3", variant: "body-large", gapAbove: 2 },
+      { kind: "line", key: "kaijuStatus", variant: "label", gapAbove: 4 },
+      { kind: "button", key: "launchKaiju", size: "lg", press: () => handlers.onLaunchKaijuBreach?.() },
       { kind: "line", key: "modeHeader", variant: "heading", gapAbove: 10, badge: true },
       {
         kind: "choices",

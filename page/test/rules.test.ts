@@ -1385,7 +1385,8 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(target.scenePath, "Assets/Scenes/IronfallAltspace.unity");
     assert.equal(target.worldId, "8627");
     assert.equal(target.slug, "425991");
-    assert.equal(target.worldName, "Ironfall Arena — WIP");
+    assert.equal(target.worldName, "Ironfall Arena");
+    assert.ok(!/WIP/.test(JSON.stringify(target)), "world-target.json must carry no WIP branding");
     assert.equal(target.expectedStatus, 1000);
   });
 
@@ -1515,5 +1516,45 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.match(html, /belt-plasma/);
     assert.match(html, /phase-3/);
     assert.match(html, /btn-mute/);
+  });
+
+  it("keeps the 3-bay controls, clear spawn sightline, strict LOD wiring, Quest budget and clean branding wired", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const read = (rel: string) => fs.readFileSync(path.join(repoRoot, rel), "utf8");
+    const builder = read("Assets/Editor/IronfallAltspaceSceneBuilder.cs");
+    // Holo-map off the x=[-2,2] spawn centerline; drop-beacon moved off-center
+    assert.match(builder, /new Vector3\(-10\.5f, 0f, -74f\)/);
+    assert.doesNotMatch(builder, /BuildJaegerDropBeacon\(tacticsRoot\.transform, new Vector3\(0f,/);
+    // 3 physical bay controls
+    for (const bay of ["Striker", "Vanguard", "Colossus"]) assert.match(builder, new RegExp(`BuildMechBayControls\\(mechBay\\.transform, "${bay}"`));
+    const sceneIds = read("page/src/sceneIds.ts");
+    for (const id of ["Bay_Striker_BoardMech", "Bay_Vanguard_TestWeapons", "Bay_Colossus_LaunchKaiju"]) {
+      assert.ok(sceneIds.includes(id), `sceneIds missing ${id}`);
+      assert.ok(builder.includes(id.replace(/^Bay_[A-Za-z]+_/, "")), "builder names the button");
+    }
+    for (const plate of ["plate_bay_striker", "plate_bay_vanguard", "plate_bay_colossus", "plate_btn_board", "plate_btn_weapons", "plate_btn_launch"]) {
+      assert.ok(fs.existsSync(path.join(repoRoot, `Assets/Ironfall/Textures/plates/${plate}.png`)), `missing ${plate}.png`);
+    }
+    // Quest budget + strict LOD
+    const combiner = read("Assets/Editor/IronfallStaticCombiner.cs");
+    assert.match(combiner, /MaxLod0Tris = 200000/);
+    assert.match(combiner, /MaxProjectedDraws = 350/);
+    assert.match(combiner, /CombineMeshes/);
+    assert.match(builder, /IronfallStaticCombiner\.EnforceBudget\(/);
+    assert.match(read("Assets/Editor/MechKitbashBuilder.cs"), /AltspaceQuestOptimizer\.ApplyStrictLodGroup\(/);
+    assert.match(read("Assets/Editor/AltspaceQuestOptimizer.cs"), /RemoveStaleLodClones\(root\)/);
+    for (const f of fs.readdirSync(path.join(repoRoot, "Assets/Editor")).filter((n) => n.endsWith(".cs"))) {
+      assert.doesNotMatch(read(`Assets/Editor/${f}`), /Shader\.EnableKeyword|ReflectionProbeMode\.Realtime\s*;/, `${f} global keyword / realtime probe`);
+    }
+    // Branding + capture poses
+    const html = read("Assets/WebRoot/index.html");
+    assert.doesNotMatch(html, /[—-]\s*WIP/);
+    assert.match(html, /og:image" content="world-card-16x9\.png"/);
+    const poses = JSON.parse(read("Assets/Editor/capture-poses.json"));
+    const names = poses.poses.map((p: { name: string }) => p.name);
+    for (const n of ["hero_card_16x9", "hero_header", "spawn_clear", "bay_console", "holomap_side"]) assert.ok(names.includes(n), `pose ${n}`);
   });
 });

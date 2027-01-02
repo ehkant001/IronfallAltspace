@@ -696,6 +696,9 @@ async function bootWorld(): Promise<void> {
       deployPilotGadget(match, meUid, next);
       void persistMatch();
     },
+    onLaunchKaijuBreach: () => {
+      void api.startKaijuPhase(1);
+    },
     onCycleKaijuPhase: () => {
       const cur = resolveKaijuBreachPhase(match).index;
       const next = (cur === 3 ? 1 : cur + 1) as 1 | 2 | 3;
@@ -738,6 +741,9 @@ async function bootWorld(): Promise<void> {
       if (changed) void persistMatch();
     },
   });
+
+  // First paint: never leave the command / scoreboard panels blank at boot (3-Wave Kaiju loop visible immediately)
+  boards?.update(match, match.players[meUid], Date.now(), getCurrentPlayerPos());
 
   // Subscribe to live space-state updates for late joiners and multiplayer sync
   store.watch(STATE_PATH, (value) => {
@@ -1695,6 +1701,24 @@ async function bootWorld(): Promise<void> {
       const holoMap = await scene.Find(SCENE_IDS.holoMapTable);
       if (holoMap) {
         holoMap.On("click", () => void api.clickHoloMap());
+      }
+      const bayDefs = [
+        { ids: SCENE_IDS.bayControls.striker, titan: "striker", weight: "light" },
+        { ids: SCENE_IDS.bayControls.vanguard, titan: "vanguard", weight: "medium" },
+        { ids: SCENE_IDS.bayControls.colossus, titan: "heavy", weight: "heavy" },
+      ] as const;
+      for (const bay of bayDefs) {
+        const boardBtn = await scene.Find(bay.ids.board);
+        boardBtn?.On("click", () => {
+          const p = ensurePlayer(match, meUid, meName);
+          p.titanClass = bay.titan;
+          if (!p.inTitan) callTitanfall(p);
+          void persistMatch();
+        });
+        const weaponsBtn = await scene.Find(bay.ids.weapons);
+        weaponsBtn?.On("click", () => void api.onConsoleAction(bay.weight, "fire"));
+        const launchBtn = await scene.Find(bay.ids.launch);
+        launchBtn?.On("click", () => void api.startKaijuPhase(1));
       }
       const gadgetStation = await scene.Find(SCENE_IDS.pilotGadgetStation);
       if (gadgetStation) {
