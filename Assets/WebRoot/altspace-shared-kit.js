@@ -396,7 +396,7 @@
   }
 
   /**
-   * UX Profile 1 — Action / Tactical (DOOM, Ironfall, AEGIS-9, SkyDive, Signal Lost, CyberSOC, Emergency Response).
+   * UX Profile 1 — Action / Tactical (arenas, flight ranges, and drill venues).
    * Guarantees Setup Sanctuary (>= 3s grace), waist-high helm/loadout switcher, wave/objective HUD state,
    * clean reset handler, and throttled hit/pickup cues.
    */
@@ -478,7 +478,7 @@
   }
 
   /**
-   * UX Profile 2 — District / Explorer (Coney 4427, Times Square, DC Mall, Lower Manhattan, Rockefeller).
+   * UX Profile 2 — District / Explorer (parks, plazas, waterfronts, and civic districts).
    * Composes rideable scooter/dock checkout & return state, filterable clickable Wayfinding Map Board
    * (All / Landmarks / Activities), live 3D distance HUD, modular Skin Switcher, and circuit-breaker fetch.
    */
@@ -570,7 +570,7 @@
   }
 
   /**
-   * UX Profile 3 — Ambient / Contemplative (9/11 Memorial dignity-guarded, Gravity Hearth, Planter, Vibe Forge).
+   * UX Profile 3 — Ambient / Contemplative (dignity-guarded plazas, lounges, gardens, and academies).
    * Quiet diegetic plaques/tour progression + lighting/season Skin Switcher + guarded networking.
    * When dignityMode is true, rejects any combat, enemy, scoring, or arcade feature configuration.
    */
@@ -637,6 +637,257 @@
     };
   }
 
+  /**
+   * Locks sky cloud drift strictly to the horizontal world XZ wind plane (vy === 0, zero pitch/roll)
+   * so clouds never drift sideways across vertical axes regardless of prefab rotation.
+   */
+  function createNaturalSkyCloudRig(options) {
+    const opts = options || {};
+    const windHeadingDeg = Number.isFinite(opts.windHeadingDeg) ? opts.windHeadingDeg : 72;
+    const speedMps = clamp(Number.isFinite(opts.speedMps) ? opts.speedMps : 1.4, 0, 25);
+    const altitudeM = Number.isFinite(opts.altitudeM) ? opts.altitudeM : 95;
+    const boundsRadiusM = Math.max(40, Number.isFinite(opts.boundsRadiusM) ? opts.boundsRadiusM : 480);
+    const rad = (windHeadingDeg * Math.PI) / 180;
+    const vx = Math.cos(rad) * speedMps;
+    const vz = Math.sin(rad) * speedMps;
+
+    function getVelocity() {
+      return { x: vx, y: 0, z: vz };
+    }
+
+    function getRotationEuler(yawDeg) {
+      return { x: 0, y: Number.isFinite(yawDeg) ? yawDeg : 0, z: 0 };
+    }
+
+    function stepCloud(pos, dtSec) {
+      const p = pos || { x: 0, y: altitudeM, z: 0 };
+      const dt = clamp(Number.isFinite(dtSec) ? dtSec : 0, 0, 5);
+      const span = boundsRadiusM * 2;
+      let nx = (Number.isFinite(p.x) ? p.x : 0) + vx * dt;
+      let nz = (Number.isFinite(p.z) ? p.z : 0) + vz * dt;
+      while (nx > boundsRadiusM) nx -= span;
+      while (nx < -boundsRadiusM) nx += span;
+      while (nz > boundsRadiusM) nz -= span;
+      while (nz < -boundsRadiusM) nz += span;
+      return {
+        x: nx,
+        y: Number.isFinite(p.y) ? p.y : altitudeM,
+        z: nz,
+      };
+    }
+
+    return {
+      windHeadingDeg,
+      speedMps,
+      altitudeM,
+      boundsRadiusM,
+      getVelocity,
+      getRotationEuler,
+      stepCloud,
+    };
+  }
+
+  /**
+   * Leader-elected synchronized celebration display runtime (SpaceState + OneShot clock).
+   * Enforces >= 16x12 high-segment starburst shells (default 20x14), <= 4 active point lights,
+   * smooth dusk/daylight intensity curve, and hard rejection when dignityMode is true.
+   */
+  function createSharedFireworksShow(options) {
+    const opts = options || {};
+    if (opts.dignityMode === true) {
+      throw new Error("dignityMode forbids fireworks shows");
+    }
+    const segs = opts.sparkSegments || { width: 20, height: 14 };
+    const width = Number.isFinite(segs.width) ? Math.floor(segs.width) : 20;
+    const height = Number.isFinite(segs.height) ? Math.floor(segs.height) : 14;
+    if (width < 16 || height < 12) {
+      throw new Error("Low-poly spark spheres forbidden; use >= 16x12 starburst geometry");
+    }
+    const channel = typeof opts.channel === "string" && opts.channel ? opts.channel : "shared-fireworks-v1";
+    const stateKey = typeof opts.stateKey === "string" && opts.stateKey ? opts.stateKey : "shared_fireworks_state";
+    const maxRealtimeLights = clamp(Number.isFinite(opts.maxRealtimeLights) ? Math.floor(opts.maxRealtimeLights) : 2, 0, 4);
+    const durationSec = clamp(Number.isFinite(opts.durationSec) ? opts.durationSec : 180, 10, 1800);
+    const duskRampSec = clamp(Number.isFinite(opts.duskRampSec) ? opts.duskRampSec : 12, 1, 60);
+    const sites = Array.isArray(opts.sites) && opts.sites.length > 0
+      ? opts.sites.map((s, idx) => ({
+          id: (s && s.id) || "site-" + (idx + 1),
+          x: Number.isFinite(Number(s && s.x)) ? Number(s.x) : idx * 18 - 9,
+          y: Number.isFinite(Number(s && s.y)) ? Number(s.y) : 0,
+          z: Number.isFinite(Number(s && s.z)) ? Number(s.z) : 40,
+          burstHeightM: clamp(Number.isFinite(Number(s && s.burstHeightM)) ? Number(s.burstHeightM) : 52, 18, 140),
+        }))
+      : [{ id: "site-1", x: 0, y: 0, z: 45, burstHeightM: 55 }];
+    const cuePlan = Array.isArray(opts.cuePlan) && opts.cuePlan.length > 0
+      ? opts.cuePlan.slice()
+      : [
+          { tSec: 0, siteIndex: 0, colorHex: "#ffbe55", style: "chrysanthemum", radiusM: 12 },
+          { tSec: 3.5, siteIndex: 0, colorHex: "#5ce1ff", style: "willow", radiusM: 14 },
+          { tSec: 7.0, siteIndex: 0, colorHex: "#ff6b9d", style: "peony", radiusM: 13 },
+          { tSec: 11.0, siteIndex: 0, colorHex: "#b6ff70", style: "brocade", radiusM: 15 },
+        ];
+
+    let activeState = { running: false, startedAtMs: 0, leaderId: null };
+    let disposed = false;
+
+    function start(nowMs, leaderId) {
+      if (disposed) return { ok: false, reason: "disposed" };
+      const t = Number.isFinite(nowMs) ? nowMs : Date.now();
+      activeState = { running: true, startedAtMs: t, leaderId: leaderId || "local" };
+      return { ok: true, state: { ...activeState } };
+    }
+
+    function stop() {
+      activeState = { running: false, startedAtMs: 0, leaderId: null };
+      return { ok: true, state: { ...activeState } };
+    }
+
+    function applySpaceState(remote) {
+      if (disposed || !remote || typeof remote !== "object") return false;
+      activeState = {
+        running: Boolean(remote.running),
+        startedAtMs: Number.isFinite(remote.startedAtMs) ? remote.startedAtMs : 0,
+        leaderId: typeof remote.leaderId === "string" ? remote.leaderId : null,
+      };
+      return true;
+    }
+
+    function getSpaceState() {
+      return { ...activeState, channel, stateKey };
+    }
+
+    function evaluateFrame(nowMs) {
+      if (disposed || !activeState.running) {
+        return { running: false, elapsedSec: 0, duskFactor: 0, activeCues: [], activeLights: 0 };
+      }
+      const t = Number.isFinite(nowMs) ? nowMs : Date.now();
+      const elapsedSec = Math.max(0, (t - activeState.startedAtMs) / 1000);
+      if (elapsedSec >= durationSec) {
+        activeState.running = false;
+        return { running: false, elapsedSec, duskFactor: 0, activeCues: [], activeLights: 0 };
+      }
+      const fadeIn = clamp(elapsedSec / duskRampSec, 0, 1);
+      const fadeOut = clamp((durationSec - elapsedSec) / duskRampSec, 0, 1);
+      const duskFactor = Math.round(Math.min(fadeIn, fadeOut) * 1000) / 1000;
+      const cycleLen = Math.max(4, cuePlan[cuePlan.length - 1].tSec + 4);
+      const cycleT = elapsedSec % cycleLen;
+      const activeCues = [];
+      for (let i = 0; i < cuePlan.length; i++) {
+        const cue = cuePlan[i];
+        const age = cycleT - cue.tSec;
+        if (age >= 0 && age <= 2.6) {
+          const site = sites[(cue.siteIndex || 0) % sites.length];
+          activeCues.push({
+            siteId: site.id,
+            x: site.x,
+            y: site.y + site.burstHeightM,
+            z: site.z,
+            colorHex: cue.colorHex || "#ffbe55",
+            style: cue.style || "chrysanthemum",
+            progress: Math.round((age / 2.6) * 1000) / 1000,
+            radiusM: cue.radiusM || 12,
+            sparkSegments: { width, height },
+          });
+        }
+      }
+      return {
+        running: true,
+        elapsedSec,
+        duskFactor,
+        activeCues,
+        activeLights: Math.min(maxRealtimeLights, activeCues.length),
+      };
+    }
+
+    function dispose() {
+      disposed = true;
+      activeState = { running: false, startedAtMs: 0, leaderId: null };
+    }
+
+    return {
+      channel,
+      stateKey,
+      sites,
+      cuePlan,
+      sparkSegments: { width, height },
+      maxRealtimeLights,
+      durationSec,
+      start,
+      stop,
+      applySpaceState,
+      getSpaceState,
+      evaluateFrame,
+      dispose,
+    };
+  }
+
+  /**
+   * Surface 3 in-world VR Work-In-Progress arrival plaque spec + BS.* mounter.
+   * Placed waist-high (y = 0.98 m) and side-offset (|x| >= 2.0 m) so hero spawn sightlines stay clear.
+   * Uses understated architectural bronze/slate palette when dignityMode is true.
+   */
+  function createWipArrivalPlaque(options) {
+    const opts = options || {};
+    const dignityMode = opts.dignityMode === true;
+    const rawX = Number.isFinite(opts.x) ? opts.x : 2.8;
+    const safeX = Math.abs(rawX) < 2.0 ? (rawX < 0 ? -2.4 : 2.4) : rawX;
+    const safeY = clamp(Number.isFinite(opts.y) ? opts.y : 0.98, 0.78, 1.32);
+    const safeZ = Number.isFinite(opts.z) ? opts.z : 2.4;
+    const yawDeg = Number.isFinite(opts.yawDeg) ? opts.yawDeg : (safeX > 0 ? -22 : 22);
+    const title = String(opts.title || "Live World — WIP").trim();
+    const badge = String(opts.badge || (dignityMode ? "QUIET PREVIEW · WIP" : "WORK IN PROGRESS · LIVE BUILD")).trim();
+    const notes = String(opts.notes || (dignityMode ? "Respectful work-in-progress tribute environment." : "Live public build updated automatically as features ship.")).trim();
+    const revision = String(opts.revision || "live").trim();
+    const palette = dignityMode
+      ? { frame: [0.24, 0.25, 0.27, 1], face: [0.09, 0.10, 0.12, 1], accent: [0.68, 0.56, 0.36, 1], text: [0.92, 0.91, 0.88, 1] }
+      : { frame: [0.16, 0.21, 0.30, 1], face: [0.07, 0.09, 0.14, 1], accent: [0.96, 0.68, 0.22, 1], text: [0.96, 0.97, 0.99, 1] };
+    const placement = { x: safeX, y: safeY, z: safeZ, yawDeg };
+
+    async function mountBs(BS, scene) {
+      if (!BS || !BS.GameObject || !BS.Vector3) return null;
+      const v3 = (x, y, z) => new BS.Vector3(x, y, z);
+      const v4 = (c) => new BS.Vector4(c[0], c[1], c[2], c[3]);
+      const rootObj = await new BS.GameObject({
+        name: "WIP_Arrival_Plaque_Root",
+        localPosition: v3(placement.x, placement.y, placement.z),
+      }).Async();
+      if (rootObj.SetEulerAngles) await rootObj.SetEulerAngles(v3(0, placement.yawDeg, 0));
+      const post = await new BS.GameObject({ name: "WIP_Plaque_Post", parent: rootObj, localPosition: v3(0, -0.49, 0.03) }).Async();
+      await post.AddComponent(new BS.Box({ width: 0.08, height: 0.98, depth: 0.08 }));
+      await post.AddComponent(new BS.Material({ color: v4(palette.frame) }));
+
+      const board = await new BS.GameObject({ name: "WIP_Plaque_Panel", parent: rootObj, localPosition: v3(0, 0.08, 0) }).Async();
+      await board.AddComponent(new BS.Box({ width: 1.06, height: 0.58, depth: 0.05 }));
+      await board.AddComponent(new BS.Material({ color: v4(palette.face) }));
+
+      const bar = await new BS.GameObject({ name: "WIP_Plaque_Banner", parent: board, localPosition: v3(0, 0.22, -0.03) }).Async();
+      await bar.AddComponent(new BS.Box({ width: 0.98, height: 0.09, depth: 0.015 }));
+      await bar.AddComponent(new BS.Material({ color: v4(palette.accent) }));
+
+      if (BS.Text) {
+        const label = await new BS.GameObject({ name: "WIP_Plaque_Text", parent: board, localPosition: v3(0, -0.03, -0.035) }).Async();
+        await label.AddComponent(new BS.Text({
+          text: badge + "\n" + title + "\n" + notes + "\nBuild: " + revision,
+          fontSize: 0.9,
+          color: v4(palette.text),
+          width: 0.94,
+          height: 0.42,
+        }));
+      }
+      return rootObj;
+    }
+
+    return {
+      title,
+      badge,
+      notes,
+      revision,
+      dignityMode,
+      palette,
+      placement,
+      mountBs,
+    };
+  }
+
   const api = {
     createSetupSanctuary,
     createEnemyRigAnimator,
@@ -645,6 +896,9 @@
     createActionTacticalProfile,
     createDistrictExplorerProfile,
     createAmbientContemplativeProfile,
+    createNaturalSkyCloudRig,
+    createSharedFireworksShow,
+    createWipArrivalPlaque,
   };
 
   if (typeof module !== "undefined" && module.exports) {

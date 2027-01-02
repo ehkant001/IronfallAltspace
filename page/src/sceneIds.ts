@@ -199,6 +199,12 @@ export const SCENE_IDS = {
     "Spawn_Apex_4",
   ],
   setupSanctuaryZone: "SetupSanctuary_Zone",
+  cockpitTacticalBelt: "Cockpit_Tactical_Belt",
+  reactorPickups: [
+    "ReactorNode_1",
+    "ReactorNode_2",
+    "ReactorNode_3",
+  ],
   gauntletStart: "GauntletStart",
   gauntletFinish: "GauntletFinish",
 } as const;
@@ -260,6 +266,8 @@ export function listRegisteredSceneIds(): string[] {
   return [
     SCENE_IDS.arenaRoot,
     SCENE_IDS.setupSanctuaryZone,
+    SCENE_IDS.cockpitTacticalBelt,
+    ...SCENE_IDS.reactorPickups,
     SCENE_IDS.commandBoard,
     SCENE_IDS.scoreBoard,
     SCENE_IDS.titanModels.vanguard,

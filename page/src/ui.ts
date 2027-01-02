@@ -22,7 +22,9 @@ import {
   MODE_CONFIG,
   type MatchState,
   type PlayerState,
+  resolveKaijuBreachPhase,
   SETUP_SANCTUARY_BANNER,
+  TACTICAL_BELT_SLOTS,
   type Team,
   type TitanClass,
   type Vec3,
@@ -138,6 +140,9 @@ export interface CommandHandlers {
   onSkyDrop(): void;
   onStartMatch(): void;
   onTitanAction(): void;
+  onCycleKaijuPhase?(): void;
+  onToggleMute?(): void;
+  onActivateBelt?(): void;
 }
 
 export interface ArenaBoards {
@@ -199,6 +204,9 @@ export function buildCommandValues(
   const preset = LOADOUT_PRESETS[match.activePreset ?? "SHATTERDOME_GUARD"];
   const comfort = match.comfort ?? { vignetteEnabled: true, turnMode: "snap", audioMix: "full" };
   const comfortLabel = `VR COMFORT: ${comfort.turnMode.toUpperCase()} | VIG:${comfort.vignetteEnabled ? "ON" : "OFF"} | MIX:${comfort.audioMix.toUpperCase()}`;
+  const kaijuPhase = resolveKaijuBreachPhase(match);
+  const beltSlot = TACTICAL_BELT_SLOTS.find((s) => s.id === (match.activeBeltTool ?? "plasma_caster")) ?? TACTICAL_BELT_SLOTS[0];
+  const activeNodes = Object.values(match.reactorPickups ?? {}).filter((n) => n.active).length;
 
   return {
     lines: {
@@ -208,8 +216,8 @@ export function buildCommandValues(
       teamHeader: `FACTION: ${TEAM_LABELS[team]}`,
       titanHeader: `CHASSIS: ${mech.callsign} [${mech.weightClass}] — ${mech.primaryWeapon}`,
       meterLabel: player?.inTitan
-        ? `${mech.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%`
-        : `TITANFALL: ${Math.round(meter)}%  |  SKY-DROP: ${dropPct}%`,
+        ? `${mech.coreName.toUpperCase()} CHARGE: ${Math.round(meter)}%  |  NODES: ${activeNodes}/3`
+        : `TITANFALL: ${Math.round(meter)}%  |  SKY-DROP: ${dropPct}%  |  NODES: ${activeNodes}/3`,
     },
     badges: {
       modeHeader: {
@@ -243,6 +251,9 @@ export function buildCommandValues(
       cycleComfort: comfortLabel,
       cycleWeather: `WEATHER: ${WEATHER_LABELS[match.weather ?? "golden_dusk"]}`,
       cycleGadget: `PILOT GADGET: ${(match.activeGadget ?? "a_wall").toUpperCase()}`,
+      cycleKaijuPhase: `KAIJU PHASE ${kaijuPhase.index}/3: ${kaijuPhase.label}`,
+      cycleBelt: `TACTICAL BELT: ${beltSlot.label.toUpperCase()} [${beltSlot.keyHint}]`,
+      toggleMute: `SFX AUDIO: ${match.audioMuted ? "MUTED" : "ON"}`,
       resetTargets: "RESET RANGE TARGETS",
       skyDrop: skyDropLabel,
       startMatch: match.phase === "playing" ? "RESTART MATCH" : match.roundPhase === "postmatch" ? "REMATCH" : "START ROUND",
@@ -316,9 +327,10 @@ export function buildScoreboardValues(
         .join(" ")
     : "A:- B:- C:-";
 
+  const kaijuPhase = resolveKaijuBreachPhase(match);
   const breachLine =
     match.mode === "breach_defense" || match.breach?.bossActive
-      ? `WAVE ${match.breach?.wave ?? 1}/${match.breach?.maxWaves ?? 5} [P${match.breach?.bossPhase ?? 1}]  |  BOSS HP: ${match.breach?.bossHp ?? 0}/${match.breach?.bossMaxHp ?? 8000}`
+      ? `${kaijuPhase.label} [P${kaijuPhase.index}/3] · WAVE ${match.breach?.wave ?? 1}/${match.breach?.maxWaves ?? 5}  |  BOSS HP: ${match.breach?.bossHp ?? 0}/${match.breach?.bossMaxHp ?? 8000}`
       : match.mode === "reactor_convoy"
         ? `CONVOY ESCORT: ${Math.round(match.convoy?.progressPct ?? 0)}%`
         : match.mode === "jaeger_duel"
@@ -399,7 +411,8 @@ export function buildJumbotronValues(
   const elapsedSec =
     match.phase === "playing" ? Math.max(0, (nowMs - match.startedAtMs) / 1000) : 0;
   const remainingSec = Math.max(0, match.durationSec - elapsedSec);
-  const bossLine = `40m MEGA-BOSS [P${match.breach?.bossPhase ?? 1}]: ${match.breach?.bossHp ?? 0}/${match.breach?.bossMaxHp ?? 8000} HP  |  DUEL CHAMP: ${match.duel?.championId ?? "OPEN"} (${match.duel?.winStreak ?? 0}W)`;
+  const kp = resolveKaijuBreachPhase(match);
+  const bossLine = `40m MEGA-BOSS [${kp.label} · P${kp.index}/3]: ${match.breach?.bossHp ?? 0}/${match.breach?.bossMaxHp ?? 8000} HP  |  DUEL CHAMP: ${match.duel?.championId ?? "OPEN"} (${match.duel?.winStreak ?? 0}W)`;
   const feed = match.killFeed.slice(0, 3);
   return {
     lines: {
@@ -490,6 +503,9 @@ export async function createArenaBoards(
       { kind: "button", key: "cycleComfort", size: "md", press: () => handlers.onCycleComfort() },
       { kind: "button", key: "cycleWeather", size: "md", press: () => handlers.onCycleWeather() },
       { kind: "button", key: "cycleGadget", size: "md", press: () => handlers.onCycleGadget() },
+      { kind: "button", key: "cycleKaijuPhase", size: "md", press: () => handlers.onCycleKaijuPhase?.() },
+      { kind: "button", key: "cycleBelt", size: "md", press: () => handlers.onActivateBelt?.() },
+      { kind: "button", key: "toggleMute", size: "md", press: () => handlers.onToggleMute?.() },
       { kind: "button", key: "resetTargets", size: "md", press: () => handlers.onResetTargets() },
       { kind: "button", key: "skyDrop", size: "md", press: () => handlers.onSkyDrop() },
       { kind: "button", key: "startMatch", size: "lg", press: () => handlers.onStartMatch() },

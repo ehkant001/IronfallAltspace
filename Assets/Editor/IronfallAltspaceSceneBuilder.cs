@@ -317,6 +317,11 @@ namespace IronfallAltspace.Editor
             BuildSupplyPod(tacticsRoot.transform, "SupplyPod_Repair", new Vector3(2f, 0f, 34f), "[ REPAIR BATTERY ]", matSteel, matTealGlow);
             BuildRepairBay(tacticsRoot.transform, "RepairBay_West", new Vector3(-34f, 0f, -56f), matSteel, matTealGlow);
 
+            // v50 3 Glowing Reactor Pickup Nodes (outside Setup Sanctuary) for Overdrive charging
+            BuildReactorPickupNode(tacticsRoot.transform, "ReactorNode_1", new Vector3(-12f, 0f, -14f), matSteel, matCyanGlow);
+            BuildReactorPickupNode(tacticsRoot.transform, "ReactorNode_2", new Vector3(18f, 0f, 0f), matSteel, matAmberGlow);
+            BuildReactorPickupNode(tacticsRoot.transform, "ReactorNode_3", new Vector3(-12f, 0f, 18f), matSteel, matCyanGlow);
+
             // v22 Elevated Shatterdome Glass Spectator Balcony (Y=22.0m, South Wall) + Ground Teleport Kiosk!
             BuildSpectatorBalcony(arena.transform, matSteel, matHull, matGrating, matCyanGlow, matAmberGlow);
 
@@ -1016,6 +1021,29 @@ namespace IronfallAltspace.Editor
             }
             MakeBox(root.transform, "PodSkyPin", new Vector3(0f, 8.5f, 0f), new Vector3(0.20f, 14f, 0.20f), glowMat, false);
             BuildOverheadSign(root.transform, $"{name}_Sign", new Vector3(0f, 4.2f, 0f), Quaternion.identity, label, 6.8f, steelMat, glowMat, 1.2f, 3.6f);
+        }
+
+        private static void BuildReactorPickupNode(Transform parent, string name, Vector3 pos, Material steelMat, Material glowMat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            root.layer = 5;
+            root.AddComponent<BSObjectId>();
+
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.center = new Vector3(0f, 1.4f, 0f);
+            col.size = new Vector3(2.2f, 2.8f, 2.2f);
+
+            MakeBox(root.transform, "NodePedestal", new Vector3(0f, 0.22f, 0f), new Vector3(1.4f, 0.44f, 1.4f), steelMat, true);
+            var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            orb.name = "NodeCoreOrb";
+            orb.transform.SetParent(root.transform, false);
+            orb.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+            orb.transform.localScale = Vector3.one * 0.95f;
+            orb.GetComponent<MeshRenderer>().sharedMaterial = glowMat;
+            Object.DestroyImmediate(orb.GetComponent<Collider>());
         }
 
         private static void BuildRepairBay(Transform parent, string name, Vector3 pos, Material steelMat, Material emeraldGlow)
