@@ -203,6 +203,7 @@ export interface BreachState {
   bossShield: number;
   bossMaxShield: number;
   victory: boolean;
+  kaijuPhase?: KaijuBreachPhaseId;
 }
 
 export interface ConvoyState {
@@ -329,6 +330,9 @@ export interface MatchState {
   mechModules: Record<MechWeightKey, ModularLoadout>;
   rangeTelemetry: RangeTelemetry;
   killFeed: string[];
+  activeBeltTool?: TacticalBeltToolId;
+  reactorPickups?: Record<string, ReactorPickupState>;
+  audioMuted?: boolean;
 }
 
 export interface ShotPayload {
@@ -1614,6 +1618,7 @@ export function createInitialBreach(): BreachState {
     bossShield: BOSS_MAX_SHIELD,
     bossMaxShield: BOSS_MAX_SHIELD,
     victory: false,
+    kaijuPhase: "coastal_breach",
   };
 }
 
@@ -1663,6 +1668,7 @@ export function applyBossPartDamage(
       : dmg;
 
   const res = applyBossDamage(state, effectiveDmg, true, attackerUid, nowMs);
+  b.kaijuPhase = resolveKaijuBreachPhase(state).id;
   return { ...res, bossPhase: b.bossPhase, phaseTriggered };
 }
 
@@ -1769,9 +1775,11 @@ export function startBreachWave(state: MatchState, wave: number): BreachState {
     state.breach.bossDorsalVentHp = 1500;
     state.breach.bossHp = BOSS_MAX_HP;
     state.breach.bossShield = BOSS_MAX_SHIELD;
+    state.breach.kaijuPhase = resolveKaijuBreachPhase(state).id;
     pushKillFeed(state, "[BREACH WAVE 5] 40m CATEGORY-IV MEGA-BOSS DEPLOYED!");
   } else {
     state.breach.bossActive = false;
+    state.breach.kaijuPhase = resolveKaijuBreachPhase(state).id;
     pushKillFeed(state, `[BREACH WAVE ${clamped}/5] ${state.breach.waveEnemiesRemaining} HOSTILES INBOUND`);
   }
   return state.breach;
@@ -1822,6 +1830,7 @@ export function applyBossDamage(
   }
   const hullDamage = Math.min(b.bossHp, remaining);
   b.bossHp = Math.max(0, b.bossHp - hullDamage);
+  b.kaijuPhase = resolveKaijuBreachPhase(state).id;
 
   const uid = attackerUid ?? Object.keys(state.players)[0];
   const attacker = uid ? state.players[uid] : undefined;
@@ -2707,6 +2716,9 @@ export function createInitialMatch(mode: GameMode = "attrition", nowMs = 0): Mat
     mechModules: createInitialMechModules(),
     rangeTelemetry: createInitialRangeTelemetry(),
     killFeed: [],
+    activeBeltTool: "plasma_caster",
+    reactorPickups: createInitialReactorPickups(),
+    audioMuted: false,
   };
 }
 
@@ -2830,6 +2842,7 @@ export function startRound(state: MatchState, mode: GameMode, nowMs: number): Ma
   state.winner = null;
   state.drones = createInitialDrones();
   state.fuelCells = createInitialFuelCells();
+  state.reactorPickups = createInitialReactorPickups();
   state.breach = createInitialBreach();
   state.convoy = createInitialConvoy();
   state.duel = createInitialDuel();
@@ -3859,3 +3872,470 @@ export function stepEnemyAnimations(
   }
   return poses;
 }
+
+// --- v50 Gold Standard: Cockpit Tactical Belt, 3 Escalated Kaiju Breach Phases, Reactor Nodes & XZ Clouds ---
+
+export type TacticalBeltToolId =
+  | "plasma_caster"
+  | "chain_sword"
+  | "reactor_overdrive"
+  | "drift_sync";
+
+export interface TacticalBeltSlot {
+  id: TacticalBeltToolId;
+  label: string;
+  shortLabel: string;
+  keyHint: string;
+  colorHex: string;
+  offsetLocal: Vec3;
+  description: string;
+}
+
+export const TACTICAL_BELT_SLOTS: readonly TacticalBeltSlot[] = [
+  {
+    id: "plasma_caster",
+    label: "Plasma Caster",
+    shortLabel: "PLASMA",
+    keyHint: "1",
+    colorHex: "#1CD6FF",
+    offsetLocal: { x: -0.36, y: 0, z: 0 },
+    description: "Rapid anti-armor plasma bolts on live target.",
+  },
+  {
+    id: "chain_sword",
+    label: "Chain-Sword",
+    shortLabel: "SWORD",
+    keyHint: "2",
+    colorHex: "#FF5A26",
+    offsetLocal: { x: -0.12, y: 0, z: 0 },
+    description: "Close-range stagger cleave with knockback.",
+  },
+  {
+    id: "reactor_overdrive",
+    label: "Reactor Overdrive",
+    shortLabel: "OVERDRIVE",
+    keyHint: "3",
+    colorHex: "#FFB82E",
+    offsetLocal: { x: 0.12, y: 0, z: 0 },
+    description: "Surge +35% Core & +150 Overshield, or trigger Core at 100%.",
+  },
+  {
+    id: "drift_sync",
+    label: "Drift Sync",
+    shortLabel: "DRIFT",
+    keyHint: "4",
+    colorHex: "#28E5C0",
+    offsetLocal: { x: 0.36, y: 0, z: 0 },
+    description: "Link neural copilot handshake for +20% damage bonus.",
+  },
+];
+
+export function getCockpitBeltAnchor(
+  playerPos: Partial<Vec3> | null | undefined,
+  yawDeg = 0,
+): { pos: Vec3; rotDeg: EulerDeg } {
+  const px = Number.isFinite(Number(playerPos?.x)) ? Number(playerPos?.x) : 0;
+  const py = Number.isFinite(Number(playerPos?.y)) ? Number(playerPos?.y) : 1.2;
+  const pz = Number.isFinite(Number(playerPos?.z)) ? Number(playerPos?.z) : -84;
+  const yaw = Number.isFinite(Number(yawDeg)) ? Number(yawDeg) : 0;
+  const rad = (yaw * Math.PI) / 180;
+  const forwardDist = 0.68;
+  return {
+    pos: {
+      x: Math.round((px + Math.sin(rad) * forwardDist) * 1000) / 1000,
+      y: Math.round((py + 0.88) * 1000) / 1000,
+      z: Math.round((pz + Math.cos(rad) * forwardDist) * 1000) / 1000,
+    },
+    rotDeg: { x: 0, y: yaw, z: 0 },
+  };
+}
+
+export interface TacticalBeltResult {
+  toolId: TacticalBeltToolId;
+  sfx: "plasma" | "chainsword" | "overdrive" | "drift";
+  label: string;
+  damage: number;
+  coreMeter: number;
+  driftSyncPct: number;
+  damageMultiplier: number;
+  targetId: string | null;
+  coreActivated: boolean;
+  message: string;
+}
+
+export function activateTacticalBeltTool(
+  state: MatchState,
+  toolId: TacticalBeltToolId,
+  playerId: string,
+  weight: MechWeightKey = "medium",
+  nowMs = 0,
+): TacticalBeltResult {
+  state.activeBeltTool = toolId;
+  const player = ensurePlayer(state, playerId, state.players[playerId]?.name ?? "Pilot");
+  if (!state.mechVitals) state.mechVitals = createInitialMechVitals();
+  if (!state.mechDrift) state.mechDrift = createInitialMechDrift();
+  const slot = TACTICAL_BELT_SLOTS.find((s) => s.id === toolId) ?? TACTICAL_BELT_SLOTS[0];
+  const driftMult = getDriftDamageMultiplier(state, weight);
+
+  if (toolId === "plasma_caster") {
+    const targetId = selectNextLiveRangeTarget(state);
+    const baseDmg = Math.round(115 * driftMult);
+    let dmg = 0;
+    if (targetId) {
+      if (state.breach?.bossActive && state.breach.bossHp > 0 && targetId === SCENE_IDS.bossSiegeUnit) {
+        dmg = applyBossDamage(state, baseDmg, false, playerId, nowMs).finalDamage;
+      } else {
+        const res = applyWeakpointOrTargetHit(state, playerId, targetId, baseDmg, nowMs, "mech_medium");
+        dmg = res.result.hit ? res.finalDamage : 0;
+        recordRangeShot(state, res.result.hit, dmg, res.result.destroyed, nowMs);
+      }
+      addDropMeter(player, 10);
+      player.coreMeter = Math.min(100, player.coreMeter + 10);
+    }
+    const msg = targetId
+      ? `[BELT: PLASMA CASTER] ${targetId} (${dmg} DMG)`
+      : "[BELT: PLASMA CASTER] No live target";
+    pushKillFeed(state, msg);
+    return {
+      toolId,
+      sfx: "plasma",
+      label: slot.label,
+      damage: dmg,
+      coreMeter: player.coreMeter,
+      driftSyncPct: state.mechDrift[weight].driftSyncPct,
+      damageMultiplier: driftMult,
+      targetId,
+      coreActivated: false,
+      message: msg,
+    };
+  }
+
+  if (toolId === "chain_sword") {
+    const targetId = selectNextLiveRangeTarget(state) ?? (state.breach?.bossActive ? SCENE_IDS.bossSiegeUnit : null);
+    let dmg = 0;
+    if (targetId) {
+      const clash = applyMeleeClash(state, weight, targetId, playerId, nowMs);
+      dmg = clash.hit ? Math.round(clash.damage * driftMult) : 0;
+      if (clash.hit && targetId === SCENE_IDS.bossSiegeUnit && state.breach?.bossActive) {
+        applyBossDamage(state, Math.round(160 * driftMult), false, playerId, nowMs);
+      }
+      player.coreMeter = Math.min(100, player.coreMeter + 14);
+    }
+    const msg = targetId
+      ? `[BELT: CHAIN-SWORD] Cleave -> ${targetId} (${dmg} DMG)`
+      : "[BELT: CHAIN-SWORD] Ready — no target in reach";
+    pushKillFeed(state, msg);
+    return {
+      toolId,
+      sfx: "chainsword",
+      label: slot.label,
+      damage: dmg,
+      coreMeter: player.coreMeter,
+      driftSyncPct: state.mechDrift[weight].driftSyncPct,
+      damageMultiplier: driftMult,
+      targetId,
+      coreActivated: false,
+      message: msg,
+    };
+  }
+
+  if (toolId === "reactor_overdrive") {
+    if (player.coreMeter >= 100) {
+      const core = activateReactorCore(state, weight, playerId, nowMs);
+      const msg = `[BELT: OVERDRIVE] ${core.coreName} UNLEASHED (${core.totalDamage} DMG)`;
+      pushKillFeed(state, msg);
+      return {
+        toolId,
+        sfx: "overdrive",
+        label: slot.label,
+        damage: core.totalDamage,
+        coreMeter: player.coreMeter,
+        driftSyncPct: state.mechDrift[weight].driftSyncPct,
+        damageMultiplier: driftMult,
+        targetId: core.hitTargetIds[0] ?? null,
+        coreActivated: core.activated,
+        message: msg,
+      };
+    }
+    player.coreMeter = Math.min(100, player.coreMeter + 35);
+    const v = state.mechVitals[weight];
+    v.overshield = Math.min(600, v.overshield + 150);
+    v.weaponHeat = Math.max(0, v.weaponHeat - 35);
+    v.overheated = false;
+    if (player.coreMeter >= 100) dispatchVoiceCue(state, "core_ready");
+    const msg = `[BELT: OVERDRIVE] +35% Core (${Math.round(player.coreMeter)}%) | +150 Overshield`;
+    pushKillFeed(state, msg);
+    return {
+      toolId,
+      sfx: "overdrive",
+      label: slot.label,
+      damage: 0,
+      coreMeter: player.coreMeter,
+      driftSyncPct: state.mechDrift[weight].driftSyncPct,
+      damageMultiplier: driftMult,
+      targetId: null,
+      coreActivated: false,
+      message: msg,
+    };
+  }
+
+  // drift_sync: toggle solo neural AI copilot handshake (+20% damage)
+  const d = state.mechDrift[weight];
+  if (d.driftActive && d.coPilotId === "CONN-POD-AI") {
+    leaveNeuralDrift(state, weight, "CONN-POD-AI");
+    const msg = "[BELT: DRIFT SYNC] Neural link disengaged (50% solo)";
+    pushKillFeed(state, msg);
+    return {
+      toolId,
+      sfx: "drift",
+      label: slot.label,
+      damage: 0,
+      coreMeter: player.coreMeter,
+      driftSyncPct: d.driftSyncPct,
+      damageMultiplier: getDriftDamageMultiplier(state, weight),
+      targetId: null,
+      coreActivated: false,
+      message: msg,
+    };
+  }
+  joinNeuralDrift(state, weight, playerId, "pilot");
+  joinNeuralDrift(state, weight, "CONN-POD-AI", "copilot");
+  const mult = getDriftDamageMultiplier(state, weight);
+  const msg = `[BELT: DRIFT SYNC] NEURAL HANDSHAKE 100% (+${Math.round((mult - 1) * 100)}% DMG)`;
+  return {
+    toolId,
+    sfx: "drift",
+    label: slot.label,
+    damage: 0,
+    coreMeter: player.coreMeter,
+    driftSyncPct: state.mechDrift[weight].driftSyncPct,
+    damageMultiplier: mult,
+    targetId: null,
+    coreActivated: false,
+    message: msg,
+  };
+}
+
+export type KaijuBreachPhaseId = "coastal_breach" | "reactor_surge" | "apex_collapse";
+
+export interface KaijuBreachPhaseSpec {
+  id: KaijuBreachPhaseId;
+  index: 1 | 2 | 3;
+  label: string;
+  waveNumber: number;
+  enemyDamageMult: number;
+  coreChargeBonus: number;
+  accentHex: string;
+  callout: string;
+}
+
+export const KAIJU_BREACH_PHASES: readonly KaijuBreachPhaseSpec[] = [
+  {
+    id: "coastal_breach",
+    index: 1,
+    label: "COASTAL BREACH",
+    waveNumber: 1,
+    enemyDamageMult: 1.0,
+    coreChargeBonus: 0,
+    accentHex: "#1CD6FF",
+    callout: "PHASE 1 — COASTAL BREACH: Vanguard scouts inbound across outer seawall.",
+  },
+  {
+    id: "reactor_surge",
+    index: 2,
+    label: "REACTOR SURGE",
+    waveNumber: 3,
+    enemyDamageMult: 1.25,
+    coreChargeBonus: 20,
+    accentHex: "#FFB82E",
+    callout: "PHASE 2 — REACTOR SURGE: Collect glowing Reactor Nodes to charge Overdrive!",
+  },
+  {
+    id: "apex_collapse",
+    index: 3,
+    label: "APEX COLLAPSE",
+    waveNumber: 5,
+    enemyDamageMult: 1.5,
+    coreChargeBonus: 40,
+    accentHex: "#FF5A26",
+    callout: "PHASE 3 — APEX COLLAPSE: Category-IV Mega-Boss breaching Shatterdome!",
+  },
+];
+
+export function resolveKaijuBreachPhase(state: MatchState): KaijuBreachPhaseSpec {
+  const b = state.breach;
+  if (!b) return KAIJU_BREACH_PHASES[0];
+  const hpRatio = b.bossMaxHp > 0 ? b.bossHp / b.bossMaxHp : 1;
+  if (b.wave >= 5 || b.bossPhase === 2 || (b.bossActive && hpRatio <= 0.45)) {
+    return KAIJU_BREACH_PHASES[2];
+  }
+  if (b.wave >= 3 || (b.bossActive && hpRatio <= 0.85)) {
+    return KAIJU_BREACH_PHASES[1];
+  }
+  return KAIJU_BREACH_PHASES[0];
+}
+
+export function startKaijuBreachPhase(
+  state: MatchState,
+  phaseIndex: 1 | 2 | 3,
+  nowMs = 0,
+): { phase: KaijuBreachPhaseSpec; breach: BreachState } {
+  const spec = KAIJU_BREACH_PHASES.find((p) => p.index === phaseIndex) ?? KAIJU_BREACH_PHASES[0];
+  state.mode = "breach_defense";
+  if (state.phase !== "playing") {
+    startRound(state, "breach_defense", nowMs);
+  }
+  const breach = startBreachWave(state, spec.waveNumber);
+  breach.kaijuPhase = spec.id;
+  state.reactorPickups = createInitialReactorPickups();
+  if (phaseIndex === 3) {
+    breach.bossActive = true;
+    dispatchVoiceCue(state, "boss_spawn");
+  }
+  pushKillFeed(state, `[${spec.label}] ${spec.callout}`);
+  return { phase: spec, breach };
+}
+
+export interface ReactorPickupState {
+  id: string;
+  label: string;
+  pos: Vec3;
+  active: boolean;
+  respawnAtMs: number;
+  coreGrant: number;
+  shieldGrant: number;
+  hullGrant: number;
+}
+
+export const REACTOR_PICKUP_RESPAWN_MS = 18000;
+
+export function createInitialReactorPickups(): Record<string, ReactorPickupState> {
+  return {
+    ReactorNode_1: {
+      id: "ReactorNode_1",
+      label: "Reactor Node Alpha",
+      pos: { x: -12, y: 1.4, z: -14 },
+      active: true,
+      respawnAtMs: 0,
+      coreGrant: 35,
+      shieldGrant: 200,
+      hullGrant: 180,
+    },
+    ReactorNode_2: {
+      id: "ReactorNode_2",
+      label: "Reactor Node Bravo",
+      pos: { x: 18, y: 1.4, z: 0 },
+      active: true,
+      respawnAtMs: 0,
+      coreGrant: 35,
+      shieldGrant: 200,
+      hullGrant: 180,
+    },
+    ReactorNode_3: {
+      id: "ReactorNode_3",
+      label: "Reactor Node Charlie",
+      pos: { x: -12, y: 1.4, z: 18 },
+      active: true,
+      respawnAtMs: 0,
+      coreGrant: 35,
+      shieldGrant: 200,
+      hullGrant: 180,
+    },
+  };
+}
+
+export function collectReactorPickup(
+  state: MatchState,
+  nodeId: string,
+  playerId: string,
+  weight: MechWeightKey = "medium",
+  nowMs = 0,
+): { collected: boolean; nodeId: string; coreMeter: number; shield: number; hull: number; respawnAtMs: number } {
+  if (!state.reactorPickups) state.reactorPickups = createInitialReactorPickups();
+  const node = state.reactorPickups[nodeId];
+  const player = ensurePlayer(state, playerId, state.players[playerId]?.name ?? "Pilot");
+  if (!state.mechVitals) state.mechVitals = createInitialMechVitals();
+  const v = state.mechVitals[weight];
+  if (!node || !node.active) {
+    return {
+      collected: false,
+      nodeId,
+      coreMeter: player.coreMeter,
+      shield: v.shield,
+      hull: v.hull,
+      respawnAtMs: node?.respawnAtMs ?? 0,
+    };
+  }
+  node.active = false;
+  node.respawnAtMs = nowMs + REACTOR_PICKUP_RESPAWN_MS;
+  player.coreMeter = Math.min(100, player.coreMeter + node.coreGrant);
+  v.shield = Math.min(v.maxShield, v.shield + node.shieldGrant);
+  v.hull = Math.min(v.maxHull, v.hull + node.hullGrant);
+  addDropMeter(player, 15);
+  pushKillFeed(state, `[REACTOR NODE] ${node.label} collected (+${node.coreGrant}% Core, +${node.shieldGrant} Shield)`);
+  if (player.coreMeter >= 100) dispatchVoiceCue(state, "core_ready");
+  return {
+    collected: true,
+    nodeId,
+    coreMeter: player.coreMeter,
+    shield: v.shield,
+    hull: v.hull,
+    respawnAtMs: node.respawnAtMs,
+  };
+}
+
+export function tickReactorPickups(state: MatchState, nowMs: number): string[] {
+  if (!state.reactorPickups) state.reactorPickups = createInitialReactorPickups();
+  const respawned: string[] = [];
+  for (const node of Object.values(state.reactorPickups)) {
+    if (!node.active && node.respawnAtMs > 0 && nowMs >= node.respawnAtMs) {
+      node.active = true;
+      node.respawnAtMs = 0;
+      respawned.push(node.id);
+    }
+  }
+  return respawned;
+}
+
+export interface CloudDeckState {
+  id: string;
+  pos: Vec3;
+  vel: Vec3;
+  euler: EulerDeg;
+}
+
+export function createInitialCloudDeck(altitudeM = 128, speedMps = 1.6, headingDeg = 72): CloudDeckState[] {
+  const rad = (headingDeg * Math.PI) / 180;
+  const vx = Math.cos(rad) * speedMps;
+  const vz = Math.sin(rad) * speedMps;
+  return [
+    { id: "CloudLayer_0", pos: { x: -160, y: altitudeM, z: -120 }, vel: { x: vx, y: 0, z: vz }, euler: { x: 0, y: 12, z: 0 } },
+    { id: "CloudLayer_1", pos: { x: 110, y: altitudeM + 10, z: -80 }, vel: { x: vx, y: 0, z: vz }, euler: { x: 0, y: 48, z: 0 } },
+    { id: "CloudLayer_2", pos: { x: -40, y: altitudeM + 18, z: 140 }, vel: { x: vx, y: 0, z: vz }, euler: { x: 0, y: 95, z: 0 } },
+    { id: "CloudLayer_3", pos: { x: 190, y: altitudeM + 6, z: 160 }, vel: { x: vx, y: 0, z: vz }, euler: { x: 0, y: 140, z: 0 } },
+  ];
+}
+
+export function stepHorizontalCloudDeck(
+  clouds: CloudDeckState[],
+  dtSec: number,
+  boundsRadiusM = 360,
+): CloudDeckState[] {
+  const dt = Math.max(0, Math.min(5, Number.isFinite(dtSec) ? dtSec : 0));
+  const span = Math.max(80, boundsRadiusM) * 2;
+  return clouds.map((c) => {
+    let nx = c.pos.x + c.vel.x * dt;
+    let nz = c.pos.z + c.vel.z * dt;
+    while (nx > boundsRadiusM) nx -= span;
+    while (nx < -boundsRadiusM) nx += span;
+    while (nz > boundsRadiusM) nz -= span;
+    while (nz < -boundsRadiusM) nz += span;
+    return {
+      id: c.id,
+      pos: { x: nx, y: c.pos.y, z: nz },
+      vel: { x: c.vel.x, y: 0, z: c.vel.z },
+      euler: { x: 0, y: c.euler.y, z: 0 },
+    };
+  });
+}
+

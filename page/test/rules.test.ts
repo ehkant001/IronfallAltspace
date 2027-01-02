@@ -97,10 +97,23 @@ import {
   triggerJaegerDrop,
   triggerNuclearEject,
   triggerPilotGrapple,
+  activateTacticalBeltTool,
+  collectReactorPickup,
+  createInitialCloudDeck,
+  createInitialReactorPickups,
+  getCockpitBeltAnchor,
+  KAIJU_BREACH_PHASES,
+  REACTOR_PICKUP_RESPAWN_MS,
+  resolveKaijuBreachPhase,
+  startKaijuBreachPhase,
+  stepHorizontalCloudDeck,
+  TACTICAL_BELT_SLOTS,
+  tickReactorPickups,
   updateComfortSettings,
   WEAKPOINT_CORE_BONUS,
   WEAKPOINT_CRIT_MULTIPLIER,
 } from "../src/rules.ts";
+import { IronfallAudioEngine } from "../src/audio.ts";
 import { ENEMY_RIG_IDS, getEnemyPivotIds, listRegisteredSceneIds, SCENE_IDS } from "../src/sceneIds.ts";
 import { buildCommandValues, buildJumbotronValues, buildScoreboardValues } from "../src/ui.ts";
 
@@ -1374,5 +1387,133 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.equal(target.slug, "425991");
     assert.equal(target.worldName, "Ironfall Arena — WIP");
     assert.equal(target.expectedStatus, 1000);
+  });
+
+  it("supports player-following Cockpit Tactical Belt (Plasma Caster, Chain-Sword, Reactor Overdrive, Drift Sync)", () => {
+    const match = createInitialMatch("breach_defense", 1000);
+    const p = ensurePlayer(match, "u1", "Raleigh", "militia");
+    startRound(match, "breach_defense", 1000);
+
+    assert.deepEqual(
+      TACTICAL_BELT_SLOTS.map((s) => s.id),
+      ["plasma_caster", "chain_sword", "reactor_overdrive", "drift_sync"],
+    );
+
+    const anchor = getCockpitBeltAnchor({ x: 10, y: 1.2, z: -20 }, 90);
+    assert.ok(anchor.pos.x > 10.6 && Math.abs(anchor.pos.y - 2.08) < 0.01);
+    assert.equal(anchor.rotDeg.y, 90);
+
+    // Drift Sync toggles AI neural copilot handshake (+20% DMG)
+    const driftOn = activateTacticalBeltTool(match, "drift_sync", "u1", "medium", 1500);
+    assert.equal(driftOn.sfx, "drift");
+    assert.equal(driftOn.driftSyncPct, 100);
+    assert.equal(driftOn.damageMultiplier, 1.2);
+
+    // Plasma Caster deals boosted damage and builds Core meter
+    const plasma = activateTacticalBeltTool(match, "plasma_caster", "u1", "medium", 2000);
+    assert.equal(plasma.sfx, "plasma");
+    assert.ok(plasma.damage > 115);
+
+    // Chain-Sword cleaves with stagger and builds Core
+    const sword = activateTacticalBeltTool(match, "chain_sword", "u1", "medium", 2500);
+    assert.equal(sword.sfx, "chainsword");
+    assert.ok(sword.damage > 0);
+
+    // Reactor Overdrive charges +35% Core & grants overshield, then unleashes Core at 100%
+    p.coreMeter = 50;
+    const surge = activateTacticalBeltTool(match, "reactor_overdrive", "u1", "medium", 3000);
+    assert.equal(surge.sfx, "overdrive");
+    assert.equal(surge.coreActivated, false);
+    assert.equal(p.coreMeter, 85);
+    assert.ok(match.mechVitals.medium.overshield >= 150);
+
+    p.coreMeter = 100;
+    const core = activateTacticalBeltTool(match, "reactor_overdrive", "u1", "medium", 3500);
+    assert.equal(core.coreActivated, true);
+    assert.equal(p.coreMeter, 0);
+
+    // Toggle Drift Sync back off
+    const driftOff = activateTacticalBeltTool(match, "drift_sync", "u1", "medium", 4000);
+    assert.equal(driftOff.damageMultiplier, 1.0);
+  });
+
+  it("escalates 3 Kaiju Breach phases (Coastal Breach -> Reactor Surge -> Apex Collapse), Reactor Nodes, XZ clouds & WebAudio mute", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const match = createInitialMatch("breach_defense", 1000);
+    const p = ensurePlayer(match, "u1", "Mako", "militia");
+
+    assert.deepEqual(
+      KAIJU_BREACH_PHASES.map((ph) => ph.label),
+      ["COASTAL BREACH", "REACTOR SURGE", "APEX COLLAPSE"],
+    );
+
+    // Setup sanctuary blocks enemy attacks before battle starts
+    const lobbyAtk = applyEnemyAttack(match, "Boss_SiegeUnit", "u1", 50, { x: 20, y: 1.2, z: 0 }, 1200);
+    assert.equal(lobbyAtk.blockedBySanctuary, true);
+    assert.equal(lobbyAtk.damageApplied, 0);
+
+    const p1 = startKaijuBreachPhase(match, 1, 2000);
+    assert.equal(p1.phase.id, "coastal_breach");
+    assert.equal(resolveKaijuBreachPhase(match).index, 1);
+
+    const p2 = startKaijuBreachPhase(match, 2, 3000);
+    assert.equal(p2.phase.id, "reactor_surge");
+    assert.equal(match.breach.wave, 3);
+    assert.equal(resolveKaijuBreachPhase(match).index, 2);
+
+    const p3 = startKaijuBreachPhase(match, 3, 4000);
+    assert.equal(p3.phase.id, "apex_collapse");
+    assert.equal(match.breach.bossActive, true);
+    assert.equal(match.breach.bossHp, BOSS_MAX_HP);
+    assert.equal(resolveKaijuBreachPhase(match).index, 3);
+
+    // Verify scoreboard/jumbotron reflect escalated phase
+    assert.ok(String(buildScoreboardValues(match, 5000, p).lines.brandAndBest).includes("APEX COLLAPSE"));
+    assert.ok(String(buildJumbotronValues(match, 5000).lines.boss).includes("APEX COLLAPSE"));
+
+    // Glowing 3D Reactor pickup nodes collect & respawn cleanly
+    assert.equal(Object.keys(createInitialReactorPickups()).length, 3);
+    for (const id of SCENE_IDS.reactorPickups) {
+      assert.ok(listRegisteredSceneIds().includes(id), `missing ${id}`);
+    }
+    applyMechDamage(match, "medium", 600, 9000);
+    const picked = collectReactorPickup(match, "ReactorNode_1", "u1", "medium", 9500);
+    assert.equal(picked.collected, true);
+    assert.equal(p.coreMeter, 35);
+    assert.equal(collectReactorPickup(match, "ReactorNode_1", "u1", "medium", 10000).collected, false);
+    assert.deepEqual(tickReactorPickups(match, 9500 + REACTOR_PICKUP_RESPAWN_MS - 1), []);
+    assert.deepEqual(tickReactorPickups(match, 9500 + REACTOR_PICKUP_RESPAWN_MS), ["ReactorNode_1"]);
+
+    // Horizontal XZ cloud deck strictly enforces vy === 0, zero pitch/roll, constant Y
+    const c0 = createInitialCloudDeck(128, 2.0, 45);
+    const c1 = stepHorizontalCloudDeck(c0, 3.0, 360);
+    for (let i = 0; i < c0.length; i++) {
+      assert.equal(c1[i].vel.y, 0);
+      assert.equal(c1[i].pos.y, c0[i].pos.y);
+      assert.equal(c1[i].euler.x, 0);
+      assert.equal(c1[i].euler.z, 0);
+      assert.notEqual(c1[i].pos.x, c0[i].pos.x);
+    }
+
+    // Audio engine mute toggle is safe in headless Node (no AudioContext)
+    const audio = new IronfallAudioEngine();
+    assert.equal(audio.isMuted(), false);
+    assert.equal(audio.play("plasma"), false); // no AudioContext in Node
+    assert.equal(audio.toggleMute(), true);
+    assert.equal(audio.isMuted(), true);
+    assert.equal(audio.setMuted(false), false);
+
+    // SceneBuilder & WebRoot HTML assertions
+    const builder = fs.readFileSync(path.join(repoRoot, "Assets/Editor/IronfallAltspaceSceneBuilder.cs"), "utf8");
+    assert.match(builder, /BuildReactorPickupNode/);
+    const html = fs.readFileSync(path.join(repoRoot, "Assets/WebRoot/index.html"), "utf8");
+    assert.match(html, /world-asset/);
+    assert.match(html, /belt-plasma/);
+    assert.match(html, /phase-3/);
+    assert.match(html, /btn-mute/);
   });
 });

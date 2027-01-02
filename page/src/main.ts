@@ -10,6 +10,7 @@ import {
 import {
   activateReactorCore,
   activateSupplyPod,
+  activateTacticalBeltTool,
   addDropMeter,
   addWeaponHeat,
   ALL_MECH_WEIGHT_KEYS,
@@ -25,6 +26,8 @@ import {
   type BrandId,
   callTitanfall,
   canEnemyAttackPlayer,
+  type CloudDeckState,
+  collectReactorPickup,
   type ComfortSettings,
   completeGauntlet,
   computeEarnedMedals,
@@ -32,6 +35,7 @@ import {
   type ConsoleAction,
   consumeDashCharge,
   createInitialBreach,
+  createInitialCloudDeck,
   createInitialComfortSettings,
   createInitialConvoy,
   createInitialDrones,
@@ -45,6 +49,7 @@ import {
   createInitialMechModules,
   createInitialMechVitals,
   createInitialRangeTelemetry,
+  createInitialReactorPickups,
   cycleBrand,
   cycleComfortSettings,
   cycleHoloMapPing,
@@ -63,6 +68,7 @@ import {
   type EulerDeg,
   type GameMode,
   type GauntletGate,
+  getCockpitBeltAnchor,
   getDriftDamageMultiplier,
   getSetupSanctuaryStatus,
   handleGauntletGate,
@@ -93,6 +99,7 @@ import {
   recordRangeShot,
   rematchRound,
   resetRangeTargets,
+  resolveKaijuBreachPhase,
   runLaunchSoakCheck,
   selectMasteryCamo,
   selectNextLiveRangeTarget,
@@ -101,10 +108,14 @@ import {
   setWeatherPreset,
   SETUP_SANCTUARY_GRACE_MS,
   startBreachWave,
+  startKaijuBreachPhase,
   startRound,
   stealPowerBattery,
   stepEnemyAnimations,
+  stepHorizontalCloudDeck,
   swapJaegerModule,
+  TACTICAL_BELT_SLOTS,
+  type TacticalBeltToolId,
   TITAN_SPECS,
   type Team,
   type TitanClass,
@@ -113,6 +124,7 @@ import {
   tickFuelCellRespawns,
   tickHardpoints,
   tickReactorConvoy,
+  tickReactorPickups,
   tickShieldRegen,
   tickWeaponHeat,
   traversePilotTunnel,
@@ -125,6 +137,7 @@ import {
   type Vec3,
   type WeatherPreset,
 } from "./rules.ts";
+import { IronfallAudioEngine } from "./audio.ts";
 import { ENEMY_RIG_IDS, type EnemyRigId, getEnemyPivotIds, SCENE_IDS } from "./sceneIds.ts";
 import { type ArenaBoards, createArenaBoards } from "./ui.ts";
 
@@ -257,6 +270,15 @@ function hydrateMatch(raw: unknown): MatchState | null {
   }
   if (parsed.gauntletStartedAtMs === undefined) {
     parsed.gauntletStartedAtMs = null;
+  }
+  if (!parsed.reactorPickups) {
+    parsed.reactorPickups = createInitialReactorPickups();
+  }
+  if (!parsed.activeBeltTool) {
+    parsed.activeBeltTool = "plasma_caster";
+  }
+  if (typeof parsed.audioMuted !== "boolean") {
+    parsed.audioMuted = false;
   }
   return parsed;
 }
@@ -512,6 +534,13 @@ async function bootWorld(): Promise<void> {
   let lastSanctuarySignature = "";
 
   const targetActiveMemo = new Map<string, boolean>();
+  const audioEngine = new IronfallAudioEngine();
+  audioEngine.setMuted(Boolean(match.audioMuted));
+  audioEngine.setAudioMix(match.comfort?.audioMix ?? "full");
+  let cloudDeck: CloudDeckState[] = createInitialCloudDeck(128, 1.6, 72);
+  const reactorObjects = new Map<string, BS.GameObject>();
+  const beltObjects = new Map<TacticalBeltToolId, BS.GameObject>();
+  let beltAnchorGo: BS.GameObject | null = null;
   let boards: ArenaBoards | null = null;
 
   function getCurrentPlayerPos(): Vec3 {
@@ -588,6 +617,19 @@ async function bootWorld(): Promise<void> {
         );
       }
     }
+    for (const [id, obj] of reactorObjects.entries()) {
+      const active = match.reactorPickups?.[id]?.active ?? true;
+      if (targetActiveMemo.get(id) !== active) {
+        targetActiveMemo.set(id, active);
+        targetUpdates.push(
+          obj.SetActive(active).catch(() => {
+            targetActiveMemo.delete(id);
+          }),
+        );
+      }
+    }
+    audioEngine.setMuted(Boolean(match.audioMuted));
+    audioEngine.setAudioMix(match.comfort?.audioMix ?? "full");
     if (targetUpdates.length > 0) {
       await Promise.all(targetUpdates);
     }
@@ -640,7 +682,8 @@ async function bootWorld(): Promise<void> {
       void persistMatch();
     },
     onCycleComfort: () => {
-      cycleComfortSettings(match);
+      const c = cycleComfortSettings(match);
+      audioEngine.setAudioMix(c.audioMix);
       void persistMatch();
     },
     onCycleWeather: () => {
@@ -652,6 +695,20 @@ async function bootWorld(): Promise<void> {
       const next = PILOT_GADGET_ORDER[(idx + 1) % PILOT_GADGET_ORDER.length];
       deployPilotGadget(match, meUid, next);
       void persistMatch();
+    },
+    onCycleKaijuPhase: () => {
+      const cur = resolveKaijuBreachPhase(match).index;
+      const next = (cur === 3 ? 1 : cur + 1) as 1 | 2 | 3;
+      void api.startKaijuPhase(next);
+    },
+    onActivateBelt: () => {
+      const order: readonly TacticalBeltToolId[] = TACTICAL_BELT_SLOTS.map((s) => s.id);
+      const idx = order.indexOf(match.activeBeltTool ?? "plasma_caster");
+      const nextTool = order[(idx + 1) % order.length];
+      void api.activateTacticalBelt(nextTool);
+    },
+    onToggleMute: () => {
+      void api.toggleMute();
     },
     onResetTargets: () => {
       resetRangeTargets(match);
@@ -714,8 +771,16 @@ async function bootWorld(): Promise<void> {
 
     const respawned = tickDroneRespawns(match, now);
     const fuelRespawned = tickFuelCellRespawns(match, now);
+    const reactorRespawned = tickReactorPickups(match, now);
+    cloudDeck = stepHorizontalCloudDeck(cloudDeck, DRONE_TICK_MS / 1000, 360);
     const pos = getCurrentPlayerPos();
-    if (respawned.length > 0 || fuelRespawned.length > 0 || hardpointChanged) {
+    if (beltAnchorGo) {
+      const anchor = getCockpitBeltAnchor(pos, 0);
+      void beltAnchorGo
+        .SetPosition(new BS.Vector3(anchor.pos.x, anchor.pos.y, anchor.pos.z))
+        .catch(() => undefined);
+    }
+    if (respawned.length > 0 || fuelRespawned.length > 0 || reactorRespawned.length > 0 || hardpointChanged) {
       void persistMatch();
     } else if (match.phase === "playing") {
       queueSceneWork(() => {
@@ -759,8 +824,11 @@ async function bootWorld(): Promise<void> {
         const atk = applyEnemyAttack(match, pose.id, meUid, pose.attackDamage, pos, now);
         if (atk.attacked && !atk.blockedBySanctuary) {
           playerDamaged = true;
+          audioEngine.play("hit");
           blasts.burstAt({ x: pos.x, y: pos.y + 1.2, z: pos.z + 1.5 });
           void scene.ShowToast?.(`[UNDER FIRE] ${pose.id} (-${atk.damageApplied})`).catch(() => undefined);
+        } else if (atk.blockedBySanctuary) {
+          audioEngine.play("sanctuary_block");
         }
       }
     }
@@ -796,6 +864,64 @@ async function bootWorld(): Promise<void> {
       enterSetupLobby(match);
       await persistMatch();
       return getSetupSanctuaryStatus(match, getCurrentPlayerPos(), Date.now());
+    },
+    getTacticalBeltAnchor: (yawDeg = 0) => getCockpitBeltAnchor(getCurrentPlayerPos(), yawDeg),
+    activateTacticalBelt: async (toolId: TacticalBeltToolId) => {
+      audioEngine.unlock();
+      const p = ensurePlayer(match, meUid, meName);
+      const weight: MechWeightKey =
+        p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+      const res = activateTacticalBeltTool(match, toolId, meUid, weight, Date.now());
+      audioEngine.play(res.sfx);
+      if (res.targetId) {
+        markEnemyHitStagger(enemyRuntimes, res.targetId, Date.now());
+        tracers.burstAt({ x: 18, y: 4.5, z: 0 });
+        if (res.sfx === "chainsword" || res.coreActivated) {
+          blasts.burstAt({ x: 20, y: 4.5, z: 0 });
+        }
+      }
+      await persistMatch();
+      await scene.ShowToast?.(res.message).catch(() => undefined);
+      return res;
+    },
+    startKaijuPhase: async (phaseIndex: 1 | 2 | 3) => {
+      audioEngine.unlock();
+      const res = startKaijuBreachPhase(match, phaseIndex, Date.now());
+      audioEngine.play("breach_alarm");
+      await persistMatch();
+      await scene.ShowToast?.(res.phase.callout).catch(() => undefined);
+      return res;
+    },
+    collectReactorPickup: async (nodeId: string) => {
+      audioEngine.unlock();
+      const p = ensurePlayer(match, meUid, meName);
+      const weight: MechWeightKey =
+        p.titanClass === "striker" ? "light" : p.titanClass === "heavy" ? "heavy" : "medium";
+      const res = collectReactorPickup(match, nodeId, meUid, weight, Date.now());
+      if (res.collected) {
+        audioEngine.play("pickup");
+        await persistMatch();
+        await scene.ShowToast?.(`REACTOR NODE: +35% Core | +200 Shield`).catch(() => undefined);
+      }
+      return res;
+    },
+    isMuted: () => audioEngine.isMuted(),
+    setMuted: async (muted: boolean) => {
+      const m = audioEngine.setMuted(muted);
+      match.audioMuted = m;
+      await persistMatch();
+      return m;
+    },
+    toggleMute: async () => {
+      const m = audioEngine.toggleMute();
+      match.audioMuted = m;
+      await persistMatch();
+      return m;
+    },
+    getCloudStates: () => cloudDeck.map((c) => ({ ...c, pos: { ...c.pos }, vel: { ...c.vel }, euler: { ...c.euler } })),
+    stepClouds: (dtSec = 0.5) => {
+      cloudDeck = stepHorizontalCloudDeck(cloudDeck, dtSec, 360);
+      return cloudDeck;
     },
     dispose: () => {
       clearInterval(ruleTickTimer);
@@ -1645,7 +1771,85 @@ async function bootWorld(): Promise<void> {
         }
       })(),
     ]),
+    // Bind glowing 3D Reactor pickup nodes (scene-authored or runtime-spawned fallback)
+    ...SCENE_IDS.reactorPickups.map(async (nodeId) => {
+      let nodeObj = await scene.Find(nodeId).catch(() => null);
+      if (!nodeObj) {
+        try {
+          const def = match.reactorPickups?.[nodeId] ?? createInitialReactorPickups()[nodeId];
+          const bsAny = BS as unknown as {
+            GameObject?: new (opts: Record<string, unknown>) => { Async: () => Promise<BS.GameObject> };
+            Sphere?: new (opts: Record<string, unknown>) => unknown;
+            Material?: new (opts: Record<string, unknown>) => unknown;
+            Vector3?: new (x: number, y: number, z: number) => BS.Vector3;
+            Vector4?: new (x: number, y: number, z: number, w: number) => unknown;
+          };
+          if (bsAny.GameObject && bsAny.Sphere && bsAny.Material && bsAny.Vector3 && bsAny.Vector4 && def) {
+            const go = await new bsAny.GameObject({
+              name: nodeId,
+              localPosition: new bsAny.Vector3(def.pos.x, def.pos.y, def.pos.z),
+            }).Async();
+            const goAny = go as unknown as { AddComponent?: (c: unknown) => Promise<unknown> };
+            await goAny.AddComponent?.(new bsAny.Sphere({ radius: 0.72, widthSegments: 20, heightSegments: 14 }));
+            await goAny.AddComponent?.(new bsAny.Material({ shaderName: "Unlit/Diffuse", color: new bsAny.Vector4(0.11, 0.84, 1.0, 1) }));
+            nodeObj = go;
+          }
+        } catch {
+          nodeObj = null;
+        }
+      }
+      if (!nodeObj) return;
+      reactorObjects.set(nodeId, nodeObj);
+      nodeObj.On("click", () => void api.collectReactorPickup(nodeId));
+      nodeObj.On("trigger-enter", (ev) => {
+        if (ev.detail?.user && !ev.detail.user.isLocal) return;
+        void api.collectReactorPickup(nodeId);
+      });
+    }),
   ]);
+
+  // Mount player-following 3D Cockpit Tactical Belt (waist-high anchor with 4 clickable nodes)
+  try {
+    beltAnchorGo = await scene.Find(SCENE_IDS.cockpitTacticalBelt).catch(() => null);
+    const bsAny = BS as unknown as {
+      GameObject?: new (opts: Record<string, unknown>) => { Async: () => Promise<BS.GameObject> };
+      Sphere?: new (opts: Record<string, unknown>) => unknown;
+      Material?: new (opts: Record<string, unknown>) => unknown;
+      Vector3?: new (x: number, y: number, z: number) => BS.Vector3;
+      Vector4?: new (x: number, y: number, z: number, w: number) => unknown;
+    };
+    if (!beltAnchorGo && bsAny.GameObject && bsAny.Vector3) {
+      const startAnchor = getCockpitBeltAnchor(getCurrentPlayerPos(), 0);
+      beltAnchorGo = await new bsAny.GameObject({
+        name: SCENE_IDS.cockpitTacticalBelt,
+        localPosition: new bsAny.Vector3(startAnchor.pos.x, startAnchor.pos.y, startAnchor.pos.z),
+      }).Async();
+    }
+    if (beltAnchorGo && bsAny.GameObject && bsAny.Sphere && bsAny.Material && bsAny.Vector3 && bsAny.Vector4) {
+      for (const slot of TACTICAL_BELT_SLOTS) {
+        const cleanHex = slot.colorHex.replace("#", "");
+        const n = parseInt(cleanHex, 16);
+        const r = ((n >> 16) & 255) / 255;
+        const g = ((n >> 8) & 255) / 255;
+        const b = (n & 255) / 255;
+        const btn = await new bsAny.GameObject({
+          name: `Belt_${slot.id}`,
+          parent: beltAnchorGo,
+          localPosition: new bsAny.Vector3(slot.offsetLocal.x, slot.offsetLocal.y, slot.offsetLocal.z),
+        }).Async();
+        const btnAny = btn as unknown as { AddComponent?: (c: unknown) => Promise<unknown> };
+        await btnAny.AddComponent?.(new bsAny.Sphere({ radius: 0.08, widthSegments: 16, heightSegments: 12 }));
+        await btnAny.AddComponent?.(new bsAny.Material({ shaderName: "Unlit/Diffuse", color: new bsAny.Vector4(r, g, b, 1) }));
+        btn.On("click", () => void api.activateTacticalBelt(slot.id));
+        beltObjects.set(slot.id, btn);
+      }
+    }
+  } catch {
+    // Non-fatal on older BS runtimes.
+  }
+
+  // Silence unused lint on beltObjects map reference while preserving handle for future state tinting
+  void beltObjects.size;
 
   (globalThis as unknown as { __IRONFALL__?: typeof api }).__IRONFALL__ = api;
   queueSceneWork(syncSceneVisuals);
@@ -1658,8 +1862,66 @@ async function bootWorld(): Promise<void> {
   }
 }
 
+function bootBrowserPreview(): void {
+  if (typeof document === "undefined" || typeof BS !== "undefined") return;
+  const statusEl = document.getElementById("tactical-status");
+  const muteBtn = document.getElementById("btn-mute");
+  if (!statusEl && !muteBtn) return;
+
+  const audio = new IronfallAudioEngine();
+  ensurePlayer(match, "browser-pilot", "Pilot");
+
+  const setStatus = (msg: string): void => {
+    if (statusEl) statusEl.textContent = msg;
+  };
+  const refreshPhaseBtns = (activeIdx: 1 | 2 | 3): void => {
+    ([1, 2, 3] as const).forEach((idx) => {
+      document.getElementById(`phase-${idx}`)?.classList.toggle("active", idx === activeIdx);
+    });
+  };
+  const bindBelt = (elId: string, toolId: TacticalBeltToolId): void => {
+    document.getElementById(elId)?.addEventListener("click", () => {
+      audio.unlock();
+      const res = activateTacticalBeltTool(match, toolId, "browser-pilot", "medium", Date.now());
+      audio.play(res.sfx);
+      const kp = resolveKaijuBreachPhase(match);
+      const nodes = Object.values(match.reactorPickups ?? {}).filter((n) => n.active).length;
+      setStatus(`${res.message} · Phase ${kp.index}/3 ${kp.label} · Core ${Math.round(res.coreMeter)}% · Nodes ${nodes}/3`);
+    });
+  };
+  bindBelt("belt-plasma", "plasma_caster");
+  bindBelt("belt-sword", "chain_sword");
+  bindBelt("belt-overdrive", "reactor_overdrive");
+  bindBelt("belt-drift", "drift_sync");
+
+  ([1, 2, 3] as const).forEach((idx) => {
+    document.getElementById(`phase-${idx}`)?.addEventListener("click", () => {
+      audio.unlock();
+      const res = startKaijuBreachPhase(match, idx, Date.now());
+      audio.play("breach_alarm");
+      refreshPhaseBtns(idx);
+      setStatus(`${res.phase.callout} Boss HP: ${res.breach.bossHp}/${res.breach.bossMaxHp} · Clouds: XZ (vy = 0).`);
+    });
+  });
+
+  muteBtn?.addEventListener("click", () => {
+    audio.unlock();
+    const muted = audio.toggleMute();
+    match.audioMuted = muted;
+    muteBtn.textContent = muted ? "SFX: MUTED" : "SFX: ON";
+    setStatus(muted ? "Combat & Overdrive WebAudio SFX muted." : "Combat & Overdrive WebAudio SFX active.");
+  });
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("bs-loaded", () => {
     void bootWorld();
   });
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootBrowserPreview);
+    } else {
+      bootBrowserPreview();
+    }
+  }
 }
