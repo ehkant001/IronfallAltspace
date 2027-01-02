@@ -1554,7 +1554,9 @@ describe("Ironfall Arena Altspace game rules & Proving Grounds", () => {
     assert.doesNotMatch(html, /[—-]\s*WIP/);
     assert.match(html, /og:image" content="world-card-16x9\.png"/);
     const poses = JSON.parse(read("Assets/Editor/capture-poses.json"));
-    const names = poses.poses.map((p: { name: string }) => p.name);
-    for (const n of ["hero_card_16x9", "hero_header", "spawn_clear", "bay_console", "holomap_side"]) assert.ok(names.includes(n), `pose ${n}`);
+    assert.equal(poses.hero_card_16x9?.name, "hero_card_16x9");
+    assert.equal(poses.hero_header?.name, "hero_header");
+    const closeups = (poses.closeups ?? []).map((p: { name: string }) => p.name);
+    for (const n of ["spawn_clear", "bay_console", "holomap_side"]) assert.ok(closeups.includes(n), `closeup ${n}`);
   });
 });
