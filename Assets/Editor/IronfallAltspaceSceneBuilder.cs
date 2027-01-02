@@ -116,13 +116,13 @@ namespace IronfallAltspace.Editor
             var carbineClip = LoadAudio("carbine.wav");
             var launcherClip = LoadAudio("launcher.wav");
 
-            BuildGroundedConsoleBoard(arrival.transform, "Board_CommandConsole", new Vector3(-14f, 0f, -76f), Quaternion.Euler(0f, 32f, 0f), new Vector3(4.0f, 2.4f, 0.16f), matHull, matSteel, matCyanGlow);
+            BuildGroundedConsoleBoard(arrival.transform, "Board_CommandConsole", new Vector3(-17f, 0f, -83f), Quaternion.Euler(0f, 32f, 0f), new Vector3(4.0f, 2.4f, 0.16f), matHull, matSteel, matCyanGlow);
             BuildWeaponRack(arrival.transform, "Rack_Militia", new Vector3(-19.5f, 0f, -73f), Quaternion.Euler(0f, 42f, 0f), matSteel, matWeapon, matCyanGlow, matOrangeGlow, weaponGraph, carbineClip, launcherClip);
-            BuildOverheadSign(arrival.transform, "Sign_PilotArmory", new Vector3(-15.5f, 4.8f, -75f), Quaternion.Euler(0f, 35f, 0f), "PILOT ARMORY & BRAND CONSOLE", 7.8f, matHull, matCyanGlow);
+            BuildOverheadSign(arrival.transform, "Sign_PilotArmory", new Vector3(-18.5f, 4.8f, -82f), Quaternion.Euler(0f, 35f, 0f), "PILOT ARMORY & BRAND CONSOLE", 7.8f, matHull, matCyanGlow);
 
             // Right Flank (X=+14, Z=-76, angled -32° inward): Proving Grounds Telemetry Scoreboard + Overhead Sign
-            BuildGroundedConsoleBoard(arrival.transform, "Board_Scoreboard", new Vector3(14f, 0f, -76f), Quaternion.Euler(0f, -32f, 0f), new Vector3(4.6f, 2.5f, 0.16f), matHull, matSteel, matAmberGlow);
-            BuildOverheadSign(arrival.transform, "Sign_Telemetry", new Vector3(14f, 4.8f, -76f), Quaternion.Euler(0f, -32f, 0f), "SHATTERDOME WAR TELEMETRY", 7.8f, matHull, matAmberGlow);
+            BuildGroundedConsoleBoard(arrival.transform, "Board_Scoreboard", new Vector3(20f, 0f, -77f), Quaternion.Euler(0f, -42f, 0f), new Vector3(4.6f, 2.5f, 0.16f), matHull, matSteel, matAmberGlow);
+            BuildOverheadSign(arrival.transform, "Sign_Telemetry", new Vector3(20f, 4.8f, -77f), Quaternion.Euler(0f, -42f, 0f), "SHATTERDOME WAR TELEMETRY", 7.8f, matHull, matAmberGlow);
 
             // Setup Sanctuary safe-zone trigger volume (|x| <= 18 && z <= -34) and perimeter threshold line
             var sanctuaryZone = new GameObject("SetupSanctuary_Zone");
@@ -134,7 +134,7 @@ namespace IronfallAltspace.Editor
             sanctuaryCol.isTrigger = true;
             sanctuaryCol.size = new Vector3(36f, 12f, 56f);
             MakeBox(arrival.transform, "SanctuaryThresholdLine", new Vector3(0f, 0.10f, -34f), new Vector3(36f, 0.05f, 0.45f), matCyanGlow, false);
-            BuildOverheadSign(arrival.transform, "Sign_SetupSanctuary", new Vector3(0f, 5.4f, -34f), Quaternion.Euler(0f, 180f, 0f), "SETUP SANCTUARY ACTIVE -- CONFIGURE LOADOUT & CLICK START ROUND", 16.0f, matHull, matCyanGlow, 1.35f, 3.8f);
+            BuildOverheadSign(arrival.transform, "Sign_SetupSanctuary", new Vector3(0f, 7.4f, -34f), Quaternion.Euler(0f, 180f, 0f), "SETUP SANCTUARY ACTIVE -- CONFIGURE LOADOUT & CLICK START ROUND", 16.0f, matHull, matCyanGlow, 1.35f, 3.8f);
 
             // Secondary Weapon Rack on North-East Range Flank
             BuildWeaponRack(arrival.transform, "Rack_Apex", new Vector3(24f, 0f, 74f), Quaternion.Euler(0f, 180f, 0f), matSteel, matWeapon, matOrangeGlow, matAmberGlow, weaponGraph, carbineClip, launcherClip);
@@ -177,7 +177,7 @@ namespace IronfallAltspace.Editor
                 mechBay.transform, "Mech_Light_Strider", MechClass.LightStrider,
                 new Vector3(-72f, 0.34f, -42f), faceEast,
                 rideLib, lightPalette, lightGraph, pulseClip, "VKD-01", salvoClip, dashClip, stompClip, coreClip);
-            BuildOverheadSign(mechBay.transform, "Sign_Bay01", new Vector3(-72f, 26.5f, -42f), faceEast, "BAY 01: STRIDER [20m]", 18.0f, matHull, matCyanGlow, 3.0f, 9.5f);
+            BuildOverheadSign(mechBay.transform, "Sign_Bay01", new Vector3(-72f, 26.5f, -42f), faceEast, "BAY 01: STRIKER [20m]", 18.0f, matHull, matCyanGlow, 3.0f, 9.5f);
 
             // Bay 02: VANGUARD [23m]
             MechKitbashBuilder.BuildTurntablePad(mechBay.transform, "MechPad_Medium", new Vector3(-72f, 0f, 0f), rideLib, matSteel, matHull, matTealGlow);
@@ -194,6 +194,11 @@ namespace IronfallAltspace.Editor
                 new Vector3(-72f, 0.34f, 42f), faceEast,
                 rideLib, heavyPalette, heavyGraph, rotaryClip, "IFH-03", salvoClip, dashClip, stompClip, coreClip);
             BuildOverheadSign(mechBay.transform, "Sign_Bay03", new Vector3(-72f, 31.5f, 42f), faceEast, "BAY 03: COLOSSUS [26m]", 19.5f, matHull, matOrangeGlow, 3.0f, 9.5f);
+
+            // 3 physical Mech Boarding Bay consoles with crisp baked header + button plates (Striker / Vanguard / Colossus)
+            BuildMechBayControls(mechBay.transform, "Striker", -42f, matSteel, matHull, matCyanGlow);
+            BuildMechBayControls(mechBay.transform, "Vanguard", 0f, matSteel, matHull, matTealGlow);
+            BuildMechBayControls(mechBay.transform, "Colossus", 42f, matSteel, matHull, matOrangeGlow);
 
             // NORTH SPECIALIST HANGAR WING (Bays 04–06 at Z=+54, X=-34/0/+34, facing -Z South into Grand War Floor!)
             var sniperPalette = LoadBrandPalette("HyperionLabs", 1, matCobalt, matHull, matChrome, matCyanGlow);
@@ -300,8 +305,8 @@ namespace IronfallAltspace.Editor
             BuildHardpointZone(tacticsRoot.transform, "Hardpoint_Bravo", new Vector3(12f, 0f, 0f), "HARDPOINT B", matSteel, matAmberGlow);
             BuildHardpointZone(tacticsRoot.transform, "Hardpoint_Charlie", new Vector3(-18f, 0f, 26f), "HARDPOINT C", matSteel, matOrangeGlow);
 
-            // Orbital Jaeger Sky-Drop Beacon Pad on Center-South Apron
-            BuildJaegerDropBeacon(tacticsRoot.transform, new Vector3(0f, 0f, -52f), matSteel, matCyanGlow, matAmberGlow);
+            // Orbital Jaeger Sky-Drop Beacon Pad on the East Apron (off the spawn centerline: x=[-2,2] stays clear of vertical beams/poles)
+            BuildJaegerDropBeacon(tacticsRoot.transform, new Vector3(34f, 0f, -52f), matSteel, matCyanGlow, matAmberGlow);
 
             // 4 Glowing Cyan Pilot Vertical Jump-Pads (launches Pilots up to Y=17.5m Conn-Pod Catwalk & flanks!)
             var jumpPadGraph = IronfallGameplayGraphBuilder.LoadGraph(IronfallGameplayGraphBuilder.PilotJumpPadPath);
@@ -318,7 +323,7 @@ namespace IronfallAltspace.Editor
             BuildFuelCell(tacticsRoot.transform, "FuelCell_4", new Vector3(52f, 0f, 18f), matSteel, matHazard, matOrangeGlow);
 
             // v20 2 Supply Drop Pods (Core +50% gold pod & Repair emerald pod) + West Hangar Repair Bay!
-            BuildSupplyPod(tacticsRoot.transform, "SupplyPod_Core", new Vector3(2f, 0f, -34f), "[ +50% REACTOR CORE ]", matSteel, matAmberGlow);
+            BuildSupplyPod(tacticsRoot.transform, "SupplyPod_Core", new Vector3(9f, 0f, -34f), "[ +50% REACTOR CORE ]", matSteel, matAmberGlow);
             BuildSupplyPod(tacticsRoot.transform, "SupplyPod_Repair", new Vector3(2f, 0f, 34f), "[ REPAIR BATTERY ]", matSteel, matTealGlow);
             BuildRepairBay(tacticsRoot.transform, "RepairBay_West", new Vector3(-34f, 0f, -56f), matSteel, matTealGlow);
 
@@ -330,8 +335,8 @@ namespace IronfallAltspace.Editor
             // v22 Elevated Shatterdome Glass Spectator Balcony (Y=22.0m, South Wall) + Ground Teleport Kiosk!
             BuildSpectatorBalcony(arena.transform, matSteel, matHull, matGrating, matCyanGlow, matAmberGlow);
 
-            // v31 3D Holographic Battlefield Command Table at Spawn Arrival Plaza (waist height Y=1.05m -> zero blocked sightlines!)
-            BuildHoloMapTable(arrival.transform, new Vector3(0f, 0f, -74f), matSteel, matHull, matCyanGlow, matAmberGlow, matOrangeGlow);
+            // v31 3D Holographic Battlefield Command Table at Spawn Arrival Plaza (waist height Y=1.05m, angled off-center at x=-10.5 -> open panoramic bay sightlines!)
+            BuildHoloMapTable(arrival.transform, new Vector3(-10.5f, 0f, -74f), Quaternion.Euler(0f, -46f, 0f), matSteel, matHull, matCyanGlow, matAmberGlow, matOrangeGlow);
 
             // v34–v37 Chapter 3 Pilot Grapple Nodes, Tactical Gadget Station & Dynamic Weather Searchlight Rig!
             BuildGrappleNode(tacticsRoot.transform, "GrappleNode_1", new Vector3(-48f, 22.0f, -30f), matSteel, matCyanGlow);
@@ -455,6 +460,11 @@ namespace IronfallAltspace.Editor
             AltspaceCreatorSdkBinder.BindActiveScene(exitOnBatchMode: false, saveScene: false);
             AltspaceQuestOptimizer.Run(saveAndExit: false);
             var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (active.IsValid())
+            {
+                // Hard Quest budget: combine static hangar/floor/truss sub-meshes per material, cap realtime lights at 4
+                IronfallStaticCombiner.EnforceBudget(active);
+            }
             if (active.IsValid())
             {
                 EditorSceneManager.MarkSceneDirty(active);
@@ -1189,11 +1199,110 @@ namespace IronfallAltspace.Editor
             tmp.rectTransform.sizeDelta = new Vector2(3.7f, 0.88f);
         }
 
-        private static void BuildHoloMapTable(Transform parent, Vector3 pos, Material steelMat, Material hullMat, Material cyanGlow, Material amberGlow, Material orangeGlow)
+        // =========================================================================
+        // 3-BAY PHYSICAL CONTROLS (crisp 1024x256 baked plates; persistent URP Lit .mat assets)
+        // =========================================================================
+        private const string PlateTexDir = "Assets/Ironfall/Textures/plates";
+
+        private static Material SavePlateMat(string plateName)
+        {
+            string matPath = $"Assets/Materials/Mat_{plateName}.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            string texPath = $"{PlateTexDir}/{plateName}.png";
+            if (File.Exists(texPath)) AssetDatabase.ImportAsset(texPath, ImportAssetOptions.ForceSynchronousImport);
+            var imp = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (imp != null && (imp.wrapMode != TextureWrapMode.Clamp || imp.maxTextureSize < 1024 || imp.mipmapEnabled))
+            {
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.maxTextureSize = 1024;
+                imp.mipmapEnabled = false; // baked signage stays razor crisp at 1.2 m
+                imp.filterMode = FilterMode.Bilinear;
+                imp.anisoLevel = 4;
+                imp.SaveAndReimport();
+            }
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+
+            bool isNew = existing == null;
+            var mat = isNew ? new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = $"Mat_{plateName}" } : existing;
+            mat.SetColor("_BaseColor", Color.white);
+            if (tex != null) mat.SetTexture("_BaseMap", tex);
+            mat.SetFloat("_Metallic", 0f);
+            mat.SetFloat("_Smoothness", 0.18f);
+            if (isNew) AssetDatabase.CreateAsset(mat, matPath);
+            else EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static GameObject MakePlateQuad(Transform parent, string name, Vector3 localPos, Vector3 localEuler, Vector2 size, Material plateMat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(localEuler);
+            go.transform.localScale = new Vector3(size.x, size.y, 1f);
+            go.GetComponent<MeshRenderer>().sharedMaterial = plateMat;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.isStatic = true;
+            return go;
+        }
+
+        /// <summary>
+        /// One Mech Boarding Bay control cluster east of the mech (player side): a lit hanging header plate plus a waist-high
+        /// (0.95 m) angled console with 3 big click plates: 1. BOARD MECH / 2. TEST WEAPONS / 3. LAUNCH 3-WAVE KAIJU BREACH.
+        /// Click targets carry BSObjectId (Bay_&lt;Name&gt;_BoardMech / _TestWeapons / _LaunchKaiju) and are bound in page/src/main.ts.
+        /// </summary>
+        private static void BuildMechBayControls(Transform parent, string bayName, float bayZ, Material steelMat, Material hullMat, Material glowMat)
+        {
+            string lower = bayName.ToLowerInvariant();
+            var root = new GameObject($"BayControls_{bayName}");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = new Vector3(-46f, 0f, bayZ); // 26 m east of the mech (x=-72), clear of the 18.5 m turntable
+            root.transform.localRotation = Quaternion.Euler(0f, 90f, 0f); // local +Z faces East; player approaches from +X looking West
+
+            // Header plate on two slim posts (centre y = 5.4 m, 9.6 x 2.4 m plate: readable from the bay approach and the console)
+            var headerMat = SavePlateMat($"plate_bay_{lower}");
+            MakeBox(root.transform, "HeaderPostL", new Vector3(-4.9f, 3.2f, 0f), new Vector3(0.24f, 6.4f, 0.24f), steelMat, false);
+            MakeBox(root.transform, "HeaderPostR", new Vector3(4.9f, 3.2f, 0f), new Vector3(0.24f, 6.4f, 0.24f), steelMat, false);
+            MakeBox(root.transform, "HeaderBacking", new Vector3(0f, 5.4f, -0.10f), new Vector3(10.0f, 2.7f, 0.16f), hullMat, false);
+            MakeBox(root.transform, "HeaderTrim", new Vector3(0f, 3.98f, -0.05f), new Vector3(10.0f, 0.08f, 0.24f), glowMat, false);
+            // Quad front faces local -Z; rotate 180° so the crisp plate faces the approaching pilot (local +Z = East)
+            MakePlateQuad(root.transform, $"Bay_{bayName}_Header", new Vector3(0f, 5.4f, 0.0f), new Vector3(0f, 180f, 0f), new Vector2(9.6f, 2.4f), headerMat);
+
+            // Waist-high console desk (0.95 m) 3 m in front of the header (pilot side), plates tilted 25° up toward the pilot
+            var desk = new GameObject($"BayConsole_{bayName}");
+            desk.transform.SetParent(root.transform, false);
+            desk.transform.localPosition = new Vector3(0f, 0f, 3.0f);
+            MakeBox(desk.transform, "ConsolePlinth", new Vector3(0f, 0.42f, 0f), new Vector3(5.4f, 0.84f, 0.9f), hullMat, true);
+            MakeBox(desk.transform, "ConsoleDeckTrim", new Vector3(0f, 0.86f, 0.0f), new Vector3(5.5f, 0.05f, 1.0f), glowMat, false);
+
+            string[] plates = { "plate_btn_board", "plate_btn_weapons", "plate_btn_launch" };
+            string[] idSuffix = { "BoardMech", "TestWeapons", "LaunchKaiju" };
+            float[] xs = { -1.75f, 0.0f, 1.75f };
+            for (int i = 0; i < 3; i++)
+            {
+                var btnRoot = new GameObject($"Bay_{bayName}_{idSuffix[i]}");
+                btnRoot.transform.SetParent(desk.transform, false);
+                btnRoot.transform.localPosition = new Vector3(xs[i], 1.02f, 0.0f);
+                btnRoot.transform.localRotation = Quaternion.Euler(25f, 180f, 0f); // face the pilot (+Z), tilted up like a console desk
+                btnRoot.layer = 5;
+                btnRoot.AddComponent<BSObjectId>();
+                var col = btnRoot.AddComponent<BoxCollider>();
+                col.size = new Vector3(1.60f, 0.40f, 0.06f);
+
+                var btnBack = MakeBox(btnRoot.transform, "BtnBacking", new Vector3(0f, 0f, 0.035f), new Vector3(1.68f, 0.46f, 0.05f), hullMat, false);
+                btnBack.isStatic = false;
+                var face = MakePlateQuad(btnRoot.transform, "BtnPlate", new Vector3(0f, 0f, -0.0f), Vector3.zero, new Vector2(1.60f, 0.40f), SavePlateMat(plates[i]));
+                face.isStatic = false;
+            }
+        }
+
+        private static void BuildHoloMapTable(Transform parent, Vector3 pos, Quaternion rot, Material steelMat, Material hullMat, Material cyanGlow, Material amberGlow, Material orangeGlow)
         {
             var root = new GameObject("HoloMap_Table");
             root.transform.SetParent(parent, false);
             root.transform.localPosition = pos;
+            root.transform.localRotation = rot; // angled toward spawn, off the x=[-2,2] centerline
             root.layer = 5;
             root.AddComponent<BSObjectId>();
 
@@ -1723,17 +1832,8 @@ namespace IronfallAltspace.Editor
 
         private static void PlaceRideStructureLod(Transform parent, string name, string fbxFileName, string lodToken, Vector3 pos, Vector3 rot, Vector3 targetSize, Material mat)
         {
-            string path = $"{EquipmentFolder}/{fbxFileName}";
-            var assets = AssetDatabase.LoadAllAssetsAtPath(path);
-            if (assets == null || assets.Length == 0) return;
-
-            Mesh chosen = null;
-            foreach (var obj in assets)
-            {
-                if (!(obj is Mesh m)) continue;
-                if (chosen == null) chosen = m;
-                if (m.name.IndexOf(lodToken, StringComparison.OrdinalIgnoreCase) >= 0) { chosen = m; break; }
-            }
+            // Low-poly LOD2 silhouette only (tri-capped; never falls back to heavy LOD0 Coney ride geometry)
+            Mesh chosen = MechKitbashBuilder.PickLowPolyRideMesh($"{EquipmentFolder}/{fbxFileName}", lodToken, MechKitbashBuilder.MaxReusedRideMeshTris);
             if (chosen == null) return;
 
             var holder = new GameObject(name);

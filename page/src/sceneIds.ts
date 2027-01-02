@@ -119,6 +119,12 @@ export const SCENE_IDS = {
   hallOfLegendsWall: "HallOfLegends_Wall",
   brandShowroomBooth: "BrandShowroom_Booth",
   holoMapTable: "HoloMap_Table",
+  // 3 physical Mech Boarding Bay control consoles (1. BOARD MECH / 2. TEST WEAPONS / 3. LAUNCH 3-WAVE KAIJU BREACH)
+  bayControls: {
+    striker: { board: "Bay_Striker_BoardMech", weapons: "Bay_Striker_TestWeapons", launch: "Bay_Striker_LaunchKaiju" },
+    vanguard: { board: "Bay_Vanguard_BoardMech", weapons: "Bay_Vanguard_TestWeapons", launch: "Bay_Vanguard_LaunchKaiju" },
+    colossus: { board: "Bay_Colossus_BoardMech", weapons: "Bay_Colossus_TestWeapons", launch: "Bay_Colossus_LaunchKaiju" },
+  },
   holoMapMarkerBoss: "HoloMap_Marker_Boss",
   coPilotSeats: {
     light: "CoPilotSeat_Light",

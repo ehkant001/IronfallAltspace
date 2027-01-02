@@ -1,0 +1,46 @@
+{
+  "hero_card_16x9": {
+    "name": "hero_card_16x9",
+    "position": [0.0, 1.7, -84.0],
+    "lookTarget": [-13.1, 0.65, -68.93],
+    "fov": 62.0,
+    "useLookTarget": true
+  },
+  "hero_header": {
+    "name": "hero_header",
+    "position": [-6.0, 3.0, -80.0],
+    "lookTarget": [-19.33, 1.26, -65.19],
+    "fov": 40.0,
+    "useLookTarget": true
+  },
+  "closeups": [
+    {
+      "name": "spawn_clear",
+      "position": [0.0, 1.65, -84.0],
+      "lookTarget": [0.0, 1.65, -64.0],
+      "fov": 70.0,
+      "useLookTarget": true
+    },
+    {
+      "name": "bay_console",
+      "position": [-41.91, 1.55, -42.0],
+      "lookTarget": [-43.0, 1.05, -42.0],
+      "fov": 62.0,
+      "useLookTarget": true
+    },
+    {
+      "name": "bay_console_wide",
+      "position": [-40.0, 1.7, -42.0],
+      "lookTarget": [-42.43, 1.1, -42.0],
+      "fov": 62.0,
+      "useLookTarget": true
+    },
+    {
+      "name": "holomap_side",
+      "position": [-5.0, 1.7, -72.0],
+      "lookTarget": [-10.44, 0.89, -73.98],
+      "fov": 60.0,
+      "useLookTarget": true
+    }
+  ]
+}

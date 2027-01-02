@@ -3,11 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ironfall Arena — WIP</title>
-    <meta name="description" content="Titanfall-inspired VR combat arena with Setup Sanctuary, articulated enemy rigs, loadout presets, and live progression. Work in progress." />
+    <title>Ironfall Arena</title>
+    <meta name="description" content="Titanfall-inspired VR combat arena with Setup Sanctuary, articulated enemy rigs, loadout presets, 3 physical Mech Boarding Bays, and a 3-Wave Kaiju Breach loop." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Ironfall Arena — WIP" />
-    <meta property="og:description" content="Live Public WIP AltspaceVR build featuring a protected Setup Sanctuary, articulated enemy rigs, and tactical arena progression." />
+    <meta property="og:title" content="Ironfall Arena" />
+    <meta property="og:description" content="AltspaceVR combat arena featuring a protected Setup Sanctuary, 3 illuminated Mech Boarding Bays, and a 3-Wave Kaiju Breach loop." />
+    <meta property="og:image" content="world-card-16x9.png" />
     <meta property="og:image" content="wip-cover.png" />
     <meta property="og:url" content="https://altvr.app/worlds/8627" />
     <style>
@@ -101,12 +102,12 @@
     <script src="script.js" defer></script>
   </head>
   <body>
-    <main id="wip-card" class="wip-card" aria-label="Ironfall Arena Work In Progress">
-      <span class="wip-pill">WORK IN PROGRESS · LIVE BUILD</span>
-      <h1>Ironfall Arena — WIP</h1>
+    <main id="wip-card" class="wip-card" aria-label="Ironfall Arena">
+      <span class="wip-pill">LIVE BUILD · 3 MECH BAYS</span>
+      <h1>Ironfall Arena</h1>
       <p>
-        Live Public WIP combat arena with a protected Pilot Arrival Setup Sanctuary (zero damage during setup &amp; 3s deploy grace),
-        Cockpit Tactical Belt, 3 escalated Kaiju Breach phases, glowing Reactor pickup nodes, and horizontal XZ cloud deck (vy = 0).
+        Live public combat arena with a protected Pilot Arrival Setup Sanctuary (zero damage during setup &amp; 3s deploy grace),
+        Cockpit Tactical Belt, a 3-Wave Kaiju Breach loop (Coastal Breach Drones → Reactor Surge → Category-IV Kaiju Boss), glowing Reactor pickup nodes, and horizontal XZ cloud deck (vy = 0).
       </p>
       <section class="tactical-panel" aria-label="Cockpit Tactical Belt and Kaiju Breach Controls">
         <div class="tactical-title">Cockpit Tactical Belt</div>
@@ -116,11 +117,11 @@
           <button id="belt-overdrive" class="tactical-btn warn" type="button">[3] Reactor Overdrive</button>
           <button id="belt-drift" class="tactical-btn" type="button">[4] Drift Sync</button>
         </div>
-        <div class="tactical-title">Kaiju Breach Phases</div>
+        <div class="tactical-title">3-Wave Kaiju Breach</div>
         <div class="tactical-row">
-          <button id="phase-1" class="tactical-btn active" type="button">1. Coastal Breach</button>
-          <button id="phase-2" class="tactical-btn" type="button">2. Reactor Surge</button>
-          <button id="phase-3" class="tactical-btn warn" type="button">3. Apex Collapse</button>
+          <button id="phase-1" class="tactical-btn active" type="button">Wave 1: Coastal Breach Drones</button>
+          <button id="phase-2" class="tactical-btn" type="button">Wave 2: Reactor Surge</button>
+          <button id="phase-3" class="tactical-btn warn" type="button">Wave 3: Category-IV Kaiju Boss</button>
           <button id="btn-mute" class="tactical-btn" type="button">SFX: ON</button>
         </div>
         <p id="tactical-status" class="tactical-status">Setup Sanctuary active — safe loadout calibration. Reactor Nodes: 3/3 ready · Clouds: XZ horizontal (vy = 0).</p>
@@ -128,7 +129,7 @@
       <div class="wip-meta">
         <span>World ID: 8627</span>
         <span>Slug: 425991</span>
-        <span>Status: Public WIP</span>
+        <span>Status: Live</span>
       </div>
       <a class="wip-link" href="https://altvr.app/worlds/8627">Open in AltspaceVR</a>
     </main>

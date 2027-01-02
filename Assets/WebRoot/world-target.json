@@ -1,8 +1,8 @@
 {
   "scenePath": "Assets/Scenes/IronfallAltspace.unity",
   "worldId": "8627",
-  "worldName": "Ironfall Arena — WIP",
+  "worldName": "Ironfall Arena",
   "slug": "425991",
-  "description": "Titanfall-inspired VR combat arena with Setup Sanctuary, articulated enemy rigs, loadout presets, and live progression. Work in progress.",
+  "description": "Titanfall-inspired VR combat arena: spawn facing three illuminated Mech Boarding Bays (Striker, Vanguard, Colossus), a Setup Sanctuary, and a 3-Wave Kaiju Breach loop.",
   "expectedStatus": 1000
 }

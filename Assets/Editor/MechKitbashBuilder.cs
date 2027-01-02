@@ -56,7 +56,7 @@ namespace IronfallAltspace.Editor
             var lib = new RideMeshLibrary();
             if (!AssetDatabase.IsValidFolder(EquipmentFolder)) return lib;
 
-            lib.GravityTurntable = FindSubMesh("V94_VIS_Gravity_StaticBase_LODGroup.fbx", "LOD1") ?? FindSubMesh("V94_VIS_Gravity_StaticBase_LODGroup.fbx", "LOD2");
+            lib.GravityTurntable = FindSubMesh("V94_VIS_Gravity_StaticBase_LODGroup.fbx", "LOD2") ?? FindSubMesh("V94_VIS_Gravity_StaticBase_LODGroup.fbx", "LOD1");
             lib.VaryTowerRing = FindSubMesh("V94_VIS_VaryTower_AnimatedRig_LODGroup.fbx", "LOD2");
             lib.FreeFallPod = FindSubMesh("V94_VIS_FreeFall_AnimatedRig_LODGroup.fbx", "LOD2");
             lib.TriSpinRotary = FindSubMesh("V94_VIS_TriSpin_AnimatedRig_LODGroup.fbx", "LOD2");
@@ -64,21 +64,47 @@ namespace IronfallAltspace.Editor
             return lib;
         }
 
+        /// <summary>Max triangles for any reused ride/Coney FBX sub-mesh (keeps total scene tris &lt; 200k).</summary>
+        public const int MaxReusedRideMeshTris = 2400;
+
         private static Mesh FindSubMesh(string fileName, string lodToken)
         {
-            string path = $"{EquipmentFolder}/{fileName}";
-            var assets = AssetDatabase.LoadAllAssetsAtPath(path);
+            return PickLowPolyRideMesh($"{EquipmentFolder}/{fileName}", lodToken, MaxReusedRideMeshTris);
+        }
+
+        public static int CountMeshTris(Mesh m)
+        {
+            if (m == null) return 0;
+            long idx = 0;
+            for (int i = 0; i < m.subMeshCount; i++) idx += m.GetIndexCount(i);
+            return (int)(idx / 3);
+        }
+
+        /// <summary>
+        /// Picks the LOD-token sub-mesh (largest silhouette under the tri cap). When no token match fits, falls back to the
+        /// lowest-poly mesh under the cap; returns null (caller uses primitives) rather than ever returning heavy LOD0 geometry.
+        /// </summary>
+        public static Mesh PickLowPolyRideMesh(string assetPath, string lodToken, int maxTris)
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath(assetPath);
             if (assets == null || assets.Length == 0) return null;
 
-            Mesh fallback = null;
+            Mesh tokenBest = null;
+            Mesh lowest = null;
+            int lowestTris = int.MaxValue;
             foreach (var obj in assets)
             {
                 if (!(obj is Mesh m)) continue;
-                if (fallback == null) fallback = m;
-                if (m.name.IndexOf(lodToken, StringComparison.OrdinalIgnoreCase) >= 0)
-                    return m;
+                int tris = CountMeshTris(m);
+                if (tris <= 0) continue;
+                if (tris < lowestTris) { lowest = m; lowestTris = tris; }
+                if (tris <= maxTris && m.name.IndexOf(lodToken, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    if (tokenBest == null || m.bounds.size.sqrMagnitude > tokenBest.bounds.size.sqrMagnitude) tokenBest = m;
+                }
             }
-            return fallback;
+            if (tokenBest != null) return tokenBest;
+            return lowestTris <= maxTris ? lowest : null;
         }
 
         /// <summary>
@@ -997,8 +1023,6 @@ namespace IronfallAltspace.Editor
         private static void TryWireMechLodGroup(GameObject inst, string fbxFileName)
         {
             if (inst == null || inst.GetComponent<LODGroup>() != null) return;
-            var lod0Rends = inst.GetComponentsInChildren<Renderer>(true);
-            if (lod0Rends.Length == 0) return;
 
             string baseNoExt = Path.GetFileNameWithoutExtension(fbxFileName);
             string lod1Path = $"{MechModelsFolder}/{baseNoExt}_LOD1.fbx";
@@ -1007,26 +1031,29 @@ namespace IronfallAltspace.Editor
             var lod2Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(lod2Path);
             if (lod1Prefab == null && lod2Prefab == null) return;
 
+            // Drop any stale ungrouped LOD clones first, THEN snapshot the LOD0-only renderers (before new clones are attached).
+            AltspaceQuestOptimizer.RemoveStaleLodClones(inst);
+            var lod0Rends = inst.GetComponentsInChildren<Renderer>(true);
+            if (lod0Rends.Length == 0) return;
+
             Material[] brandMats = lod0Rends[0].sharedMaterials;
-            var lods = new System.Collections.Generic.List<LOD> { new LOD(0.45f, lod0Rends) };
+            Renderer[] lod1Rends = null, lod2Rends = null;
 
             if (lod1Prefab != null)
             {
                 var lod1Go = AttachMechLodChild(inst.transform, lod1Prefab, inst.name + "_LOD1", brandMats);
-                if (lod1Go != null) lods.Add(new LOD(0.18f, lod1Go.GetComponentsInChildren<Renderer>(true)));
+                if (lod1Go != null) lod1Rends = lod1Go.GetComponentsInChildren<Renderer>(true);
             }
             if (lod2Prefab != null)
             {
                 var lod2Go = AttachMechLodChild(inst.transform, lod2Prefab, inst.name + "_LOD2", brandMats);
-                if (lod2Go != null) lods.Add(new LOD(0.03f, lod2Go.GetComponentsInChildren<Renderer>(true)));
+                if (lod2Go != null) lod2Rends = lod2Go.GetComponentsInChildren<Renderer>(true);
             }
 
-            if (lods.Count > 1)
+            // Strict tiers: LOD0 = LOD0-only renderers; zero overlap with _LOD1/_LOD2; clones never left ungrouped.
+            if (!AltspaceQuestOptimizer.ApplyStrictLodGroup(inst, lod0Rends, lod1Rends, lod2Rends))
             {
-                var group = inst.AddComponent<LODGroup>();
-                group.SetLODs(lods.ToArray());
-                group.RecalculateBounds();
-                EditorUtility.SetDirty(inst);
+                AltspaceQuestOptimizer.RemoveStaleLodClones(inst);
             }
         }
 
